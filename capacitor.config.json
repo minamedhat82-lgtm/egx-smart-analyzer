@@ -1,0 +1,12 @@
+{
+  "appId": "com.egx.smartanalyzer",
+  "appName": "EGX Analyzer",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0b192c"
+  }
+}

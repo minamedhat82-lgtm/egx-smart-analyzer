@@ -1,0 +1,17 @@
+{
+  "name": "egx-smart-analyzer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Egyptian Stock Market (EGX30 + EGX70 + EGX33 Shariah) Fundamental & Technical Analyzer PWA & Android APK",
+  "scripts": {
+    "build:www": "mkdir -p www/data www/icons && cp index.html manifest.json sw.js www/ && cp icons/*.png www/icons/ && cp data/*.json www/data/",
+    "cap:sync": "npm run build:www && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}

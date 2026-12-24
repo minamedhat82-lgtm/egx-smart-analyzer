@@ -1,0 +1,12 @@
+node_modules/
+www/
+android/
+ios/
+*.apk
+__pycache__/
+*.pyc
+/egx_snapshot.json
+/egx_snapshot.csv
+/egx_dashboard.html
+/update_egx_data.py
+.DS_Store

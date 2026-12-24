@@ -1,0 +1,53 @@
+name: Daily EGX Update & Telegram Report
+
+on:
+  schedule:
+    # Sun-Thu at 13:15 UTC (15:15 Cairo winter / 16:15 Cairo summer — safely after 14:30 EGX close)
+    - cron: '15 13 * * 0-4'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-and-notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch live EGX30 + EGX70 snapshot
+        run: |
+          python3 scripts/update_egx_data.py \
+            --out-dir /tmp/egx_out \
+            --data-dir data \
+            --embed index.html
+
+      - name: Generate daily diff report & send Telegram notification
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: |
+          python3 scripts/daily_report.py \
+            --latest data/latest.json \
+            --previous data/previous.json \
+            --out data/latest_report.json \
+            --send-telegram
+
+      - name: Commit & push updated snapshot and report
+        run: |
+          git config user.name "egx-updater-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/latest.json data/previous.json data/latest.csv data/latest_report.json index.html
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore(data): daily EGX update $(date -u +%Y-%m-%d)"
+            git push
+          fi

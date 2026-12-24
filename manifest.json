@@ -1,0 +1,27 @@
+{
+  "name": "محلل البورصة المصرية الذكي | EGX Analyzer",
+  "short_name": "EGX Analyzer",
+  "description": "تحليل أساسي وفني لسوق الأسهم المصرية (EGX30 + EGX70 + EGX33 Shariah) مع تحديث يومي بعد إغلاق الجلسة وحساب عمولات Thndr.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#0b192c",
+  "theme_color": "#0b192c",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
