@@ -50,6 +50,18 @@
   };
 
   const safeParse = (t) => C.sanitize(JSON.parse(t));
+  const snapTimeMs = (obj) => {
+    if (!obj) return 0;
+    const iso = Date.parse(obj.generatedAtIso || "");
+    if (Number.isFinite(iso)) return iso;
+    const raw = String(obj.generatedAt || "").replace(/\s*(القاهرة|Cairo).*$/i, "").trim();
+    const m = raw.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/);
+    if (m) {
+      const parsed = Date.parse(`${m[1]}T${m[2]}:00+02:00`);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return 0;
+  };
   const loadObj = (k, fb) => { try { const r = localStorage.getItem(k); return r ? { ...fb, ...safeParse(r) } : { ...fb }; } catch { return { ...fb }; } };
   const loadArr = (k) => { try { return safeParse(localStorage.getItem(k) || "[]"); } catch { return []; } };
   const readEmbedded = (id, fb) => { try { return safeParse(document.getElementById(id).textContent || "null") || fb; } catch { return fb; } };
@@ -63,10 +75,7 @@
     try {
       const custom = safeParse(localStorage.getItem(LS.customSnap) || "null");
       if (custom && Array.isArray(custom.stocks) && custom.stocks.length > 0) {
-        // Prefer whichever is newer by ISO/dateCairo
-        const cDt = custom.generatedAtIso || custom.generatedAt || "";
-        const eDt = emb.generatedAtIso || emb.generatedAt || "";
-        if (cDt >= eDt) return custom;
+        if (snapTimeMs(custom) >= snapTimeMs(emb)) return custom;
       }
     } catch {}
     return emb;
@@ -776,12 +785,12 @@
       </div>
       <div class="border border-[var(--border)] rounded-xl p-2.5 space-y-2">
         <div class="font-semibold">${isAr() ? "➕ تعزيز شراء (DCA)" : "➕ Add Lot (DCA)"}</div>
-        <div class="grid grid-cols-2 gap-2"><input id="tm-buy-qty" type="number" placeholder="${isAr() ? "الكمية" : "Qty"}" class="px-2 py-1 rounded border font-mono"/><input id="tm-buy-px" type="number" step="0.01" value="${fmt(calc.curPrice, 2)}" class="px-2 py-1 rounded border font-mono"/></div>
+        <div class="grid grid-cols-2 gap-2"><input id="tm-buy-qty" type="number" placeholder="${isAr() ? "الكمية" : "Qty"}" class="px-2 py-1 rounded border font-mono"/><input id="tm-buy-px" type="number" step="0.01" value="${Number(calc.curPrice || 0).toFixed(2)}" class="px-2 py-1 rounded border font-mono"/></div>
         <button id="tm-add-lot" class="w-full py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">${isAr() ? "إضافة وحساب المتوسط" : "Add & Update Avg"}</button>
       </div>
       <div class="border border-[var(--border)] rounded-xl p-2.5 space-y-2">
         <div class="font-semibold">${isAr() ? "➖ بيع جزئي / إغلاق (T+2)" : "➖ Partial Exit / Close (T+2)"}</div>
-        <div class="grid grid-cols-2 gap-2"><input id="tm-sell-qty" type="number" value="${Math.max(1, Math.floor(calc.remainShares / 2))}" class="px-2 py-1 rounded border font-mono"/><input id="tm-sell-px" type="number" step="0.01" value="${fmt(calc.curPrice, 2)}" class="px-2 py-1 rounded border font-mono"/></div>
+        <div class="grid grid-cols-2 gap-2"><input id="tm-sell-qty" type="number" value="${Math.max(1, Math.floor(calc.remainShares / 2))}" class="px-2 py-1 rounded border font-mono"/><input id="tm-sell-px" type="number" step="0.01" value="${Number(calc.curPrice || 0).toFixed(2)}" class="px-2 py-1 rounded border font-mono"/></div>
         <label class="flex items-center gap-2"><input id="tm-be" type="checkbox" class="accent-[var(--primary)]"/><span>${isAr() ? "انقل الوقف لنقطة التعادل (Breakeven)" : "Move SL to Breakeven"}</span></label>
         <button id="tm-add-sell" class="w-full py-1.5 rounded-lg border border-[var(--success)] text-[var(--success)] font-semibold">${isAr() ? "تسجيل البيع" : "Record Sale"}</button>
       </div>
@@ -922,7 +931,7 @@
 
     let macro = snapshot.macro || { usdEgp: {}, tbill12mPct: C.DEFAULT_TBILL_PCT };
     if (fxRes && fxRes.ok) {
-      const fxj = await fxRes.json();
+      const fxj = C.sanitize(await fxRes.json());
       if (fxj.data && fxj.data[0]) {
         const fd = fxj.data[0].d;
         macro = { ...macro, usdEgp: { pair: "USD/EGP", rate: rNum(fd[0], 2), change: rNum(fd[1], 2), perf1M: rNum(fd[2], 2), perfYTD: rNum(fd[3], 2) } };
@@ -968,7 +977,7 @@
       s.rs1M = (s.perf1M != null && b1m != null) ? Number((s.perf1M - b1m).toFixed(2)) : null;
       s.rs3M = (s.perf3M != null && b3m != null) ? Number((s.perf3M - b3m).toFixed(2)) : null;
     });
-    return { ...snapshot, generatedAt: formatCairoNow(), generatedAtIso: new Date().toISOString(), source: "TradingView Live (Direct)", count: stocks.length, macro, benchmark, stocks };
+    return { ...snapshot, generatedAt: formatCairoNow(), generatedAtIso: new Date().toISOString(), dateCairo: todayIso(), source: "TradingView Live (Direct)", count: stocks.length, macro, benchmark, stocks };
   }
 
   async function syncLiveData(manual = false) {
@@ -1012,7 +1021,7 @@
         const [sr, rep, trk] = await Promise.all([fetch(`${base}data/latest.json${bust}`, { cache: "no-store" }), repP, trkP]);
         if (sr && sr.ok) {
           const fresh = C.sanitize(await sr.json());
-          if (fresh && Array.isArray(fresh.stocks) && fresh.stocks.length > 0 && (manual || (fresh.generatedAtIso || fresh.generatedAt || "") > (snapshot.generatedAtIso || snapshot.generatedAt || ""))) {
+          if (fresh && Array.isArray(fresh.stocks) && fresh.stocks.length > 0 && (manual || snapTimeMs(fresh) > snapTimeMs(snapshot))) {
             snapshot = fresh; save(LS.customSnap, snapshot);
           }
         }
@@ -1040,15 +1049,22 @@
 
   // CSV import: updates matching tickers only, never replaces the whole market list
   function importCSV(text) {
-    const cells = (line) => [...line.matchAll(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)].map((m) => C.sanitize(m[1].replace(/^"|"$/g, "")));
+    const cells = (line) => [...line.matchAll(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)].map((m) => C.sanitize(m[1].replace(/^"|"$/g, "").replace(/""/g, '"').trim()));
     const [head, ...lines] = text.split(/\r?\n/).filter((l) => l.trim()).map(cells);
+    const tkIdx = head ? head.indexOf("ticker") : -1;
+    if (tkIdx === -1) {
+      document.getElementById("import-status").textContent = "❌ missing 'ticker' column";
+      return;
+    }
     const byTk = new Map((snapshot.stocks || []).map((s) => [s.ticker, s]));
     let n = 0;
     lines.forEach((row) => {
-      const s = byTk.get(row[head.indexOf("ticker")]);
+      const s = byTk.get(row[tkIdx]);
       if (!s) return;
       ["close", "pe", "pb", "roe", "de", "netMargin", "divYield", "rsi"].forEach((k) => {
-        const v = row[head.indexOf(k)];
+        const idx = head.indexOf(k);
+        if (idx === -1) return;
+        const v = row[idx];
         if (v !== undefined && v !== "" && Number.isFinite(Number(v)) && (k !== "close" || Number(v) > 0)) s[k] = Number(v);
       });
       n++;

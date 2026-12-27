@@ -68,6 +68,15 @@ class TestDailyReport(unittest.TestCase):
         self.assertIn("القاهرة", report["generatedAt"])
         self.assertEqual(report["profile"]["maxPerSector"], 1)
 
+    def test_telegram_html_escaping_and_truncation(self):
+        report = dr.build_report(self.latest, None)
+        report["top5"][0]["nameAr"] = "شركة <A & B>"
+        msg = dr.format_telegram_html(report)
+        self.assertIn("&lt;A &amp; B&gt;", msg)
+        self.assertNotIn("<A & B>", msg)
+        truncated = dr._truncate_html_lines(["<b>line1</b>", "<b>" + ("x" * 50) + "</b>"], limit=20)
+        self.assertEqual(truncated, "<b>line1</b>")
+
 
 class TestTrackRecord(unittest.TestCase):
     def test_thndr_fee_matches_official_5000_egp(self):

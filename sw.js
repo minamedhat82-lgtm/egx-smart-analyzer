@@ -1,9 +1,10 @@
-/* EGX Smart Analyzer Service Worker v3
+/* EGX Smart Analyzer Service Worker v4
  * - HTML & navigation & live JSON (including track_record.json): network-first with offline cache fallback
  *   so users ALWAYS see updated code & prices immediately when online.
+ * - Normalizes cache keys (strips ?t=... cache-busting query params) so offline fallback always hits.
  * - Static icons/manifest: stale-while-revalidate.
  */
-const CACHE_NAME = "egx-analyzer-v3";
+const CACHE_NAME = "egx-analyzer-v4";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -45,16 +46,17 @@ self.addEventListener("fetch", (event) => {
     url.pathname.endsWith(".json");
 
   if (isDocOrData) {
+    const cacheKey = url.origin + url.pathname;
     event.respondWith(
       fetch(req, { cache: "no-store" })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+            caches.open(CACHE_NAME).then((c) => c.put(cacheKey, copy));
           }
           return res;
         })
-        .catch(() => caches.match(req))
+        .catch(() => caches.match(cacheKey).then((m) => m || caches.match(req, { ignoreSearch: true })))
     );
     return;
   }

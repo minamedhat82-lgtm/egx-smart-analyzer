@@ -10,9 +10,11 @@ EGX Daily Diff Report Generator & Telegram Bot Sender (v2)
 
 import argparse
 import datetime
+import html
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 from zoneinfo import ZoneInfo
 
@@ -457,6 +459,22 @@ def is_market_stale(latest, prev):
     return bool(lb.get("close") and lb.get("close") == pb.get("close") and lb.get("volume") == pb.get("volume"))
 
 
+def _esc(val):
+    return html.escape(str(val if val is not None else ""), quote=False)
+
+
+def _truncate_html_lines(lines, limit=4000):
+    out = []
+    total = 0
+    for line in lines:
+        add = len(line) + (1 if out else 0)
+        if total + add > limit:
+            break
+        out.append(line)
+        total += add
+    return "\n".join(out)
+
+
 def format_telegram_html(report):
     b = report["benchmark"]
     p = report.get("profile") or {}
@@ -465,16 +483,16 @@ def format_telegram_html(report):
     sh_label = " • شرعي فقط ☪" if p.get("shariahOnly") else ""
     lines = [
         f"📊 <b>تقرير البورصة المصرية اليومي (EGX)</b>",
-        f"🕒 {report['generatedAt']}",
-        f"<i>الملف: {p.get('horizon','medium')} ({p.get('wFund',50)}/{100-int(p.get('wFund',50))}){sh_label}</i>" + (f" | 💵 USD/EGP: <b>{fx}</b>" if fx else ""),
+        f"🕒 {_esc(report['generatedAt'])}",
+        f"<i>الملف: {_esc(p.get('horizon','medium'))} ({p.get('wFund',50)}/{100-int(p.get('wFund',50))}){sh_label}</i>" + (f" | 💵 USD/EGP: <b>{_esc(fx)}</b>" if fx else ""),
         "",
         f"<b>1️⃣ حالة السوق (EGX30)</b>",
-        f"• المؤشر: <b>{b.get('close')}</b> ({chg_sign}{b.get('change')}%)",
-        f"• الاتجاه: <b>{b['regimeAr']}</b> ({b.get('regimeScore')}/6)",
-        f"• RSI: {b.get('rsi')} | SMA50: {b.get('sma50')} | SMA200: {b.get('sma200')}",
+        f"• المؤشر: <b>{_esc(b.get('close'))}</b> ({chg_sign}{_esc(b.get('change'))}%)",
+        f"• الاتجاه: <b>{_esc(b['regimeAr'])}</b> ({_esc(b.get('regimeScore'))}/6)",
+        f"• RSI: {_esc(b.get('rsi'))} | SMA50: {_esc(b.get('sma50'))} | SMA200: {_esc(b.get('sma200'))}",
     ]
     if b.get("regimeChanged"):
-        lines.append(f"🚨 <b>تحول في اتجاه السوق:</b> من {b['prevRegimeAr']} إلى {b['regimeAr']}")
+        lines.append(f"🚨 <b>تحول في اتجاه السوق:</b> من {_esc(b['prevRegimeAr'])} إلى {_esc(b['regimeAr'])}")
 
     lines += ["", "<b>2️⃣ أفضل 5 أسهم اليوم</b>"]
     for s in report["top5"]:
@@ -489,41 +507,41 @@ def format_telegram_html(report):
             tag = "—"
         sc_d = f" ({'+' if s['scoreDelta']>0 else ''}{s['scoreDelta']})" if (s.get("scoreDelta") not in (None, 0)) else ""
         lines.append(
-            f"<b>#{s['rank']} {s['ticker']}</b> ({s['nameAr']}){sh} — <b>{s['totalScore']}</b>{sc_d} [{tag}]\n"
+            f"<b>#{s['rank']} {_esc(s['ticker'])}</b> ({_esc(s['nameAr'])}){sh} — <b>{s['totalScore']}</b>{sc_d} [{tag}]\n"
             f"   السعر: {s['close']} | دخول: {s['entryLow']}–{s['entryHigh']} | SL: {s['sl']} | TP1: {s['tp1']}{rs}"
         )
 
     if report["entered"] or report["exited"]:
         lines.append("")
         if report["entered"]:
-            lines.append(f"🟢 <b>دخل القائمة:</b> {', '.join(report['entered'])}")
+            lines.append(f"🟢 <b>دخل القائمة:</b> {_esc(', '.join(report['entered']))}")
         if report["exited"]:
-            lines.append(f"🔴 <b>خرج من القائمة:</b> {', '.join(report['exited'])}")
+            lines.append(f"🔴 <b>خرج من القائمة:</b> {_esc(', '.join(report['exited']))}")
 
     if report["sectorWarnings"]:
-        lines.append(f"⚠️ <b>تنبيه تركّز قطاعي:</b> {' | '.join(report['sectorWarnings'])}")
+        lines.append(f"⚠️ <b>تنبيه تركّز قطاعي:</b> {_esc(' | '.join(report['sectorWarnings']))}")
 
     if report["alerts"]:
         lines += ["", "<b>3️⃣ تنبيهات الأسعار والمحفظة</b>"]
         icon_map = {"entry": "🎯", "tp1": "💰", "tp2": "🚀", "sl_near": "⚠️", "sl_hit": "🛑"}
         for a in report["alerts"][:10]:
-            lines.append(f"{icon_map.get(a['type'], '•')} <b>{a['ticker']}:</b> {a['msgAr']}")
+            lines.append(f"{icon_map.get(a['type'], '•')} <b>{_esc(a['ticker'])}:</b> {_esc(a['msgAr'])}")
 
     lines += ["", "<b>4️⃣ أكبر التحركات اليوم (أسهم عالية السيولة)</b>"]
-    g_txt = " | ".join(f"{x['ticker']} (+{x['change']}%)" for x in report["gainers"])
-    l_txt = " | ".join(f"{x['ticker']} ({x['change']}%)" for x in report["losers"])
+    g_txt = " | ".join(f"{_esc(x['ticker'])} (+{x['change']}%)" for x in report["gainers"])
+    l_txt = " | ".join(f"{_esc(x['ticker'])} ({x['change']}%)" for x in report["losers"])
     lines.append(f"🟢 صعوداً: {g_txt}")
     lines.append(f"🔴 هبوطاً: {l_txt}")
 
     lines += ["", "<i>أداة تحليلية تعليمية وليست توصية مالية مرخصة.</i>"]
-    return "\n".join(lines)
+    return _truncate_html_lines(lines, limit=4000)
 
 
 def send_telegram(token, chat_id, text, app_url=""):
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     payload = {
         "chat_id": chat_id,
-        "text": text[:4000],
+        "text": text,
         "parse_mode": "HTML",
         "disable_web_page_preview": True,
     }
@@ -536,11 +554,15 @@ def send_telegram(token, chat_id, text, app_url=""):
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        res = json.loads(resp.read().decode("utf-8"))
-        if not res.get("ok"):
-            raise RuntimeError(f"Telegram API error: {res}")
-        print("Telegram report sent successfully! message_id:", res["result"]["message_id"])
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            res = json.loads(resp.read().decode("utf-8"))
+            if not res.get("ok"):
+                raise RuntimeError(f"Telegram API error: {res}")
+            print("Telegram report sent successfully! message_id:", res["result"]["message_id"])
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Telegram HTTP {exc.code}: {body}") from exc
 
 
 def update_history_top5(hist_dir, date_str, top5):
@@ -573,10 +595,6 @@ def main():
     now_cairo = datetime.datetime.now(CAIRO_TZ)
     today_cairo = now_cairo.strftime("%Y-%m-%d")
 
-    if args.respect_holidays and today_cairo in EGX_HOLIDAYS:
-        print(f"Skipping scheduled run: {today_cairo} is an EGX holiday ({EGX_HOLIDAYS[today_cairo]}).")
-        return
-
     with open(args.latest, "r", encoding="utf-8") as f:
         latest = json.load(f)
     prev = None
@@ -587,9 +605,21 @@ def main():
         except Exception:
             prev = None
 
-    if args.respect_holidays and is_market_stale(latest, prev):
-        print(f"Skipping scheduled Telegram: EGX30 appears unchanged vs previous session (possible holiday).")
-        return
+    latest_date = (latest.get("dateCairo") or latest.get("generatedAt") or "")[:10]
+    if args.respect_holidays:
+        if latest_date and latest_date != today_cairo:
+            hol = f" ({EGX_HOLIDAYS[today_cairo]})" if today_cairo in EGX_HOLIDAYS else ""
+            print(
+                f"Skipping scheduled run: latest snapshot is still from {latest_date} "
+                f"(market unchanged or closed on {today_cairo}{hol})."
+            )
+            return
+        if is_market_stale(latest, prev):
+            print("Skipping scheduled Telegram: EGX30 appears unchanged vs previous session (possible holiday).")
+            return
+        if today_cairo in EGX_HOLIDAYS and "محتملة" not in EGX_HOLIDAYS[today_cairo] and "تقديري" not in EGX_HOLIDAYS[today_cairo]:
+            print(f"Skipping scheduled run: {today_cairo} is an official EGX holiday ({EGX_HOLIDAYS[today_cairo]}).")
+            return
 
     profile = load_profile(args.profile)
     app_url = os.environ.get("APP_URL", "").strip()

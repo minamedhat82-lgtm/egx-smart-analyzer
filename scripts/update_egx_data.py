@@ -423,22 +423,33 @@ def main():
         latest_json = os.path.join(args.data_dir, "latest.json")
         prev_json = os.path.join(args.data_dir, "previous.json")
         latest_csv = os.path.join(args.data_dir, "latest.csv")
+        unchanged_new_day = False
         if os.path.exists(latest_json):
             try:
                 old = json.load(open(latest_json, encoding="utf-8"))
                 old_date = (old.get("dateCairo") or old.get("generatedAt") or "")[:10]
                 new_date = snapshot["dateCairo"]
-                old_egx = (old.get("benchmark") or {}).get("close")
-                new_egx = (snapshot.get("benchmark") or {}).get("close")
-                # Only archive when a new date arrives AND market actually moved (prevents holiday/weekend overwrites)
-                if (old_date != new_date and old_egx != new_egx) or not os.path.exists(prev_json):
+                old_b = old.get("benchmark") or {}
+                new_b = snapshot.get("benchmark") or {}
+                old_egx, new_egx = old_b.get("close"), new_b.get("close")
+                old_vol, new_vol = old_b.get("volume"), new_b.get("volume")
+                market_moved = (old_egx != new_egx) or (old_vol != new_vol)
+                if old_date != new_date and not market_moved and old_egx is not None:
+                    unchanged_new_day = True
+                elif (old_date != new_date and market_moved) or not os.path.exists(prev_json):
                     shutil.copyfile(latest_json, prev_json)
             except Exception:
                 shutil.copyfile(latest_json, prev_json)
-        shutil.copyfile(json_path, latest_json)
-        shutil.copyfile(csv_path, latest_csv)
-        hist_file = archive_compact_history(snapshot, args.data_dir)
-        print(f"Synced data dir -> {latest_json} | history -> {hist_file}")
+        if unchanged_new_day:
+            print(
+                f"Market unchanged vs previous session ({old_date}: EGX30={old_egx}, vol={old_vol}) — "
+                f"keeping existing {latest_json} and skipping history archive for {snapshot['dateCairo']}."
+            )
+        else:
+            shutil.copyfile(json_path, latest_json)
+            shutil.copyfile(csv_path, latest_csv)
+            hist_file = archive_compact_history(snapshot, args.data_dir)
+            print(f"Synced data dir -> {latest_json} | history -> {hist_file}")
 
     print(f"Saved {snapshot['count']} stocks | USD/EGP: {snapshot['macro']['usdEgp'].get('rate')}")
     if snapshot["benchmark"]:
