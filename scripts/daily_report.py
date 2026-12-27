@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
 """
-EGX Daily Diff Report Generator & Telegram Bot Sender
-Compares data/latest.json against data/previous.json using the EXACT same
-scoring, entry zone, stop-loss, and target logic as the mobile dashboard.
-
-Env vars (used in GitHub Actions Secrets):
-  TELEGRAM_BOT_TOKEN  - Bot token from @BotFather
-  TELEGRAM_CHAT_ID    - Your numeric Telegram chat ID
-  APP_URL             - Live GitHub Pages URL (optional, adds Open App button)
-
-Usage:
-  python3 scripts/daily_report.py --dry-run
-  python3 scripts/daily_report.py --send-telegram
+EGX Daily Diff Report Generator & Telegram Bot Sender (v2)
+- ZoneInfo('Africa/Cairo') handles winter UTC+2 & summer DST UTC+3 automatically
+- EGX official holiday guard + stale-session detection (no duplicate reports on closed days!)
+- Custom Telegram profile (config/telegram_profile.json + TELEGRAM_WATCHLIST env var)
+- Sector-aware scoring (banks, nbfs, distribution, real_estate) + Relative Strength + T-bill context
+- Saves Top 5 into data/history/YYYY-MM-DD.json and refreshes data/track_record.json
 """
 
 import argparse
@@ -20,15 +14,48 @@ import json
 import os
 import sys
 import urllib.request
-import urllib.error
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from egx_metadata import ARABIC_NAMES, DEFAULT_TBILL_YIELD_PCT, EGX_HOLIDAYS, SECTOR_OVERRIDES
+from track_record import build_track_record
+
+CAIRO_TZ = ZoneInfo("Africa/Cairo")
 
 FUND_KEYS = ["pe", "pb", "roe", "de", "netMargin", "divYield", "netIncomeGrowth", "revGrowth"]
-FUND_WEIGHTS_MED = {
-    "pe": 16, "pb": 12, "roe": 18, "de": 10,
-    "netMargin": 10, "divYield": 8, "netIncomeGrowth": 14, "revGrowth": 12,
+FUND_WEIGHTS = {
+    "short": {"pe": 14, "pb": 10, "roe": 16, "de": 8, "netMargin": 12, "divYield": 4, "netIncomeGrowth": 20, "revGrowth": 16},
+    "medium": {"pe": 16, "pb": 12, "roe": 18, "de": 10, "netMargin": 10, "divYield": 8, "netIncomeGrowth": 14, "revGrowth": 12},
+    "long": {"pe": 18, "pb": 14, "roe": 20, "de": 10, "netMargin": 10, "divYield": 14, "netIncomeGrowth": 8, "revGrowth": 6},
 }
-TECH_WEIGHTS_MED = {
-    "ma": 26, "rsi": 14, "macd": 14, "tv": 14, "adx": 8, "range52": 10, "mom": 14,
+TECH_WEIGHTS = {
+    "short": {"ma": 20, "rsi": 15, "macd": 15, "tv": 14, "adx": 8, "range52": 8, "mom": 10, "rs": 10},
+    "medium": {"ma": 24, "rsi": 13, "macd": 13, "tv": 13, "adx": 7, "range52": 10, "mom": 10, "rs": 10},
+    "long": {"ma": 28, "rsi": 9, "macd": 11, "tv": 13, "adx": 7, "range52": 12, "mom": 10, "rs": 10},
+}
+
+SECTOR_AR = {
+    "real_estate": "العقارات",
+    "banks": "البنوك",
+    "nbfs": "تمويل واستثمار",
+    "tourism": "السياحة والمنتجعات",
+    "distribution": "توزيع وتجارة",
+    "telecom_tech": "اتصالات وتكنولوجيا",
+    "chemicals": "أسمدة وبتروكيماويات",
+    "construction": "مقاولات ومواد بناء",
+    "food_consumer": "أغذية واستهلاكي",
+    "pharma_health": "أدوية ورعاية صحية",
+    "industrials": "صناعة ومعادن",
+    "energy_util": "طاقة ومرافق",
+    "shipping": "نقل وملاحة",
+    "textiles_durables": "منسوجات وسلع معمرة",
+    "services_retail": "خدمات وتجزئة",
+}
+
+REGIME_AR = {
+    "bullish": "صاعد (Bullish)",
+    "sideways": "عرضي / تعافي حذر",
+    "bearish": "هابط (Bearish)",
 }
 
 
@@ -50,7 +77,12 @@ def score_range(val, pts):
     return pts[-1][1]
 
 
-def sector_key(s):
+def get_sector_key(s):
+    tk = s.get("ticker", "")
+    if tk in SECTOR_OVERRIDES:
+        return SECTOR_OVERRIDES[tk]
+    if s.get("sectorKey"):
+        return s["sectorKey"]
     ind = (s.get("industry") or "").lower()
     sec = (s.get("sector") or "").lower()
     if "real estate" in ind:
@@ -59,82 +91,88 @@ def sector_key(s):
         return "banks"
     if sec == "finance":
         return "nbfs"
-    if sec in ("communications", "technology services"):
-        return "telecom_tech"
-    if sec == "process industries" or "chemical" in ind or "fertilizer" in ind:
-        return "chemicals"
-    if sec == "non-energy minerals" or any(x in ind for x in ("cement", "steel", "construction")):
-        return "construction"
-    if sec == "consumer non-durables" or "food" in ind or "tobacco" in ind:
-        return "food_consumer"
-    if sec in ("health services", "health technology") or "pharma" in ind:
-        return "pharma_health"
-    if sec in ("producer manufacturing", "industrial services"):
-        return "industrials"
-    if sec in ("energy minerals", "utilities"):
-        return "energy_util"
-    if sec == "transportation":
-        return "shipping"
-    if sec == "consumer durables" or "textile" in ind or "apparel" in ind:
-        return "textiles_durables"
     return "services_retail"
 
 
-SECTOR_AR = {
-    "real_estate": "العقارات",
-    "banks": "البنوك",
-    "nbfs": "خدمات مالية",
-    "telecom_tech": "اتصالات وتكنولوجيا",
-    "chemicals": "أسمدة وبتروكيماويات",
-    "construction": "مقاولات ومواد بناء",
-    "food_consumer": "أغذية واستهلاكي",
-    "pharma_health": "أدوية ورعاية صحية",
-    "industrials": "صناعة ومعادن",
-    "energy_util": "طاقة ومرافق",
-    "shipping": "نقل وملاحة",
-    "textiles_durables": "منسوجات وسلع معمرة",
-    "services_retail": "خدمات وتجارة",
-}
+def load_profile(path="config/telegram_profile.json"):
+    default = {
+        "horizon": "medium",
+        "wFund": 50,
+        "universe": "ALL",
+        "shariahOnly": False,
+        "minLiqM": 10,
+        "maxPerSector": 0,
+        "tbillRate": DEFAULT_TBILL_YIELD_PCT,
+        "watchlist": [],
+    }
+    if os.path.exists(path):
+        try:
+            default.update(json.load(open(path, encoding="utf-8")))
+        except Exception:
+            pass
+    wl_env = os.environ.get("TELEGRAM_WATCHLIST", "").strip()
+    if wl_env:
+        default["watchlist"] = [x.strip().upper() for x in wl_env.split(",") if x.strip()]
+    return default
 
-REGIME_AR = {
-    "bullish": "صاعد (Bullish)",
-    "sideways": "عرضي / تعافي حذر",
-    "bearish": "هابط (Bearish)",
-}
 
-
-def analyze_stock(s):
-    sec = sector_key(s)
-    is_bank = sec == "banks"
+def analyze_stock(s, profile, benchmark=None):
+    sec = get_sector_key(s)
     close = s.get("close") or 0
     if close <= 0:
         return None
+    h = profile.get("horizon", "medium")
+    fw = FUND_WEIGHTS.get(h, FUND_WEIGHTS["medium"])
+    tw = TECH_WEIGHTS.get(h, TECH_WEIGHTS["medium"])
+    tbill = float(profile.get("tbillRate") or DEFAULT_TBILL_YIELD_PCT)
 
     f = {}
     if s.get("pe") is not None:
-        f["pe"] = 12 if s["pe"] <= 0 else score_range(s["pe"], [(3, 92), (7, 100), (11, 88), (16, 65), (24, 38), (40, 12)])
+        if sec == "real_estate":
+            f["pe"] = 12 if s["pe"] <= 0 else score_range(s["pe"], [(4, 92), (10, 100), (16, 82), (25, 55), (40, 20)])
+        else:
+            f["pe"] = 12 if s["pe"] <= 0 else score_range(s["pe"], [(3, 92), (7, 100), (11, 88), (16, 65), (24, 38), (40, 12)])
     if s.get("pb") is not None:
         f["pb"] = 10 if s["pb"] <= 0 else score_range(s["pb"], [(0.5, 92), (1.2, 100), (2.0, 82), (3.2, 58), (5.0, 32), (8.0, 10)])
     if s.get("roe") is not None:
-        f["roe"] = score_range(s["roe"], [(-5, 5), (5, 25), (12, 48), (20, 74), (30, 92), (45, 100)])
+        # Context-aware Egypt ROE vs T-bill hurdle
+        excess = s["roe"] - tbill
+        f["roe"] = score_range(excess, [(-25, 8), (-10, 35), (0, 62), (10, 82), (22, 96), (35, 100)])
     if s.get("de") is not None:
-        if is_bank:
-            f["de"] = score_range(s["de"], [(0, 90), (1.5, 85), (3.5, 70), (8, 50)])
+        if sec in ("banks", "nbfs"):
+            f["de"] = score_range(s["de"], [(0, 92), (2.5, 86), (5.5, 72), (10, 48)])
+        elif sec == "real_estate":
+            f["de"] = score_range(s["de"], [(0, 96), (0.8, 88), (1.6, 74), (2.5, 52), (4.0, 25)])
+        elif sec == "distribution":
+            f["de"] = score_range(s["de"], [(0, 95), (2.0, 82), (5.0, 68), (9.5, 48)])
         else:
             f["de"] = score_range(s["de"], [(0, 100), (0.3, 95), (0.7, 82), (1.2, 62), (2.0, 38), (3.5, 15)])
     if s.get("netMargin") is not None:
-        f["netMargin"] = score_range(s["netMargin"], [(-10, 5), (0, 20), (8, 48), (16, 72), (28, 92), (45, 100)])
+        if sec == "distribution":
+            f["netMargin"] = score_range(s["netMargin"], [(-2, 10), (1, 45), (3, 72), (6, 92), (12, 100)])
+        else:
+            f["netMargin"] = score_range(s["netMargin"], [(-10, 5), (0, 20), (8, 48), (16, 72), (28, 92), (45, 100)])
     if s.get("divYield") is not None:
-        f["divYield"] = score_range(s["divYield"], [(0, 30), (2, 50), (5, 75), (9, 94), (14, 100)])
+        dy = s["divYield"]
+        # Guard against one-off extreme yield anomalies inflating score
+        if dy > 15:
+            f["divYield"] = 72
+        else:
+            f["divYield"] = score_range(dy, [(0, 30), (2, 50), (5, 75), (9, 94), (14, 100)])
     if s.get("netIncomeGrowth") is not None:
-        f["netIncomeGrowth"] = score_range(s["netIncomeGrowth"], [(-30, 5), (0, 35), (15, 62), (35, 84), (65, 98), (120, 100)])
+        # Cap extreme one-off earnings jumps so they don't dominate blindly
+        nig = min(float(s["netIncomeGrowth"]), 180.0)
+        f["netIncomeGrowth"] = score_range(nig, [(-30, 5), (0, 35), (15, 62), (35, 84), (65, 96), (120, 100)])
     if s.get("revGrowth") is not None:
         f["revGrowth"] = score_range(s["revGrowth"], [(-20, 10), (0, 38), (15, 62), (30, 82), (55, 96), (100, 100)])
 
-    fs = sum(f[k] * FUND_WEIGHTS_MED[k] for k in f)
-    fwa = sum(FUND_WEIGHTS_MED[k] for k in f)
-    fund_score = fs / fwa if fwa else 50.0
-    fund_cov = len(f) / len(FUND_KEYS)
+    fs = sum(f[k] * fw[k] for k in f)
+    fwa = sum(fw[k] for k in f)
+    tot_fw = sum(fw.values())
+    raw_fund = fs / fwa if fwa else 50.0
+    # Coverage confidence shrinkage: gently pulls incomplete scores toward neutral 52
+    cov = len(f) / len(FUND_KEYS)
+    fund_score = raw_fund * (0.82 + 0.18 * cov) + 52.0 * (0.18 * (1 - cov))
 
     t = {}
     ma_p = ma_d = 0.0
@@ -178,12 +216,22 @@ def analyze_stock(s):
         sc3 = score_range(m3, [(-30, 12), (-5, 45), (8, 76), (22, 96), (45, 84), (80, 60)]) if m3 is not None else 50
         t["mom"] = sc1 * 0.35 + sc3 * 0.65
 
-    ts = sum(t[k] * TECH_WEIGHTS_MED[k] for k in t)
-    twa = sum(TECH_WEIGHTS_MED[k] for k in t)
-    tech_score = ts / twa if twa else 50.0
-    total_score = (fund_score + tech_score) / 2.0
+    # Relative Strength vs EGX30
+    b1m = (benchmark or {}).get("perf1M")
+    b3m = (benchmark or {}).get("perf3M")
+    rs1 = s.get("rs1M") if s.get("rs1M") is not None else ((m1 - b1m) if (m1 is not None and b1m is not None) else None)
+    rs3 = s.get("rs3M") if s.get("rs3M") is not None else ((m3 - b3m) if (m3 is not None and b3m is not None) else None)
+    if rs1 is not None or rs3 is not None:
+        sr1 = score_range(rs1, [(-20, 12), (-5, 38), (0, 55), (8, 82), (20, 98), (35, 100)]) if rs1 is not None else 50
+        sr3 = score_range(rs3, [(-25, 10), (-5, 38), (0, 55), (10, 82), (25, 98), (45, 100)]) if rs3 is not None else 50
+        t["rs"] = sr1 * 0.4 + sr3 * 0.6
 
-    # Entry, SL, TP1, TP2 (Medium horizon matching dashboard)
+    ts = sum(t[k] * tw[k] for k in t)
+    twa = sum(tw[k] for k in t)
+    tech_score = ts / twa if twa else 50.0
+    wf = float(profile.get("wFund", 50)) / 100.0
+    total_score = fund_score * wf + tech_score * (1.0 - wf)
+
     atr = s.get("atr") or (close * 0.025)
     near_sma20_pct = ((close - sma20) / sma20) * 100 if sma20 else 0
     if near_sma20_pct > 5:
@@ -202,15 +250,19 @@ def analyze_stock(s):
     entry_high = max(entry_low, entry_high)
     entry_mid = (entry_low + entry_high) / 2
 
-    stop_cand = entry_mid - 2.2 * atr
-    supports = [v for v in (s.get("pivotS1"), sma50, s.get("bbLower")) if v and entry_mid * 0.85 < v < entry_mid * 0.975]
+    atr_mult = 1.6 if h == "short" else 3.0 if h == "long" else 2.2
+    min_stop = 0.035 if h == "short" else 0.06 if h == "long" else 0.045
+    max_stop = 0.11 if h == "short" else 0.22 if h == "long" else 0.15
+    stop_cand = entry_mid - atr_mult * atr
+    supports = [v for v in (s.get("pivotS1"), sma50, s.get("bbLower")) if v and entry_mid * (1 - max_stop) < v < entry_mid * 0.975]
     if supports:
         stop_cand = (stop_cand + max(supports) * 0.99) / 2
-    stop_pct = clamp((entry_mid - stop_cand) / entry_mid, 0.045, 0.15)
+    stop_pct = clamp((entry_mid - stop_cand) / entry_mid, min_stop, max_stop)
     sl = max(0.01, entry_mid * (1 - stop_pct))
     rps = max(0.001, entry_mid - sl)
 
-    tp1 = entry_mid + 1.8 * rps
+    tp1_mult = 1.6 if h == "short" else 2.2 if h == "long" else 1.8
+    tp1 = entry_mid + tp1_mult * rps
     r1 = s.get("pivotR1")
     if r1 and entry_mid + 1.4 * rps < r1 < entry_mid * 1.45:
         tp1 = r1
@@ -221,9 +273,10 @@ def analyze_stock(s):
 
     return {
         "ticker": s["ticker"],
-        "nameAr": s.get("nameAr") or s["ticker"],
+        "nameAr": ARABIC_NAMES.get(s["ticker"], s.get("nameAr") or s["ticker"]),
         "nameEn": s.get("nameEn") or s["ticker"],
         "currency": s.get("currency") or "EGP",
+        "indices": s.get("indices") or [],
         "sectorKey": sec,
         "sectorAr": SECTOR_AR.get(sec, sec),
         "shariah": bool(s.get("shariah")),
@@ -233,7 +286,9 @@ def analyze_stock(s):
         "fundScore": round(fund_score, 1),
         "techScore": round(tech_score, 1),
         "totalScore": round(total_score, 1),
-        "fundCoverage": round(fund_cov, 2),
+        "fundCoverage": round(cov, 2),
+        "rs1M": round(rs1, 1) if rs1 is not None else None,
+        "rs3M": round(rs3, 1) if rs3 is not None else None,
         "entryLow": round(entry_low, 2),
         "entryHigh": round(entry_high, 2),
         "entryMode": entry_mode,
@@ -241,36 +296,60 @@ def analyze_stock(s):
         "tp1": round(tp1, 2),
         "tp2": round(tp2, 2),
         "rr1": round((tp1 - entry_mid) / rps, 1),
+        "anomalies": s.get("anomalies") or [],
     }
 
 
-def eligible_top5(snap):
-    items = []
+def eligible_top5(snap, profile):
+    uni = profile.get("universe", "ALL")
+    sh_only = bool(profile.get("shariahOnly", False))
+    min_liq = float(profile.get("minLiqM", 10)) * 1e6
+    max_per_sec = int(profile.get("maxPerSector", 0) or 0)
+    b = snap.get("benchmark")
+
+    all_analyzed = []
+    eligible = []
     for raw in snap.get("stocks", []):
-        a = analyze_stock(raw)
+        a = analyze_stock(raw, profile, b)
         if not a:
             continue
-        if a["currency"] != "EGP" or a["fundCoverage"] < 0.5 or a["avgVal30"] < 10e6:
+        all_analyzed.append(a)
+        if uni != "ALL" and uni not in a["indices"]:
             continue
-        items.append(a)
-    items.sort(key=lambda x: x["totalScore"], reverse=True)
-    return items, items[:5]
+        if sh_only and not a["shariah"]:
+            continue
+        if a["currency"] != "EGP" or a["fundCoverage"] < 0.5 or a["avgVal30"] < min_liq:
+            continue
+        eligible.append(a)
+    eligible.sort(key=lambda x: x["totalScore"], reverse=True)
+
+    if max_per_sec > 0:
+        picked = []
+        counts = {}
+        for x in eligible:
+            if counts.get(x["sectorKey"], 0) < max_per_sec:
+                picked.append(x)
+                counts[x["sectorKey"]] = counts.get(x["sectorKey"], 0) + 1
+            if len(picked) == 5:
+                break
+        return all_analyzed, eligible, picked
+    return all_analyzed, eligible, eligible[:5]
 
 
-def build_report(latest, prev=None, app_url=""):
-    today_all, today_top5 = eligible_top5(latest)
-    today_map = {x["ticker"]: x for x in today_all}
+def build_report(latest, prev=None, app_url="", profile=None):
+    profile = profile or load_profile()
+    today_all_an, today_elig, today_top5 = eligible_top5(latest, profile)
+    today_all_map = {x["ticker"]: x for x in today_all_an}
     today_top_tickers = [x["ticker"] for x in today_top5]
 
     prev_top5, prev_map, prev_regime = [], {}, None
     if prev and prev.get("stocks"):
-        prev_all, prev_top5 = eligible_top5(prev)
-        prev_map = {x["ticker"]: x for x in prev_all}
+        _, prev_elig, prev_top5 = eligible_top5(prev, profile)
+        prev_map = {x["ticker"]: x for x in prev_elig}
         if prev.get("benchmark"):
             prev_regime = prev["benchmark"].get("regime")
     prev_top_tickers = [x["ticker"] for x in prev_top5]
 
-    # Top 5 diff
     entered = [t for t in today_top_tickers if t not in prev_top_tickers] if prev_top_tickers else []
     exited = [t for t in prev_top_tickers if t not in today_top_tickers] if prev_top_tickers else []
 
@@ -289,57 +368,60 @@ def build_report(latest, prev=None, app_url=""):
             "priceDeltaPct": round(((s["close"] - old_close) / old_close) * 100, 2) if old_close else s["change"],
         })
 
-    # Regime summary
     b = latest.get("benchmark") or {}
     regime_now = b.get("regime", "sideways")
     regime_changed = bool(prev_regime and prev_regime != regime_now)
 
-    # Top gainers & losers (liquid EGP universe)
-    liquid = [analyze_stock(s) for s in latest.get("stocks", [])]
-    liquid = [x for x in liquid if x and x["currency"] == "EGP" and x["avgVal30"] >= 10e6]
+    liquid = [x for x in today_all_an if x["currency"] == "EGP" and x["avgVal30"] >= 10e6]
     gainers = sorted(liquid, key=lambda x: x["change"], reverse=True)[:3]
     losers = sorted(liquid, key=lambda x: x["change"])[:3]
 
-    # Price proximity alerts on Top 5 + Shariah top 2 + exited stocks
     alerts = []
-    watch_list = list(today_top5)
-    for t in exited:
-        if t in today_map:
-            watch_list.append(today_map[t])
+    watch_tickers = list(today_top_tickers) + list(exited) + list(profile.get("watchlist") or [])
     seen = set()
-    for s in watch_list:
-        tk = s["ticker"]
-        if tk in seen:
+    for tk in watch_tickers:
+        if tk in seen or tk not in today_all_map:
             continue
         seen.add(tk)
+        s = today_all_map[tk]
         c = s["close"]
-        # Use previous session plan when comparing exited stock
         ref = prev_map.get(tk, s) if tk in exited else s
+        is_wl = tk in (profile.get("watchlist") or [])
+        prefix = "⭐ " if is_wl else ""
         if c >= ref["tp2"]:
-            alerts.append({"ticker": tk, "nameAr": s["nameAr"], "type": "tp2", "msgAr": f"حقق الهدف الثاني ({ref['tp2']}) — السعر {c}"})
+            alerts.append({"ticker": tk, "nameAr": s["nameAr"], "type": "tp2", "msgAr": f"{prefix}حقق الهدف الثاني ({ref['tp2']}) — السعر {c}"})
         elif c >= ref["tp1"]:
-            alerts.append({"ticker": tk, "nameAr": s["nameAr"], "type": "tp1", "msgAr": f"حقق/لامس الهدف الأول ({ref['tp1']}) — السعر {c}"})
+            alerts.append({"ticker": tk, "nameAr": s["nameAr"], "type": "tp1", "msgAr": f"{prefix}حقق/لامس الهدف الأول ({ref['tp1']}) — السعر {c}"})
         elif c <= ref["sl"]:
-            alerts.append({"ticker": tk, "nameAr": s["nameAr"], "type": "sl_hit", "msgAr": f"كسر وقف الخسارة ({ref['sl']}) — السعر {c}"})
+            alerts.append({"ticker": tk, "nameAr": s["nameAr"], "type": "sl_hit", "msgAr": f"{prefix}كسر وقف الخسارة ({ref['sl']}) — السعر {c}"})
         elif c <= ref["sl"] * 1.025:
-            alerts.append({"ticker": tk, "nameAr": s["nameAr"], "type": "sl_near", "msgAr": f"قريب جداً من وقف الخسارة ({ref['sl']}) — السعر {c}"})
+            alerts.append({"ticker": tk, "nameAr": s["nameAr"], "type": "sl_near", "msgAr": f"{prefix}قريب جداً من وقف الخسارة ({ref['sl']}) — السعر {c}"})
         elif ref["entryLow"] <= c <= ref["entryHigh"] * 1.005:
-            alerts.append({"ticker": tk, "nameAr": s["nameAr"], "type": "entry", "msgAr": f"قرب/داخل منطقة الدخول ({ref['entryLow']}–{ref['entryHigh']})"})
+            alerts.append({"ticker": tk, "nameAr": s["nameAr"], "type": "entry", "msgAr": f"{prefix}قرب/داخل منطقة الدخول ({ref['entryLow']}–{ref['entryHigh']})"})
 
-    # Sector concentration warning
     sec_counts = {}
     for s in today_top5:
         sec_counts[s["sectorAr"]] = sec_counts.get(s["sectorAr"], 0) + 1
     sector_warnings = [f"{sec}: {cnt} أسهم" for sec, cnt in sec_counts.items() if cnt >= 2]
 
-    cairo_now = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=2)).strftime("%Y-%m-%d %H:%M")
-
+    now_cairo = datetime.datetime.now(CAIRO_TZ)
+    macro = latest.get("macro") or {}
     return {
-        "generatedAt": latest.get("generatedAt"),
-        "cairoTime": cairo_now,
+        "generatedAt": now_cairo.strftime("%Y-%m-%d %H:%M القاهرة"),
+        "cairoTime": now_cairo.strftime("%Y-%m-%d %H:%M"),
+        "dateCairo": now_cairo.strftime("%Y-%m-%d"),
         "prevGeneratedAt": prev.get("generatedAt") if prev else None,
         "hasPrevious": bool(prev_top_tickers),
         "appUrl": app_url,
+        "profile": {
+            "horizon": profile.get("horizon"),
+            "wFund": profile.get("wFund"),
+            "shariahOnly": profile.get("shariahOnly"),
+            "minLiqM": profile.get("minLiqM"),
+            "maxPerSector": profile.get("maxPerSector"),
+            "tbillRate": profile.get("tbillRate"),
+        },
+        "macro": macro,
         "benchmark": {
             "close": b.get("close"),
             "change": b.get("change"),
@@ -354,7 +436,7 @@ def build_report(latest, prev=None, app_url=""):
             "prevRegimeAr": REGIME_AR.get(prev_regime, prev_regime) if prev_regime else None,
             "regimeChanged": regime_changed,
         },
-        "eligibleCount": len(today_all),
+        "eligibleCount": len(today_elig),
         "totalCount": len(latest.get("stocks", [])),
         "top5": top5_enriched,
         "entered": entered,
@@ -366,12 +448,24 @@ def build_report(latest, prev=None, app_url=""):
     }
 
 
+def is_market_stale(latest, prev):
+    if not prev:
+        return False
+    lb = latest.get("benchmark") or {}
+    pb = prev.get("benchmark") or {}
+    return bool(lb.get("close") and lb.get("close") == pb.get("close") and lb.get("volume") == pb.get("volume"))
+
+
 def format_telegram_html(report):
     b = report["benchmark"]
+    p = report.get("profile") or {}
+    fx = ((report.get("macro") or {}).get("usdEgp") or {}).get("rate")
     chg_sign = "+" if (b.get("change") or 0) > 0 else ""
+    sh_label = " • شرعي فقط ☪" if p.get("shariahOnly") else ""
     lines = [
         f"📊 <b>تقرير البورصة المصرية اليومي (EGX)</b>",
-        f"🕒 {report.get('cairoTime') or report['generatedAt']} (توقيت القاهرة)",
+        f"🕒 {report['generatedAt']}",
+        f"<i>الملف: {p.get('horizon','medium')} ({p.get('wFund',50)}/{100-int(p.get('wFund',50))}){sh_label}</i>" + (f" | 💵 USD/EGP: <b>{fx}</b>" if fx else ""),
         "",
         f"<b>1️⃣ حالة السوق (EGX30)</b>",
         f"• المؤشر: <b>{b.get('close')}</b> ({chg_sign}{b.get('change')}%)",
@@ -381,9 +475,10 @@ def format_telegram_html(report):
     if b.get("regimeChanged"):
         lines.append(f"🚨 <b>تحول في اتجاه السوق:</b> من {b['prevRegimeAr']} إلى {b['regimeAr']}")
 
-    lines += ["", "<b>2️⃣ أفضل 5 أسهم اليوم (50/50 متوسط المدى)</b>"]
+    lines += ["", "<b>2️⃣ أفضل 5 أسهم اليوم</b>"]
     for s in report["top5"]:
         sh = " ☪" if s["shariah"] else ""
+        rs = f" | RS1M: {'+' if s['rs1M']>0 else ''}{s['rs1M']}%" if s.get("rs1M") is not None else ""
         if s.get("isNew"):
             tag = "🆕 دخول جديد"
         elif s.get("rankDelta"):
@@ -391,12 +486,10 @@ def format_telegram_html(report):
             tag = f"⬆️ +{d}" if d > 0 else f"⬇️ {d}"
         else:
             tag = "—"
-        sc_d = ""
-        if s.get("scoreDelta") is not None and s["scoreDelta"] != 0:
-            sc_d = f" ({'+' if s['scoreDelta']>0 else ''}{s['scoreDelta']})"
+        sc_d = f" ({'+' if s['scoreDelta']>0 else ''}{s['scoreDelta']})" if (s.get("scoreDelta") not in (None, 0)) else ""
         lines.append(
             f"<b>#{s['rank']} {s['ticker']}</b> ({s['nameAr']}){sh} — <b>{s['totalScore']}</b>{sc_d} [{tag}]\n"
-            f"   السعر: {s['close']} | دخول: {s['entryLow']}–{s['entryHigh']} | SL: {s['sl']} | TP1: {s['tp1']}"
+            f"   السعر: {s['close']} | دخول: {s['entryLow']}–{s['entryHigh']} | SL: {s['sl']} | TP1: {s['tp1']}{rs}"
         )
 
     if report["entered"] or report["exited"]:
@@ -410,9 +503,9 @@ def format_telegram_html(report):
         lines.append(f"⚠️ <b>تنبيه تركّز قطاعي:</b> {' | '.join(report['sectorWarnings'])}")
 
     if report["alerts"]:
-        lines += ["", "<b>3️⃣ تنبيهات الأسعار والدخول/الوقف</b>"]
+        lines += ["", "<b>3️⃣ تنبيهات الأسعار والمحفظة</b>"]
         icon_map = {"entry": "🎯", "tp1": "💰", "tp2": "🚀", "sl_near": "⚠️", "sl_hit": "🛑"}
-        for a in report["alerts"][:8]:
+        for a in report["alerts"][:10]:
             lines.append(f"{icon_map.get(a['type'], '•')} <b>{a['ticker']}:</b> {a['msgAr']}")
 
     lines += ["", "<b>4️⃣ أكبر التحركات اليوم (أسهم عالية السيولة)</b>"]
@@ -449,15 +542,39 @@ def send_telegram(token, chat_id, text, app_url=""):
         print("Telegram report sent successfully! message_id:", res["result"]["message_id"])
 
 
+def update_history_top5(hist_dir, date_str, top5):
+    fp = os.path.join(hist_dir, f"{date_str}.json")
+    if not os.path.exists(fp):
+        return
+    try:
+        d = json.load(open(fp, encoding="utf-8"))
+        d["top5"] = [{"ticker": s["ticker"], "close": s["close"], "score": s["totalScore"]} for s in top5]
+        with open(fp, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
+    except Exception:
+        pass
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--latest", default="data/latest.json")
     parser.add_argument("--previous", default="data/previous.json")
     parser.add_argument("--out", default="data/latest_report.json")
+    parser.add_argument("--profile", default="config/telegram_profile.json")
+    parser.add_argument("--hist-dir", default="data/history")
+    parser.add_argument("--track-out", default="data/track_record.json")
     parser.add_argument("--send-telegram", action="store_true")
     parser.add_argument("--once-per-day", action="store_true")
+    parser.add_argument("--respect-holidays", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+
+    now_cairo = datetime.datetime.now(CAIRO_TZ)
+    today_cairo = now_cairo.strftime("%Y-%m-%d")
+
+    if args.respect_holidays and today_cairo in EGX_HOLIDAYS:
+        print(f"Skipping scheduled run: {today_cairo} is an EGX holiday ({EGX_HOLIDAYS[today_cairo]}).")
+        return
 
     with open(args.latest, "r", encoding="utf-8") as f:
         latest = json.load(f)
@@ -469,12 +586,22 @@ def main():
         except Exception:
             prev = None
 
+    if args.respect_holidays and is_market_stale(latest, prev):
+        print(f"Skipping scheduled Telegram: EGX30 appears unchanged vs previous session (possible holiday).")
+        return
+
+    profile = load_profile(args.profile)
     app_url = os.environ.get("APP_URL", "").strip()
-    report = build_report(latest, prev, app_url=app_url)
+    report = build_report(latest, prev, app_url=app_url, profile=profile)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
     print(f"Saved daily report -> {args.out}")
+
+    # Persist Top 5 into history archive & refresh real forward track record
+    hist_date = latest.get("dateCairo") or today_cairo
+    update_history_top5(args.hist_dir, hist_date, report["top5"])
+    build_track_record(args.hist_dir, args.track_out)
 
     msg = format_telegram_html(report)
     if args.dry_run or not args.send_telegram:
@@ -483,7 +610,6 @@ def main():
         print("\n------------------------")
 
     if args.send_telegram:
-        today_cairo = (report.get("cairoTime") or "")[:10]
         marker_path = os.path.join(os.path.dirname(os.path.abspath(args.out)), "last_telegram_date.txt")
         if args.once_per_day and os.path.exists(marker_path):
             last_sent = open(marker_path, encoding="utf-8").read().strip()
@@ -496,9 +622,8 @@ def main():
             print("WARNING: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set — skipping Telegram send.", file=sys.stderr)
             return
         send_telegram(token, chat_id, msg, app_url=app_url)
-        if today_cairo:
-            with open(marker_path, "w", encoding="utf-8") as mf:
-                mf.write(today_cairo)
+        with open(marker_path, "w", encoding="utf-8") as mf:
+            mf.write(today_cairo)
 
 
 if __name__ == "__main__":

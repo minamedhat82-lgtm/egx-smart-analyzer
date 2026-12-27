@@ -1,0 +1,10 @@
+{
+  "horizon": "medium",
+  "wFund": 50,
+  "universe": "ALL",
+  "shariahOnly": false,
+  "minLiqM": 10,
+  "maxPerSector": 0,
+  "tbillRate": 26.26,
+  "watchlist": []
+}

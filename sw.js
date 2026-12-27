@@ -1,9 +1,9 @@
-/* EGX Smart Analyzer Service Worker v2
- * - HTML & navigation & live JSON: network-first with offline cache fallback
+/* EGX Smart Analyzer Service Worker v3
+ * - HTML & navigation & live JSON (including track_record.json): network-first with offline cache fallback
  *   so users ALWAYS see updated code & prices immediately when online.
- * - Static icons/manifest: cache-first with background refresh.
+ * - Static icons/manifest: stale-while-revalidate.
  */
-const CACHE_NAME = "egx-analyzer-v2";
+const CACHE_NAME = "egx-analyzer-v3";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

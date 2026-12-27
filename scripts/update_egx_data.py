@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
 """
-EGX Stock Analyzer — Live Data Updater (TradingView Egypt Scanner)
-Fetches real prices, fundamentals, technical indicators, liquidity, and pivot levels
-for official EGX30 + EGX70 EWI constituents + EGX30 benchmark index.
+EGX Stock Analyzer — Live Data Updater (TradingView Egypt Scanner + Live USD/EGP)
+- Uses official EGX metadata & sector overrides (100/100 Arabic names)
+- Fetches live USD/EGP FX rate + embeds Egypt 12M T-bill benchmark reference
+- Archives compact daily snapshots into data/history/YYYY-MM-DD.json for forward track record
+- Uses ZoneInfo('Africa/Cairo') for exact winter/summer DST time
 
-Zero external dependencies (Python 3 stdlib only).
-
-Usage:
-  python3 update_egx_data.py
-  python3 update_egx_data.py --embed path/to/egx_dashboard.html
+Zero external dependencies (Python 3.12 stdlib only).
 """
 
 import argparse
@@ -17,135 +15,25 @@ import datetime
 import json
 import os
 import re
+import shutil
 import sys
 import urllib.request
+from zoneinfo import ZoneInfo
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from egx_metadata import (
+    ARABIC_NAMES,
+    DEFAULT_TBILL_YIELD_PCT,
+    EGX30_WEIGHTS,
+    EGX33_SHARIAH,
+    EGX70_TICKERS,
+    FX_EXPOSURE,
+    SECTOR_OVERRIDES,
+)
+
+CAIRO_TZ = ZoneInfo("Africa/Cairo")
 SCANNER_URL = "https://scanner.tradingview.com/egypt/scan"
-
-# Official constituents from egx.com.eg (checked Dec 2026)
-EGX30_WEIGHTS = {
-    "ABUK": 2.63, "ADIB": 2.69, "ALCN": 1.33, "AMOC": 1.06, "BTFH": 1.01,
-    "CLHO": 0.79, "COMI": 29.76, "EAST": 5.80, "EFID": 2.19, "HRHO": 2.95,
-    "EFIH": 5.23, "EGAL": 1.08, "EMFD": 0.72, "FWRY": 5.46, "GBCO": 0.87,
-    "HELI": 0.79, "ISPH": 0.79, "JUFO": 0.72, "MCQE": 0.83, "MFPC": 1.69,
-    "ORAS": 4.30, "ORHD": 1.07, "PHDC": 1.23, "CCAP": 2.29, "RAYA": 0.62,
-    "SKPC": 0.91, "TMGH": 9.73, "ETEL": 8.79, "RMDA": 0.62, "VLMR": 1.58,
-    "VLMRA": 0.48,
-}
-
-EGX70_TICKERS = {
-    "ACTF", "ATLC", "AMER", "ARAB", "AMIA", "AIDC", "AIHC", "ARCC", "ASCM", "ASPI",
-    "AIFI", "BONY", "COSG", "POUL", "CSAG", "PRCL", "CNFN", "CIEB", "DAPH", "DSCW",
-    "EGCH", "EGTS", "PHAR", "MPRC", "ETRS", "EHDR", "ELKA", "KABO", "OBRI", "ELSH",
-    "ELEC", "NIPH", "UEGC", "SWDY", "ENGC", "EXPA", "ZEOT", "GDWA", "GOUR", "GPIM",
-    "HDBK", "IEEC", "ICFC", "ISMQ", "IDRE", "ISMA", "LCSW", "MCRO", "MASR", "MPCO",
-    "MEPA", "MPCI", "MBSC", "ATQA", "MTIE", "NCCW", "OFH", "OIH", "ORWE", "PRDC",
-    "SIPC", "SDTI", "SCEM", "OCDI", "SVCE", "TAQA", "MOED", "VALU", "UNIP", "ZMID",
-}
-
-EGX33_SHARIAH = {
-    "ADIB", "SAUD", "AMOC", "ACGC", "ARCC", "CLHO", "EFID", "EFIH", "EGAL", "ETRS",
-    "FAIT", "FAITA", "GOUR", "ISPH", "IFAP", "ICFC", "JUFO", "LCSW", "MASR", "MPCO",
-    "MCQE", "ATQA", "MTIE", "EGAS", "ORAS", "ORHD", "ORWE", "PHDC", "RACC", "SKPC",
-    "OCDI", "TMGH", "ETEL", "RMDA",
-}
-
-# Arabic display names for key EGX30 + popular EGX70 stocks
-ARABIC_NAMES = {
-    "COMI": "البنك التجاري الدولي (CIB)",
-    "TMGH": "مجموعة طلعت مصطفى القابضة",
-    "ETEL": "المصرية للاتصالات",
-    "EAST": "الشرقية للدخان (إيسترن كومباني)",
-    "FWRY": "فوري لتكنولوجيا البنوك",
-    "EFIH": "إي فاينانس للاستثمارات الرقمية",
-    "ORAS": "أوراسكوم كونستراكشون",
-    "HRHO": "مجموعة إي إف جي القابضة (هيرميس)",
-    "ADIB": "مصرف أبوظبي الإسلامي - مصر",
-    "ABUK": "أبوقير للأسمدة والصناعات الكيماوية",
-    "CCAP": "القلعة للاستثمارات المالية",
-    "EFID": "إيديتا للصناعات الغذائية",
-    "MFPC": "مصر لإنتاج الأسمدة (موبكو)",
-    "VLMR": "فالمور القابضة (دولار)",
-    "VLMRA": "فالمور القابضة (جنيه)",
-    "ALCN": "الإسكندرية لتداول الحاويات",
-    "PHDC": "بالم هيلز للتعمير",
-    "EGAL": "مصر للألمنيوم",
-    "ORHD": "أوراسكوم للتنمية مصر",
-    "AMOC": "الإسكندرية للزيوت المعدنية (أموك)",
-    "BTFH": "بلتون القابضة",
-    "SKPC": "سيدي كرير للبتروكيماويات",
-    "GBCO": "جي بي كورب",
-    "MCQE": "مصر للأسمنت قنا",
-    "CLHO": "مستشفى كليوباترا",
-    "HELI": "مصر الجديدة للإسكان",
-    "ISPH": "ابن سينا فارما",
-    "EMFD": "إعمار مصر للتنمية",
-    "JUFO": "جهينة للصناعات الغذائية",
-    "RAYA": "راية القابضة للاستثمارات",
-    "RMDA": "راميدا للأدوية",
-    "SWDY": "السويدي إليكتريك",
-    "HDBK": "بنك التعمير والإسكان",
-    "CIEB": "بنك كريدي أجريكول مصر",
-    "EXPA": "البنك المصري لتنمية الصادرات",
-    "MASR": "مدينة مصر للإسكان",
-    "OCDI": "سوديك",
-    "ORWE": "النساجون الشرقيون",
-    "TAQA": "طاقة عربية",
-    "VALU": "فاليو للتمويل الاستهلاكي",
-    "MTIE": "إم إم جروب",
-    "EGCH": "كيما للصناعات الكيماوية",
-    "ARCC": "العربية للأسمنت",
-    "MBSC": "مصر بني سويف للأسمنت",
-    "SCEM": "أسمنت سيناء",
-    "ATQA": "مصر الوطنية للصلب (عتاقة)",
-    "PHAR": "إيبيكو للأدوية",
-    "POUL": "القاهرة للدواجن",
-    "DSCW": "دايس للملابس الجاهزة",
-    "KABO": "كابو للملابس والمنسوجات",
-    "LCSW": "ليسيكو مصر",
-    "CSAG": "القناة للتوكيلات الملاحية",
-    "ETRS": "إيجيترانس",
-    "MPRC": "مدينة الإنتاج الإعلامي",
-    "CNFN": "كونتكت المالية القابضة",
-    "ISMQ": "الحديد والصلب للمناجم والمحاجر",
-    "MPCI": "ممفيس للأدوية",
-    "NIPH": "النيل للأدوية",
-    "MCRO": "ماكرو جروب للمستحضرات",
-    "OIH": "أوراسكوم للاستثمار القابضة",
-    "ELEC": "الكابلات الكهربائية المصرية",
-    "ASCM": "أسيك للتعدين (أسكوم)",
-    "ICFC": "الدولية للأسمدة والكيماويات",
-    "GDWA": "جدوى للتنمية الصناعية",
-    "BONY": "بنيان للتنمية والتجارة",
-    "GOUR": "جورميه إيجيبت",
-    "ACTF": "أكت فاينانشال",
-    "ZMID": "زهراء المعادي للاستثمار",
-    "ELSH": "الشمس للإسكان",
-    "AMER": "عامر جروب",
-    "PRDC": "بايونيرز بروبرتيز",
-}
-
-# FX / Revenue exposure classification:
-#   "usd_exporter" -> Heavy USD revenue / natural hedge (fertilizers, petrochemicals, metals, shipping, textiles, cables)
-#   "commodity"    -> Commodity-linked / partial USD pricing power
-#   "mixed"        -> Mixed EGP + USD / regional ops
-#   "domestic"     -> Primarily EGP domestic demand
-FX_EXPOSURE = {
-    "ABUK": "usd_exporter", "MFPC": "usd_exporter", "EGAL": "usd_exporter",
-    "ALCN": "usd_exporter", "SKPC": "usd_exporter", "ORWE": "usd_exporter",
-    "DSCW": "usd_exporter", "LCSW": "usd_exporter", "CSAG": "usd_exporter",
-    "SWDY": "usd_exporter", "ORAS": "usd_exporter", "KABO": "usd_exporter",
-    "VLMR": "usd_exporter", "ASCM": "usd_exporter", "EGCH": "commodity",
-    "AMOC": "commodity", "ISMQ": "commodity", "ATQA": "commodity",
-    "MCQE": "commodity", "ARCC": "commodity", "MBSC": "commodity",
-    "SCEM": "commodity", "SVCE": "commodity", "ICFC": "commodity",
-    "ELEC": "commodity",
-    "COMI": "mixed", "ETEL": "mixed", "HRHO": "mixed", "ORHD": "mixed",
-    "EXPA": "mixed", "VLMRA": "mixed", "ETRS": "mixed", "MPRC": "mixed",
-    "EGTS": "mixed", "SDTI": "mixed", "SDTI": "mixed", "TAQA": "mixed",
-    "CIEB": "mixed", "ADIB": "mixed", "EMFD": "mixed", "PHAR": "mixed",
-    "OIH": "mixed", "CCAP": "mixed",
-}
+FOREX_URL = "https://scanner.tradingview.com/forex/scan"
 
 COLUMNS = [
     "name", "description", "currency", "close", "open", "high", "low", "change",
@@ -175,32 +63,106 @@ def safe_round(val, digits=4):
         return None
     try:
         f = float(val)
-        if f != f:  # NaN check
+        if f != f:
             return None
         return round(f, digits)
     except (TypeError, ValueError):
         return None
 
 
-def fetch_scanner(tickers):
-    tv_symbols = [f"EGX:{t}" for t in tickers]
-    payload = {
-        "symbols": {"tickers": tv_symbols, "query": {"types": []}},
-        "columns": COLUMNS,
-    }
+def fetch_json_post(url, payload, timeout=30):
     req = urllib.request.Request(
-        SCANNER_URL,
+        url,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def fetch_usdegp():
+    try:
+        res = fetch_json_post(
+            FOREX_URL,
+            {
+                "symbols": {"tickers": ["FX_IDC:USDEGP"], "query": {"types": []}},
+                "columns": ["close", "change", "Perf.1M", "Perf.3M", "Perf.YTD"],
+            },
+            timeout=12,
+        )
+        rows = res.get("data", [])
+        if rows:
+            d = rows[0]["d"]
+            return {
+                "pair": "USD/EGP",
+                "rate": safe_round(d[0], 2),
+                "change": safe_round(d[1], 2),
+                "perf1M": safe_round(d[2], 2),
+                "perf3M": safe_round(d[3], 2),
+                "perfYTD": safe_round(d[4], 2),
+            }
+    except Exception:
+        pass
+    return {"pair": "USD/EGP", "rate": None, "change": None, "perf1M": None, "perf3M": None, "perfYTD": None}
+
+
+def detect_anomalies(s):
+    flags = []
+    if s.get("divYield") is not None and s["divYield"] > 12:
+        flags.append({"code": "high_div", "ar": f"توزيع استثنائي مرتفع ({s['divYield']}%) — تحقق من استدامته", "en": f"High div yield ({s['divYield']}%) — verify if one-off"})
+    if s.get("pe") is not None and s["pe"] < 0:
+        flags.append({"code": "neg_pe", "ar": "شركة خاسرة (P/E سالب)", "en": "Negative earnings (negative P/E)"})
+    elif s.get("pe") is not None and s["pe"] > 50:
+        flags.append({"code": "extreme_pe", "ar": f"مضاعف ربحية متضخم ({s['pe']}x)", "en": f"Extreme P/E ({s['pe']}x)"})
+    if s.get("pb") is not None and s["pb"] > 10:
+        flags.append({"code": "extreme_pb", "ar": f"مضاعف دفتري مرتفع جداً ({s['pb']}x)", "en": f"Extreme P/B ({s['pb']}x)"})
+    if s.get("netIncomeGrowth") is not None and s["netIncomeGrowth"] > 200:
+        flags.append({"code": "jump_ni", "ar": f"قفزة أرباح غير اعتيادية (+{s['netIncomeGrowth']}%) — قد تكون استثنائية", "en": f"Extreme profit jump (+{s['netIncomeGrowth']}%) — check one-off"})
+    if s.get("sectorKey") not in ("banks", "nbfs", "distribution", "real_estate") and s.get("de") is not None and s["de"] > 3.0:
+        flags.append({"code": "high_de", "ar": f"مديونية مرتفعة جداً (D/E = {s['de']})", "en": f"Very high leverage (D/E = {s['de']})"})
+    return flags
+
+
+def normalize_sector_key(sym, sector_en, industry_en):
+    if sym in SECTOR_OVERRIDES:
+        return SECTOR_OVERRIDES[sym]
+    ind = (industry_en or "").lower()
+    sec = (sector_en or "").lower()
+    if "real estate" in ind:
+        return "real_estate"
+    if "bank" in ind and "investment bank" not in ind:
+        return "banks"
+    if sec == "finance":
+        return "nbfs"
+    if sec in ("communications", "technology services"):
+        return "telecom_tech"
+    if sec == "process industries" or "chemical" in ind or "fertilizer" in ind:
+        return "chemicals"
+    if sec == "non-energy minerals" or any(x in ind for x in ("cement", "steel", "construction")):
+        return "construction"
+    if sec == "consumer non-durables" or "food" in ind or "tobacco" in ind:
+        return "food_consumer"
+    if sec in ("health services", "health technology") or "pharma" in ind:
+        return "pharma_health"
+    if sec in ("producer manufacturing", "industrial services"):
+        return "industrials"
+    if sec in ("energy minerals", "utilities"):
+        return "energy_util"
+    if sec == "transportation":
+        return "shipping"
+    if sec == "consumer durables" or "textile" in ind or "apparel" in ind:
+        return "textiles_durables"
+    return "services_retail"
 
 
 def build_snapshot():
     all_tickers = sorted(set(EGX30_WEIGHTS.keys()) | EGX70_TICKERS)
     query_tickers = ["EGX30"] + all_tickers
-    raw = fetch_scanner(query_tickers)
+    raw = fetch_json_post(
+        SCANNER_URL,
+        {"symbols": {"tickers": [f"EGX:{t}" for t in query_tickers], "query": {"types": []}}, "columns": COLUMNS},
+    )
+    usdegp = fetch_usdegp()
 
     benchmark = None
     stocks = []
@@ -221,7 +183,6 @@ def build_snapshot():
             rsi = safe_round(d.get("RSI"), 2)
             macd = safe_round(d.get("MACD.macd"), 2)
             macd_sig = safe_round(d.get("MACD.signal"), 2)
-            # Market regime classification (max 6 pts; SMA200 weighs 2 pts)
             score = 0
             if sma20 and close > sma20:
                 score += 1
@@ -243,6 +204,7 @@ def build_snapshot():
                 "symbol": "EGX30",
                 "close": close,
                 "change": safe_round(d.get("change"), 2),
+                "volume": safe_round(d.get("volume"), 0),
                 "sma20": sma20,
                 "sma50": sma50,
                 "sma200": sma200,
@@ -271,6 +233,7 @@ def build_snapshot():
 
         sector_en = d.get("sector") or "Other"
         industry_en = d.get("industry") or "Other"
+        sec_key = normalize_sector_key(sym, sector_en, industry_en)
 
         stock = {
             "ticker": sym,
@@ -283,6 +246,7 @@ def build_snapshot():
             "fxExposure": FX_EXPOSURE.get(sym, "domestic"),
             "sector": sector_en,
             "industry": industry_en,
+            "sectorKey": sec_key,
             "close": close,
             "open": safe_round(d.get("open"), 3),
             "high": safe_round(d.get("high"), 3),
@@ -294,7 +258,6 @@ def build_snapshot():
             "avgVal30": avg_val_30,
             "relVol": safe_round(d.get("relative_volume_10d_calc"), 2),
             "marketCap": safe_round(d.get("market_cap_basic"), 0),
-            # Fundamentals
             "pe": safe_round(d.get("price_earnings_ttm"), 2),
             "pb": safe_round(d.get("price_book_fq"), 2),
             "ps": safe_round(d.get("price_sales_current"), 2),
@@ -310,7 +273,6 @@ def build_snapshot():
             "revGrowth": safe_round(d.get("total_revenue_yoy_growth_ttm"), 2),
             "epsGrowth": safe_round(d.get("earnings_per_share_diluted_yoy_growth_ttm"), 2),
             "fcf": safe_round(d.get("free_cash_flow_ttm"), 0),
-            # Performance & 52W range
             "high52": safe_round(d.get("price_52_week_high"), 3),
             "low52": safe_round(d.get("price_52_week_low"), 3),
             "perfW": safe_round(d.get("Perf.W"), 2),
@@ -319,7 +281,6 @@ def build_snapshot():
             "perf6M": safe_round(d.get("Perf.6M"), 2),
             "perfYTD": safe_round(d.get("Perf.YTD"), 2),
             "perfY": safe_round(d.get("Perf.Y"), 2),
-            # Technicals
             "rsi": safe_round(d.get("RSI"), 2),
             "stochK": safe_round(d.get("Stoch.K"), 2),
             "stochD": safe_round(d.get("Stoch.D"), 2),
@@ -347,16 +308,31 @@ def build_snapshot():
             "beta": safe_round(d.get("beta_1_year"), 2),
             "volatilityD": safe_round(d.get("Volatility.D"), 2),
         }
+        stock["anomalies"] = detect_anomalies(stock)
         stocks.append(stock)
 
+    # Compute Relative Strength vs EGX30 after benchmark is parsed
+    b1m = (benchmark or {}).get("perf1M")
+    b3m = (benchmark or {}).get("perf3M")
+    for s in stocks:
+        s["rs1M"] = safe_round(s["perf1M"] - b1m, 2) if (s["perf1M"] is not None and b1m is not None) else None
+        s["rs3M"] = safe_round(s["perf3M"] - b3m, 2) if (s["perf3M"] is not None and b3m is not None) else None
+
     missing = sorted(set(all_tickers) - found_symbols)
-    now_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    now_cairo = datetime.datetime.now(CAIRO_TZ)
     return {
-        "generatedAt": now_utc,
+        "generatedAt": now_cairo.strftime("%Y-%m-%d %H:%M القاهرة"),
+        "generatedAtIso": now_cairo.isoformat(),
+        "dateCairo": now_cairo.strftime("%Y-%m-%d"),
         "source": "TradingView Egypt Scanner (EGX)",
         "constituentSource": "egx.com.eg (EGX30 / EGX70 EWI / EGX33 Shariah, Dec 2026)",
         "count": len(stocks),
         "missingTickers": missing,
+        "macro": {
+            "usdEgp": usdegp,
+            "tbill12mPct": DEFAULT_TBILL_YIELD_PCT,
+            "tbillSource": "CBE 364D T-Bill Secondary Market (Dec 23, 2026)",
+        },
         "benchmark": benchmark,
         "stocks": stocks,
     }
@@ -365,11 +341,11 @@ def build_snapshot():
 def write_csv(snapshot, path):
     fields = [
         "ticker", "nameAr", "nameEn", "currency", "indices", "shariah", "fxExposure",
-        "sector", "industry", "close", "change", "avgVal30", "marketCap",
+        "sectorKey", "sector", "industry", "close", "change", "avgVal30", "marketCap",
         "pe", "pb", "roe", "de", "netMargin", "divYield", "netIncomeGrowth", "revGrowth",
         "rsi", "macd", "macdSignal", "sma20", "sma50", "sma200", "atr", "adx",
         "pivotS1", "pivotP", "pivotR1", "pivotR2", "high52", "low52",
-        "perfW", "perf1M", "perf3M", "perfYTD", "tvRecAll",
+        "perfW", "perf1M", "perf3M", "rs1M", "rs3M", "perfYTD", "tvRecAll",
     ]
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=fields)
@@ -380,24 +356,57 @@ def write_csv(snapshot, path):
             w.writerow(row)
 
 
+def archive_compact_history(snapshot, data_dir):
+    """Stores a compact daily price/score record in data/history/YYYY-MM-DD.json for forward track record."""
+    date_str = snapshot.get("dateCairo") or datetime.datetime.now(CAIRO_TZ).strftime("%Y-%m-%d")
+    hist_dir = os.path.join(data_dir, "history")
+    os.makedirs(hist_dir, exist_ok=True)
+    b = snapshot.get("benchmark") or {}
+    compact = {
+        "date": date_str,
+        "generatedAt": snapshot.get("generatedAt"),
+        "egx30": b.get("close"),
+        "egx30Change": b.get("change"),
+        "regime": b.get("regime"),
+        "prices": {s["ticker"]: s["close"] for s in snapshot.get("stocks", []) if s.get("currency") == "EGP"},
+    }
+    # Attach top5 snapshot computed by daily_report.py later (or preserve if exists)
+    out_path = os.path.join(hist_dir, f"{date_str}.json")
+    if os.path.exists(out_path):
+        try:
+            old = json.load(open(out_path, encoding="utf-8"))
+            if "top5" in old and "top5" not in compact:
+                compact["top5"] = old["top5"]
+        except Exception:
+            pass
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(compact, f, ensure_ascii=False, separators=(",", ":"))
+    return out_path
+
+
+def embed_json_tag(html, tag_id, obj):
+    pattern = rf'(<script id="{re.escape(tag_id)}" type="application/json">)(.*?)(</script>)'
+    data_json = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    new_html, count = re.subn(pattern, lambda m: m.group(1) + data_json + m.group(3), html, flags=re.S)
+    if count == 0:
+        raise RuntimeError(f'Could not find <script id="{tag_id}"> in HTML')
+    return new_html
+
+
 def embed_into_html(snapshot, html_path):
     with open(html_path, "r", encoding="utf-8") as f:
         html = f.read()
-    pattern = r"(<script id=\"egx-snapshot-data\" type=\"application/json\">)(.*?)(</script>)"
-    data_json = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
-    new_html, count = re.subn(pattern, lambda m: m.group(1) + data_json + m.group(3), html, flags=re.S)
-    if count == 0:
-        raise RuntimeError(f"Could not find <script id=\"egx-snapshot-data\"> in {html_path}")
+    html = embed_json_tag(html, "egx-snapshot-data", snapshot)
     with open(html_path, "w", encoding="utf-8") as f:
-        f.write(new_html)
+        f.write(html)
     print(f"Embedded snapshot ({snapshot['count']} stocks) into {html_path}")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out-dir", default=os.path.dirname(os.path.abspath(__file__)))
+    parser.add_argument("--out-dir", default="/tmp/egx_out")
     parser.add_argument("--embed", help="Optional HTML dashboard path to update embedded snapshot")
-    parser.add_argument("--data-dir", help="If set, archives previous latest.json -> previous.json and saves latest.json & latest.csv")
+    parser.add_argument("--data-dir", help="Sync latest.json, archive previous.json (only when date & market close change), and write data/history/")
     args = parser.parse_args()
 
     snapshot = build_snapshot()
@@ -410,25 +419,28 @@ def main():
     write_csv(snapshot, csv_path)
 
     if args.data_dir:
-        import shutil
         os.makedirs(args.data_dir, exist_ok=True)
         latest_json = os.path.join(args.data_dir, "latest.json")
         prev_json = os.path.join(args.data_dir, "previous.json")
         latest_csv = os.path.join(args.data_dir, "latest.csv")
         if os.path.exists(latest_json):
             try:
-                old_date = (json.load(open(latest_json, encoding="utf-8")).get("generatedAt") or "")[:10]
-                new_date = (snapshot.get("generatedAt") or "")[:10]
-                # Archive only when the trading date actually advances so same-day re-runs keep yesterday's diff!
-                if old_date != new_date or not os.path.exists(prev_json):
+                old = json.load(open(latest_json, encoding="utf-8"))
+                old_date = (old.get("dateCairo") or old.get("generatedAt") or "")[:10]
+                new_date = snapshot["dateCairo"]
+                old_egx = (old.get("benchmark") or {}).get("close")
+                new_egx = (snapshot.get("benchmark") or {}).get("close")
+                # Only archive when a new date arrives AND market actually moved (prevents holiday/weekend overwrites)
+                if (old_date != new_date and old_egx != new_egx) or not os.path.exists(prev_json):
                     shutil.copyfile(latest_json, prev_json)
             except Exception:
                 shutil.copyfile(latest_json, prev_json)
         shutil.copyfile(json_path, latest_json)
         shutil.copyfile(csv_path, latest_csv)
-        print(f"Synced data dir -> {latest_json} (previous archived if new date)")
+        hist_file = archive_compact_history(snapshot, args.data_dir)
+        print(f"Synced data dir -> {latest_json} | history -> {hist_file}")
 
-    print(f"Saved {snapshot['count']} stocks -> {json_path} & {csv_path}")
+    print(f"Saved {snapshot['count']} stocks | USD/EGP: {snapshot['macro']['usdEgp'].get('rate')}")
     if snapshot["benchmark"]:
         b = snapshot["benchmark"]
         print(f"EGX30: {b['close']} ({b['change']}%) | Regime: {b['regime']} (score {b['regimeScore']}/6)")

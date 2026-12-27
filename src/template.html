@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b192c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EGX Analyzer" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <title>EGX Smart Analyzer v2 | محلل البورصة المصرية</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>/*__INLINE_STYLES__*/</style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 text-sm">
+
+  <div id="app" class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 sm:py-4 space-y-3 sm:space-y-4">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm sm:text-base shrink-0 shadow-sm">
+          EGX
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-xl font-bold leading-tight truncate" data-i18n="appTitle">محلل البورصة المصرية الذكي</h1>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--muted-foreground)]">
+            <span id="data-timestamp">—</span>
+            <span id="data-source-badge" class="hidden sm:inline"></span>
+            <span id="override-badge" class="hidden text-[var(--warning)] font-medium"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 no-print">
+        <button id="btn-install-app" class="hidden px-2.5 py-1.5 rounded-lg border border-[var(--success)] text-[var(--success)] bg-[var(--card)] hover:opacity-90 text-xs font-semibold transition flex items-center gap-1">
+          <span>📲</span><span data-i18n="installApp" class="hidden sm:inline">تثبيت</span>
+        </button>
+        <button id="btn-sync-now" class="px-2.5 py-1.5 rounded-lg border border-[var(--primary)] text-[var(--primary)] bg-[var(--card)] hover:opacity-85 text-xs font-semibold transition flex items-center gap-1" title="Live refresh from TradingView EGX">
+          <span id="sync-icon">🔄</span><span id="sync-lbl" data-i18n="syncBtn">تحديث</span>
+        </button>
+        <button id="btn-lang" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-semibold transition">EN</button>
+        <button id="btn-open-fees" class="hidden sm:flex px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-medium transition items-center gap-1">
+          <span>⚖️</span><span data-i18n="thndrFeesBtn">رسوم Thndr</span>
+        </button>
+        <button id="btn-export-csv" class="hidden sm:flex px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-medium transition items-center gap-1">
+          <span>⬇️</span><span data-i18n="exportCsv">CSV</span>
+        </button>
+        <button id="btn-print" class="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 text-xs font-semibold transition items-center gap-1">
+          <span>🖨️</span><span data-i18n="printPdf">PDF</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="print-show border-b border-gray-300 pb-2 mb-3 text-xs"><div id="print-summary-text"></div></div>
+
+    <!-- EGX30 Regime + Macro Strip (Compact on Mobile) -->
+    <section id="regime-banner" class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-2.5 sm:p-3.5"></section>
+
+    <!-- Mobile Compact Controls Pill (shows #1 pick above the fold!) -->
+    <div id="mobile-ctrl-bar" class="sm:hidden flex items-center justify-between gap-2 rounded-xl bg-[var(--card)] border border-[var(--border)] px-3 py-2 text-xs no-print">
+      <div id="mobile-ctrl-summary" class="truncate text-[var(--muted-foreground)] font-medium"></div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-mob-fees" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)]" title="Thndr Fees">⚖️</button>
+        <button id="btn-toggle-ctrl" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold" data-i18n="editFilters">تعديل</button>
+      </div>
+    </div>
+
+    <!-- Controls Panel (always visible on sm+, collapsible on mobile) -->
+    <section id="controls-panel" class="hidden sm:block rounded-xl bg-[var(--card)] border border-[var(--border)] p-3 sm:p-4 space-y-3 no-print">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 font-semibold text-sm">
+          <span>⚙️</span><span data-i18n="controlsTitle">إعدادات رأس المال والمخاطرة والفلترة</span>
+        </div>
+        <button id="btn-reset-filters" class="text-xs text-[var(--link)] hover:underline" data-i18n="resetFilters">إعادة ضبط الافتراضي</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+        <label class="lg:col-span-2 flex flex-col gap-1 text-xs">
+          <span class="text-[var(--muted-foreground)] font-medium" data-i18n="capitalLabel">رأس المال (ج.م)</span>
+          <input id="inp-capital" type="number" min="1000" step="1000" class="w-full px-2.5 py-1.5 rounded-lg border text-sm font-semibold tabular-nums" />
+        </label>
+        <label class="lg:col-span-2 flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-[var(--muted-foreground)] font-medium">
+            <span data-i18n="riskLabel">المخاطرة/صفقة</span>
+            <span id="lbl-risk" class="font-mono tabular-nums text-[var(--foreground)] font-semibold">1.5%</span>
+          </span>
+          <input id="inp-risk" type="range" min="0.5" max="3.0" step="0.25" class="w-full accent-[var(--primary)] mt-1.5" />
+        </label>
+        <label class="lg:col-span-2 flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-[var(--muted-foreground)] font-medium">
+            <span data-i18n="maxPosLabel">حد أقصى/سهم</span>
+            <span id="lbl-maxpos" class="font-mono tabular-nums text-[var(--foreground)] font-semibold">25%</span>
+          </span>
+          <input id="inp-maxpos" type="range" min="10" max="50" step="5" class="w-full accent-[var(--primary)] mt-1.5" />
+        </label>
+        <div class="lg:col-span-3 flex flex-col gap-1 text-xs">
+          <span class="text-[var(--muted-foreground)] font-medium" data-i18n="horizonLabel">الأفق الزمني</span>
+          <div class="grid grid-cols-3 gap-1 bg-[var(--content)] p-0.5 rounded-lg border border-[var(--border)]">
+            <button data-horizon="short" class="horizon-btn py-1.5 px-1 rounded-md text-xs font-medium transition truncate" data-i18n="hShort">قصير</button>
+            <button data-horizon="medium" class="horizon-btn py-1.5 px-1 rounded-md text-xs font-medium transition truncate" data-i18n="hMedium">متوسط</button>
+            <button data-horizon="long" class="horizon-btn py-1.5 px-1 rounded-md text-xs font-medium transition truncate" data-i18n="hLong">طويل</button>
+          </div>
+        </div>
+        <label class="lg:col-span-3 flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-[var(--muted-foreground)] font-medium">
+            <span id="lbl-w-fund" class="text-[var(--chart-1)] font-semibold">أساسي 50%</span>
+            <span data-i18n="weightRatio">الأوزان</span>
+            <span id="lbl-w-tech" class="text-[var(--chart-2)] font-semibold">فني 50%</span>
+          </span>
+          <input id="inp-w-fund" type="range" min="0" max="100" step="5" class="w-full accent-[var(--primary)] mt-1.5" />
+        </label>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-2.5 border-t border-[var(--border)] items-end">
+        <label class="lg:col-span-2 flex flex-col gap-1 text-xs">
+          <span class="text-[var(--muted-foreground)] font-medium" data-i18n="universeLabel">نطاق الأسهم</span>
+          <select id="sel-universe" class="w-full px-2 py-1.5 rounded-lg border text-xs">
+            <option value="ALL" data-i18n="uAll">EGX30 + EGX70</option>
+            <option value="EGX30" data-i18n="u30">EGX30 فقط</option>
+            <option value="EGX70" data-i18n="u70">EGX70 فقط</option>
+          </select>
+        </label>
+        <label class="lg:col-span-2 flex flex-col gap-1 text-xs">
+          <span class="text-[var(--muted-foreground)] font-medium" data-i18n="sectorLabel">القطاع</span>
+          <select id="sel-sector" class="w-full px-2 py-1.5 rounded-lg border text-xs"></select>
+        </label>
+        <label class="lg:col-span-2 flex flex-col gap-1 text-xs">
+          <span class="text-[var(--muted-foreground)] font-medium" data-i18n="fxLabel">التعرض الدولاري</span>
+          <select id="sel-fx" class="w-full px-2 py-1.5 rounded-lg border text-xs">
+            <option value="ALL" data-i18n="fxAll">الكل</option>
+            <option value="usd_exporter" data-i18n="fxUsd">تصدير / دولاري</option>
+            <option value="commodity" data-i18n="fxComm">سلع دولارية</option>
+            <option value="mixed" data-i18n="fxMixed">مختلط</option>
+            <option value="domestic" data-i18n="fxDom">محلي</option>
+          </select>
+        </label>
+        <label class="lg:col-span-2 flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-[var(--muted-foreground)] font-medium">
+            <span data-i18n="liqLabel">أدنى سيولة</span>
+            <span id="lbl-liq" class="font-mono tabular-nums text-[var(--foreground)] font-semibold">10M</span>
+          </span>
+          <input id="inp-liq" type="range" min="0" max="100" step="5" class="w-full accent-[var(--primary)] mt-1.5" />
+        </label>
+        <label class="lg:col-span-2 flex flex-col gap-1 text-xs">
+          <span class="text-[var(--muted-foreground)] font-medium" data-i18n="tbillLabel">عائد أذون الخزانة (%)</span>
+          <input id="inp-tbill" type="number" step="0.25" min="0" max="60" class="w-full px-2 py-1.5 rounded-lg border text-xs font-mono tabular-nums" />
+        </label>
+        <div class="lg:col-span-2 flex justify-end sm:justify-start">
+          <button id="tog-one-per-sec" class="w-full px-2.5 py-1.5 rounded-lg border text-xs font-medium transition chip-inactive truncate">
+            🧩 <span data-i18n="onePerSec">سهم/قطاع فقط</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button id="tog-shariah" class="px-2.5 py-1.5 rounded-lg border font-medium transition chip-inactive">☪ <span data-i18n="shariahOnly">شرعي فقط (EGX33)</span></button>
+        <button id="tog-mincov" class="px-2.5 py-1.5 rounded-lg border font-medium transition chip-active">📊 <span data-i18n="minCovBtn">تغطية أساسية ≥ 50%</span></button>
+        <button id="tog-egponly" class="px-2.5 py-1.5 rounded-lg border font-medium transition chip-active">🇪🇬 <span data-i18n="egpOnlyBtn">بالجنيه فقط</span></button>
+        <button id="tog-regime" class="px-2.5 py-1.5 rounded-lg border font-medium transition chip-active">🛡️ <span data-i18n="applyRegimeBtn">تعديل مخاطرة السوق</span></button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] pt-1">
+        <div id="filter-stats"></div>
+        <div id="effective-risk-note" class="font-medium text-[var(--foreground)]"></div>
+      </div>
+    </section>
+
+    <!-- Desktop Navigation Tabs -->
+    <nav class="hidden sm:flex overflow-x-auto no-scrollbar gap-1.5 border-b border-[var(--border)] pb-2 no-print" role="tablist">
+      <button data-tab="top5" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5"><span>🏆</span><span data-i18n="tabTop5">أفضل 5 أسهم</span></button>
+      <button data-tab="report" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5"><span>📰</span><span data-i18n="tabReport">التقرير والأداء</span></button>
+      <button data-tab="screener" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5"><span>📋</span><span data-i18n="tabScreener">فاحص كل الأسهم</span></button>
+      <button data-tab="charts" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5"><span>📈</span><span data-i18n="tabCharts">المصفوفة والقطاعات</span></button>
+      <button data-tab="journal" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5"><span>💼</span><span data-i18n="tabJournal">محفظتي وصفقاتي</span><span id="journal-count-badge" class="px-1.5 py-0.5 rounded-full bg-[var(--content)] text-[var(--foreground)] text-xs font-mono">0</span></button>
+      <button data-tab="data" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5"><span>🔄</span><span data-i18n="tabData">البيانات والنسخ الاحتياطي</span></button>
+    </nav>
+
+    <!-- TAB 1: TOP 5 -->
+    <main id="panel-top5" class="tab-panel space-y-3 sm:space-y-4 fade-in">
+      <div id="top5-warnings" class="space-y-2"></div>
+      <div id="top5-portfolio-kpi" class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3"></div>
+      <div id="top5-cards" class="space-y-3 sm:space-y-4"></div>
+      <div id="top5-visuals" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+    </main>
+
+    <!-- TAB 2: DAILY REPORT + FORWARD TRACK RECORD -->
+    <section id="panel-report" class="tab-panel hidden space-y-4 fade-in">
+      <div id="daily-report-body" class="space-y-4"></div>
+      <div id="track-record-body" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 3: FULL SCREENER -->
+    <section id="panel-screener" class="tab-panel hidden space-y-3 fade-in">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <input id="inp-search" type="text" class="w-full sm:w-72 px-3 py-1.5 rounded-lg border text-xs" />
+          <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] cursor-pointer select-none">
+            <input id="chk-show-filtered" type="checkbox" class="accent-[var(--primary)]" />
+            <span data-i18n="showAllRows">إظهار الأسهم المستبعدة أيضاً</span>
+          </label>
+        </div>
+        <div id="screener-count" class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums"></div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+        <div class="overflow-x-auto max-h-[620px] overflow-y-auto">
+          <table class="w-full text-xs border-collapse sticky-th">
+            <thead id="screener-thead" class="border-b border-[var(--border)] text-[var(--muted-foreground)]"></thead>
+            <tbody id="screener-tbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MATRIX & SECTORS -->
+    <section id="panel-charts" class="tab-panel hidden space-y-4 fade-in">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-bold text-sm" data-i18n="scatterTitle">خريطة الأساسي × الفني (السيولة)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]" data-i18n="scatterSub">اضغط على أي سهم لعرض الشارت والتفاصيل</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--primary)"></span>Top 5</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--success)"></span><span data-i18n="shariahShort">شرعي</span></span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--muted-foreground)"></span><span data-i18n="otherShort">أخرى</span></span>
+            </div>
+          </div>
+          <div id="scatter-container" class="w-full overflow-x-auto relative"></div>
+        </div>
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+          <h2 class="font-bold text-sm" data-i18n="sectorChartTitle">قوة القطاعات</h2>
+          <p class="text-xs text-[var(--muted-foreground)]" data-i18n="sectorChartSub">متوسط الدرجة الكلية وعدد الأسهم المؤهلة لكل قطاع</p>
+          <div id="sector-chart-container" class="space-y-2 pt-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: REAL PORTFOLIO & PAPER TRADING -->
+    <section id="panel-journal" class="tab-panel hidden space-y-4 fade-in">
+      <div id="journal-kpis" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-bold text-sm" data-i18n="journalTitle">محفظتي وصفقاتي (تعزيز + بيع جزئي + توزيعات + T+2)</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button id="btn-add-top5-journal" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] font-medium transition">+ Top 5</button>
+            <button id="btn-clear-journal" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-[var(--error)] hover:border-[var(--error)] font-medium transition" data-i18n="clearJournal">مسح الكل</button>
+          </div>
+        </div>
+        <div id="journal-table-wrap" class="overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <!-- TAB 6: DATA, BACKUP, TELEGRAM PROFILE & METHODOLOGY -->
+    <section id="panel-data" class="tab-panel hidden space-y-4 fade-in">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Backup/Restore & Import -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <h2 class="font-bold text-sm">💾 <span data-i18n="backupTitle">النسخ الاحتياطي والاسترجاع (حماية بياناتك)</span></h2>
+          <p class="text-xs text-[var(--muted-foreground)]" data-i18n="backupDesc">احفظ كل صفقاتك، التعزيزات، التعديلات اليدوية، رسوم Thndr، وإعداداتك في ملف JSON واحد واسترجعه على أي موبايل في ثانية.</p>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <button id="btn-export-backup" class="px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">⬇️ <span data-i18n="dlBackup">تحميل نسخة احتياطية JSON</span></button>
+            <label class="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] font-medium cursor-pointer">
+              <input id="inp-restore-backup" type="file" accept=".json" class="hidden" />
+              ⬆️ <span data-i18n="restoreBackup">استرجاع نسخة احتياطية</span>
+            </label>
+          </div>
+
+          <div class="pt-3 border-t border-[var(--border)] space-y-2">
+            <h3 class="font-bold text-xs">📥 <span data-i18n="importTitle">استيراد بيانات سوق (JSON أو CSV)</span></h3>
+            <label class="block border-2 border-dashed border-[var(--border)] hover:border-[var(--primary)] rounded-xl p-3 text-center cursor-pointer transition bg-[var(--content)] text-xs">
+              <input id="inp-import-file" type="file" accept=".json,.csv" class="hidden" />
+              <div class="font-semibold" data-i18n="dropFile">اضغط لاختيار ملف JSON أو CSV</div>
+              <div id="import-status" class="text-[var(--muted-foreground)] mt-0.5"></div>
+            </label>
+            <div class="flex flex-wrap gap-2 text-xs">
+              <button id="btn-download-template" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)]" data-i18n="dlTemplate">قالب CSV</button>
+              <button id="btn-reset-overrides" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-[var(--warning)]" data-i18n="resetOverrides">مسح تعديلات الأساسي</button>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-[var(--border)] text-xs space-y-1.5">
+            <div class="font-semibold" data-i18n="remoteSyncTitle">رابط المزامنة التلقائية (GitHub Pages):</div>
+            <div class="flex gap-2">
+              <input id="inp-remote-base" type="text" dir="ltr" placeholder="https://USERNAME.github.io/egx-smart-analyzer/" class="flex-1 px-2 py-1.5 rounded-lg border font-mono text-xs" />
+              <button id="btn-save-remote" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold shrink-0" data-i18n="saveApply">حفظ</button>
+            </div>
+            <div id="remote-sync-status" class="text-[var(--muted-foreground)]"></div>
+          </div>
+        </div>
+
+        <!-- Custom Telegram Profile Generator + Methodology -->
+        <div class="space-y-4">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5 text-xs">
+            <h2 class="font-bold text-sm">📬 <span data-i18n="tgProfileTitle">تخصيص تقرير تيليجرام اليومي</span></h2>
+            <p class="text-[var(--muted-foreground)]" data-i18n="tgProfileDesc">اضبط فلاترك الحالية واكتب أكواد أسهم محفظتك (مثل COMI,ETEL) ثم انسخ ملف الإعدادات وضعه في <code>config/telegram_profile.json</code> على GitHub ليصلك التقرير على مقاسك أنت!</p>
+            <input id="inp-tg-watchlist" type="text" dir="ltr" placeholder="COMI,ETEL,EFID" class="w-full px-2.5 py-1.5 rounded-lg border font-mono text-xs" />
+            <pre id="tg-profile-preview" dir="ltr" class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono text-xs overflow-x-auto"></pre>
+            <button id="btn-copy-tg-profile" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">📋 <span data-i18n="copyTgProfile">نسخ JSON لـ GitHub</span></button>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2 text-xs text-[var(--muted-foreground)] leading-relaxed">
+            <h2 class="font-bold text-sm text-[var(--foreground)]">🧠 <span data-i18n="methodTitle">منهجية v2 المحدّثة</span></h2>
+            <ul class="list-disc list-inside space-y-1">
+              <li data-i18n="m1"><strong>معايرة قطاعية:</strong> قواعد D/E وهامش الربح مخصصة للبنوك، التمويل الاستهلاكي والتأجير، العقارات، والتوزيع.</li>
+              <li data-i18n="m2"><strong>السياق المصري:</strong> مقارنة ROE بعائد أذون الخزانة (12 شهر) + سعر الدولار USD/EGP الحي + قوة نسبية RS ضد EGX30.</li>
+              <li data-i18n="m3"><strong>عدالة البيانات:</strong> تقليص ثقة الدرجة تلقائياً عند نقص النسب + كشف القيم الشاذة (توزيع >12% أو قفزات أرباح >200%).</li>
+              <li data-i18n="m4"><strong>رسوم Thndr (ديسمبر 2026):</strong> 2 ج.م + 0.10% عمولة (أو 0 مع Trader) + بورصة/مقاصة/رقابة/حماية/دمغة (0.05% أو 0.025% T0).</li>
+            </ul>
+            <div class="pt-2 border-t border-[var(--border)]" data-i18n="disclaimer"><strong>تنبيه:</strong> أداة تحليلية تعليمية لدعم القرار وليست توصية مالية مرخصة.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-[var(--muted-foreground)] pt-2 pb-3 border-t border-[var(--border)]" data-i18n="footerNote">
+      EGX Smart Analyzer v2 — أداة دعم قرار تعليمية وليست توصية مالية مرخصة.
+    </footer>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="bottom-nav sm:hidden grid grid-cols-5 text-xs no-print" role="tablist">
+    <button data-tab="top5" class="btab-btn py-2 flex flex-col items-center gap-0.5"><span class="text-base leading-none">🏆</span><span>التوب 5</span></button>
+    <button data-tab="report" class="btab-btn py-2 flex flex-col items-center gap-0.5"><span class="text-base leading-none">📰</span><span>التقرير</span></button>
+    <button data-tab="screener" class="btab-btn py-2 flex flex-col items-center gap-0.5"><span class="text-base leading-none">📋</span><span>الفاحص</span></button>
+    <button data-tab="journal" class="btab-btn py-2 flex flex-col items-center gap-0.5"><span class="text-base leading-none">💼</span><span>محفظتي</span></button>
+    <button data-tab="data" class="btab-btn py-2 flex flex-col items-center gap-0.5"><span class="text-base leading-none">⚙️</span><span>المزيد</span></button>
+  </nav>
+
+  <!-- MODAL: Stock Deep Dive (Real TradingView Chart + Anti-collision Ladder) -->
+  <div id="modal-detail" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-2 sm:p-4 no-print">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-4xl max-h-[93vh] overflow-y-auto shadow-2xl">
+      <div class="sticky top-0 bg-[var(--card)] border-b border-[var(--border)] px-4 py-3 flex items-center justify-between gap-2 z-10">
+        <div id="detail-header" class="min-w-0"></div>
+        <button id="btn-close-detail" class="w-8 h-8 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] flex items-center justify-center text-sm shrink-0">✕</button>
+      </div>
+      <div id="detail-body" class="p-4 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Portfolio Trade Manager (DCA / Partial Exit / Dividends) -->
+  <div id="modal-trade" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-2 sm:p-4 no-print">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="border-b border-[var(--border)] px-4 py-3 flex items-center justify-between">
+        <h3 id="trade-modal-title" class="font-bold text-sm"></h3>
+        <button id="btn-close-trade" class="w-8 h-8 rounded-lg border border-[var(--border)] flex items-center justify-center text-sm">✕</button>
+      </div>
+      <div id="trade-modal-body" class="p-4 space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Manual Fundamental Editor -->
+  <div id="modal-edit" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-2 sm:p-4 no-print">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="border-b border-[var(--border)] px-4 py-3 flex items-center justify-between gap-2">
+        <h3 id="edit-title" class="font-bold text-sm"></h3>
+        <button id="btn-close-edit" class="w-8 h-8 rounded-lg border border-[var(--border)] flex items-center justify-center text-sm">✕</button>
+      </div>
+      <form id="edit-form" class="p-4 space-y-3 text-xs">
+        <p class="text-[var(--muted-foreground)]" data-i18n="editHint">أدخل القيم المالية من مباشر أو التقارير المالية. تُحفظ محلياً في متصفحك ويمكنك عمل Backup لها من تبويب البيانات.</p>
+        <div id="edit-fields" class="grid grid-cols-2 gap-3"></div>
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-[var(--border)]">
+          <button type="button" id="btn-clear-stock-override" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--error)]" data-i18n="clearOverride">مسح تعديل السهم</button>
+          <div class="flex gap-2">
+            <button type="button" id="btn-cancel-edit" class="px-3 py-1.5 rounded-lg border border-[var(--border)]" data-i18n="cancel">إلغاء</button>
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold" data-i18n="saveApply">حفظ</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Thndr Fee Settings -->
+  <div id="modal-fees" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-2 sm:p-4 no-print">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="border-b border-[var(--border)] px-4 py-3 flex items-center justify-between gap-2">
+        <h3 class="font-bold text-sm" data-i18n="feesModalTitle">إعدادات عمولات ورسوم Thndr (مصر)</h3>
+        <button id="btn-close-fees" class="w-8 h-8 rounded-lg border border-[var(--border)] flex items-center justify-center text-sm">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div class="flex flex-wrap gap-2">
+          <label class="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer"><input id="fee-trader" type="checkbox" class="accent-[var(--primary)]" /><span data-i18n="feeTrader">Thndr Trader (إعفاء العمولة)</span></label>
+          <label class="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer"><input id="fee-t0" type="checkbox" class="accent-[var(--primary)]" /><span data-i18n="feeT0">جلسة T0 (دمغة 0.025%)</span></label>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="flex flex-col gap-1"><span data-i18n="fFixed">ثابت ثندر / أمر</span><input id="fee-fixed" type="number" step="0.5" min="0" class="px-2 py-1.5 rounded-lg border font-mono" /></label>
+          <label class="flex flex-col gap-1"><span data-i18n="fVar">متغير ثندر (%)</span><input id="fee-var" type="number" step="0.01" min="0" class="px-2 py-1.5 rounded-lg border font-mono" /></label>
+          <label class="flex flex-col gap-1"><span data-i18n="fEgx">البورصة EGX (%)</span><input id="fee-egx" type="number" step="0.001" min="0" class="px-2 py-1.5 rounded-lg border font-mono" /></label>
+          <label class="flex flex-col gap-1"><span data-i18n="fMcdr">المقاصة MCDR (%)</span><input id="fee-mcdr" type="number" step="0.001" min="0" class="px-2 py-1.5 rounded-lg border font-mono" /></label>
+          <label class="flex flex-col gap-1"><span data-i18n="fFra">الرقابة المالية FRA (%)</span><input id="fee-fra" type="number" step="0.001" min="0" class="px-2 py-1.5 rounded-lg border font-mono" /></label>
+          <label class="flex flex-col gap-1"><span data-i18n="fRisk">حماية المستثمر (%)</span><input id="fee-risk" type="number" step="0.001" min="0" class="px-2 py-1.5 rounded-lg border font-mono" /></label>
+          <label class="flex flex-col gap-1"><span data-i18n="fStampT1">دمغة T1/T2 (%)</span><input id="fee-stamp-t1" type="number" step="0.005" min="0" class="px-2 py-1.5 rounded-lg border font-mono" /></label>
+          <label class="flex flex-col gap-1"><span data-i18n="fStampT0">دمغة T0 (%)</span><input id="fee-stamp-t0" type="number" step="0.005" min="0" class="px-2 py-1.5 rounded-lg border font-mono" /></label>
+        </div>
+        <div id="fee-preview-box" class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)]"></div>
+        <div class="flex items-center justify-between pt-2 border-t border-[var(--border)]">
+          <button id="btn-reset-fees" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--link)]" data-i18n="resetFees">استعادة الرسوم الرسمية</button>
+          <button id="btn-save-fees" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold" data-i18n="saveFees">تطبيق</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Centered Toast (RTL-safe physical left-1/2!) -->
+  <div id="toast" class="hidden fixed bottom-20 sm:bottom-4 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw] text-center px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold shadow-lg no-print"></div>
+
+  <!-- Embedded Live Snapshots (all auto-synced by scripts/build_app.py!) -->
+  <script id="egx-snapshot-data" type="application/json">{}</script>
+  <script id="egx-report-data" type="application/json">{}</script>
+  <script id="egx-track-data" type="application/json">{}</script>
+
+  <script>/*__INLINE_CORE__*/</script>
+  <script>/*__INLINE_APP__*/</script>
+</body>
+</html>

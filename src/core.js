@@ -1,0 +1,594 @@
+/* EGX Smart Analyzer — Pure Core Logic (zero DOM, shared by browser UI & Node unit tests) */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  root.EGXCore = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  const DEFAULT_FEES = {
+    thndrTrader: false,
+    isT0: false,
+    fixedFee: 2,
+    varFeePct: 0.10,
+    egxPct: 0.01,
+    mcdrPct: 0.01,
+    fraPct: 0.005, // min 1 EGP, max 250 EGP per transaction
+    riskInsPct: 0.005,
+    stampT1Pct: 0.05,
+    stampT0Pct: 0.025,
+  };
+
+  const DEFAULT_TBILL_PCT = 26.26;
+  const FUND_KEYS = ["pe", "pb", "roe", "de", "netMargin", "divYield", "netIncomeGrowth", "revGrowth"];
+
+  // Official EGX sector overrides (matches scripts/egx_metadata.py)
+  const SECTOR_OVERRIDES = {
+    ATLC: "nbfs", AIDC: "nbfs", AMIA: "nbfs", CNFN: "nbfs", VALU: "nbfs",
+    OFH: "nbfs", VLMR: "nbfs", VLMRA: "nbfs", CCAP: "nbfs", HRHO: "nbfs",
+    BTFH: "nbfs", ACTF: "nbfs", ASPI: "nbfs",
+    EGTS: "tourism", SDTI: "tourism", ORHD: "tourism",
+    HELI: "real_estate", IDRE: "real_estate", ELKA: "real_estate", EHDR: "real_estate",
+    OBRI: "real_estate", BONY: "real_estate", ZMID: "real_estate", ELSH: "real_estate",
+    AMER: "real_estate", ARAB: "real_estate", PRDC: "real_estate", MASR: "real_estate",
+    OCDI: "real_estate", PHDC: "real_estate", TMGH: "real_estate", EMFD: "real_estate",
+    DAPH: "real_estate", GPIM: "real_estate",
+    ISPH: "distribution", MTIE: "distribution", GBCO: "distribution",
+    MPRC: "services_retail", MOED: "services_retail", GOUR: "services_retail",
+    PRCL: "construction", LCSW: "construction", ORAS: "construction", UEGC: "construction",
+    IEEC: "construction", NCCW: "construction", ENGC: "construction", ARCC: "construction",
+    MBSC: "construction", MCQE: "construction", SCEM: "construction", SVCE: "construction",
+    ASCM: "industrials", ISMQ: "industrials", ATQA: "industrials", EGAL: "industrials",
+    ELEC: "industrials", SWDY: "industrials", GDWA: "industrials", MEPA: "industrials",
+    UNIP: "industrials",
+    POUL: "food_consumer", ISMA: "food_consumer", MPCO: "food_consumer", AIFI: "food_consumer",
+    COSG: "food_consumer", ZEOT: "food_consumer", EFID: "food_consumer", JUFO: "food_consumer",
+    EAST: "food_consumer",
+    PHAR: "pharma_health", MPCI: "pharma_health", NIPH: "pharma_health", RMDA: "pharma_health",
+    MCRO: "pharma_health", SIPC: "pharma_health", CLHO: "pharma_health",
+  };
+
+  const SECTOR_LABELS = {
+    real_estate: { ar: "العقارات", en: "Real Estate" },
+    banks: { ar: "البنوك", en: "Banks" },
+    nbfs: { ar: "تمويل واستثمار", en: "NBFS & Leasing" },
+    tourism: { ar: "السياحة والمنتجعات", en: "Tourism & Resorts" },
+    distribution: { ar: "توزيع وتجارة", en: "Distribution" },
+    telecom_tech: { ar: "اتصالات وتكنولوجيا", en: "Telecom & Tech" },
+    chemicals: { ar: "أسمدة وبتروكيماويات", en: "Chemicals & Fert." },
+    construction: { ar: "مقاولات ومواد بناء", en: "Construction & Cement" },
+    food_consumer: { ar: "أغذية واستهلاكي", en: "Food & Consumer" },
+    pharma_health: { ar: "أدوية ورعاية صحية", en: "Pharma & Health" },
+    industrials: { ar: "صناعة ومعادن", en: "Industrials & Metals" },
+    energy_util: { ar: "طاقة ومرافق", en: "Energy & Utilities" },
+    shipping: { ar: "نقل وملاحة", en: "Shipping & Logistics" },
+    textiles_durables: { ar: "منسوجات وسلع معمرة", en: "Textiles & Durables" },
+    services_retail: { ar: "خدمات وتجزئة", en: "Services & Retail" },
+  };
+
+  const FX_LABELS = {
+    usd_exporter: { ar: "تصدير / دولاري", en: "USD / Exporter" },
+    commodity: { ar: "سلع دولارية", en: "Commodity" },
+    mixed: { ar: "إيراد مختلط", en: "Mixed FX" },
+    domestic: { ar: "سوق محلي", en: "Domestic" },
+  };
+
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+  // Normalize Arabic text for forgiving search (ا/أ/إ/آ, ة/ه, ى/ي, diacritics, tatweel)
+  function normAr(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .toLowerCase()
+      .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u0640]/g, "")
+      .replace(/[أإآٱ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/ى/g, "ي")
+      .replace(/ؤ/g, "و")
+      .replace(/ئ/g, "ي")
+      .trim();
+  }
+
+  function getNormalizedSectorKey(s) {
+    if (s && s.ticker && SECTOR_OVERRIDES[s.ticker]) return SECTOR_OVERRIDES[s.ticker];
+    if (s && s.sectorKey) return s.sectorKey;
+    const ind = ((s && s.industry) || "").toLowerCase();
+    const sec = ((s && s.sector) || "").toLowerCase();
+    if (ind.includes("real estate")) return "real_estate";
+    if (ind.includes("bank") && !ind.includes("investment bank")) return "banks";
+    if (sec === "finance") return "nbfs";
+    if (sec === "communications" || sec === "technology services") return "telecom_tech";
+    if (sec === "process industries" || ind.includes("chemical") || ind.includes("fertilizer")) return "chemicals";
+    if (sec === "non-energy minerals" || ind.includes("cement") || ind.includes("steel") || ind.includes("construction")) return "construction";
+    if (sec === "consumer non-durables" || ind.includes("food") || ind.includes("tobacco")) return "food_consumer";
+    if (sec === "health services" || sec === "health technology" || ind.includes("pharma")) return "pharma_health";
+    if (sec === "producer manufacturing" || sec === "industrial services") return "industrials";
+    if (sec === "energy minerals" || sec === "utilities") return "energy_util";
+    if (sec === "transportation") return "shipping";
+    if (sec === "consumer durables" || ind.includes("textile") || ind.includes("apparel")) return "textiles_durables";
+    return "services_retail";
+  }
+
+  function calcThndrFee(orderValue, customFees) {
+    const f = customFees || DEFAULT_FEES;
+    if (!orderValue || orderValue <= 0) {
+      return { brokerFixed: 0, brokerVar: 0, egx: 0, mcdr: 0, fra: 0, riskIns: 0, stamp: 0, total: 0 };
+    }
+    const brokerFixed = f.thndrTrader ? 0 : Number(f.fixedFee || 0);
+    const brokerVar = f.thndrTrader ? 0 : orderValue * (Number(f.varFeePct || 0) / 100);
+    const egx = Math.min(5000, orderValue * (Number(f.egxPct || 0) / 100));
+    const mcdr = Math.min(5000, orderValue * (Number(f.mcdrPct || 0) / 100));
+    const fraRaw = orderValue * (Number(f.fraPct || 0) / 100);
+    const fra = Number(f.fraPct || 0) > 0 ? Math.min(250, Math.max(1, fraRaw)) : 0;
+    const riskIns = Math.min(5000, orderValue * (Number(f.riskInsPct || 0) / 100));
+    const stampRate = f.isT0 ? Number(f.stampT0Pct || 0) : Number(f.stampT1Pct || 0);
+    const stamp = orderValue * (stampRate / 100);
+    return { brokerFixed, brokerVar, egx, mcdr, fra, riskIns, stamp, total: brokerFixed + brokerVar + egx + mcdr + fra + riskIns + stamp };
+  }
+
+  function getRegimeInfo(b) {
+    if (!b) {
+      return { regime: "sideways", score: 3, maxScore: 6, cashRange: "20–35%", cashPct: 25, riskMult: 0.85, color: "var(--warning)" };
+    }
+    let score = 0;
+    if (b.sma20 && b.close > b.sma20) score += 1;
+    if (b.sma50 && b.close > b.sma50) score += 1;
+    if (b.sma200 && b.close > b.sma200) score += 2;
+    if (b.rsi && b.rsi >= 50) score += 1;
+    if (b.macd !== null && b.macdSignal !== null && b.macd > b.macdSignal) score += 1;
+    if (score >= 5 && b.sma200 && b.close > b.sma200) {
+      return { regime: "bullish", score, maxScore: 6, cashRange: "10–20%", cashPct: 15, riskMult: 1.0, color: "var(--success)" };
+    }
+    if (score <= 2) {
+      return { regime: "bearish", score, maxScore: 6, cashRange: "45–65%", cashPct: 55, riskMult: 0.5, color: "var(--error)" };
+    }
+    return { regime: "sideways", score, maxScore: 6, cashRange: "25–40%", cashPct: 30, riskMult: 0.75, color: "var(--warning)" };
+  }
+
+  function scoreRange(val, points) {
+    if (val === null || val === undefined || Number.isNaN(Number(val))) return null;
+    const v = Number(val);
+    if (v <= points[0][0]) return points[0][1];
+    for (let i = 1; i < points.length; i++) {
+      if (v <= points[i][0]) {
+        const [x0, y0] = points[i - 1];
+        const [x1, y1] = points[i];
+        return y0 + ((v - x0) / (x1 - x0)) * (y1 - y0);
+      }
+    }
+    return points[points.length - 1][1];
+  }
+
+  function detectAnomalies(s) {
+    const flags = [];
+    const sec = getNormalizedSectorKey(s);
+    if (s.divYield !== null && s.divYield !== undefined && s.divYield > 12) {
+      flags.push({ code: "high_div", ar: `توزيع استثنائي مرتفع (${s.divYield}%) — تحقق من استدامته`, en: `High div yield (${s.divYield}%) — verify if one-off` });
+    }
+    if (s.pe !== null && s.pe !== undefined && s.pe < 0) {
+      flags.push({ code: "neg_pe", ar: "شركة خاسرة (P/E سالب)", en: "Negative earnings (negative P/E)" });
+    } else if (s.pe !== null && s.pe !== undefined && s.pe > 50) {
+      flags.push({ code: "extreme_pe", ar: `مضاعف ربحية متضخم (${s.pe}x)`, en: `Extreme P/E (${s.pe}x)` });
+    }
+    if (s.pb !== null && s.pb !== undefined && s.pb > 10) {
+      flags.push({ code: "extreme_pb", ar: `مضاعف دفتري مرتفع جداً (${s.pb}x)`, en: `Extreme P/B (${s.pb}x)` });
+    }
+    if (s.netIncomeGrowth !== null && s.netIncomeGrowth !== undefined && s.netIncomeGrowth > 200) {
+      flags.push({ code: "jump_ni", ar: `قفزة أرباح غير اعتيادية (+${s.netIncomeGrowth}%) — قد تكون استثنائية`, en: `Extreme profit jump (+${s.netIncomeGrowth}%) — check one-off` });
+    }
+    if (!["banks", "nbfs", "distribution", "real_estate"].includes(sec) && s.de !== null && s.de !== undefined && s.de > 3.0) {
+      flags.push({ code: "high_de", ar: `مديونية مرتفعة جداً (D/E = ${s.de})`, en: `Very high leverage (D/E = ${s.de})` });
+    }
+    return flags;
+  }
+
+  function fmtNum(n, d = 2) {
+    return (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : Number(n).toFixed(d);
+  }
+
+  function analyzeStock(raw, ctx) {
+    const s = { ...raw };
+    s.sectorKey = getNormalizedSectorKey(s);
+    const sec = s.sectorKey;
+    const h = ctx.horizon || "medium";
+    const tbill = Number(ctx.tbillRate ?? DEFAULT_TBILL_PCT);
+    const benchmark = ctx.benchmark || null;
+    const fees = ctx.fees || DEFAULT_FEES;
+    const capital = Number(ctx.capital || 100000);
+    const riskPct = Number(ctx.riskPct || 1.5);
+    const maxPosPct = Number(ctx.maxPosPct || 25);
+    const applyRegime = ctx.applyRegime !== false;
+    const wFund = Number(ctx.wFund ?? 50);
+
+    const fw = h === "long"
+      ? { pe: 18, pb: 14, roe: 20, de: 10, netMargin: 10, divYield: 14, netIncomeGrowth: 8, revGrowth: 6 }
+      : h === "short"
+        ? { pe: 14, pb: 10, roe: 16, de: 8, netMargin: 12, divYield: 4, netIncomeGrowth: 20, revGrowth: 16 }
+        : { pe: 16, pb: 12, roe: 18, de: 10, netMargin: 10, divYield: 8, netIncomeGrowth: 14, revGrowth: 12 };
+
+    const fScores = {};
+    if (s.pe !== null && s.pe !== undefined) {
+      if (sec === "real_estate") {
+        fScores.pe = s.pe <= 0 ? 12 : scoreRange(s.pe, [[4, 92], [10, 100], [16, 82], [25, 55], [40, 20]]);
+      } else {
+        fScores.pe = s.pe <= 0 ? 12 : scoreRange(s.pe, [[3, 92], [7, 100], [11, 88], [16, 65], [24, 38], [40, 12]]);
+      }
+    }
+    if (s.pb !== null && s.pb !== undefined) {
+      fScores.pb = s.pb <= 0 ? 10 : scoreRange(s.pb, [[0.5, 92], [1.2, 100], [2.0, 82], [3.2, 58], [5.0, 32], [8.0, 10]]);
+    }
+    let roeExcess = null;
+    if (s.roe !== null && s.roe !== undefined) {
+      // Egypt macro-aware ROE vs 12M T-bill hurdle!
+      roeExcess = s.roe - tbill;
+      fScores.roe = scoreRange(roeExcess, [[-25, 8], [-10, 35], [0, 62], [10, 82], [22, 96], [35, 100]]);
+    }
+    if (s.de !== null && s.de !== undefined) {
+      if (sec === "banks" || sec === "nbfs") {
+        fScores.de = scoreRange(s.de, [[0, 92], [2.5, 86], [5.5, 72], [10, 48]]);
+      } else if (sec === "real_estate") {
+        fScores.de = scoreRange(s.de, [[0, 96], [0.8, 88], [1.6, 74], [2.5, 52], [4.0, 25]]);
+      } else if (sec === "distribution") {
+        fScores.de = scoreRange(s.de, [[0, 95], [2.0, 82], [5.0, 68], [9.5, 48]]);
+      } else {
+        fScores.de = scoreRange(s.de, [[0, 100], [0.3, 95], [0.7, 82], [1.2, 62], [2.0, 38], [3.5, 15]]);
+      }
+    }
+    if (s.netMargin !== null && s.netMargin !== undefined) {
+      if (sec === "distribution") {
+        fScores.netMargin = scoreRange(s.netMargin, [[-2, 10], [1, 45], [3, 72], [6, 92], [12, 100]]);
+      } else {
+        fScores.netMargin = scoreRange(s.netMargin, [[-10, 5], [0, 20], [8, 48], [16, 72], [28, 92], [45, 100]]);
+      }
+    }
+    if (s.divYield !== null && s.divYield !== undefined) {
+      // Guard against extreme one-off payout yields distorting ranking
+      fScores.divYield = s.divYield > 15 ? 72 : scoreRange(s.divYield, [[0, 30], [2, 50], [5, 75], [9, 94], [14, 100]]);
+    }
+    if (s.netIncomeGrowth !== null && s.netIncomeGrowth !== undefined) {
+      const nig = Math.min(Number(s.netIncomeGrowth), 180);
+      fScores.netIncomeGrowth = scoreRange(nig, [[-30, 5], [0, 35], [15, 62], [35, 84], [65, 96], [120, 100]]);
+    }
+    if (s.revGrowth !== null && s.revGrowth !== undefined) {
+      fScores.revGrowth = scoreRange(s.revGrowth, [[-20, 10], [0, 38], [15, 62], [30, 82], [55, 96], [100, 100]]);
+    }
+
+    let fWeightedSum = 0, fWeightAvail = 0, fAvailCount = 0;
+    for (const k of FUND_KEYS) {
+      if (fScores[k] !== undefined && fScores[k] !== null) {
+        fWeightedSum += fScores[k] * fw[k];
+        fWeightAvail += fw[k];
+        fAvailCount++;
+      }
+    }
+    const fundCoverage = fAvailCount / FUND_KEYS.length;
+    const rawFund = fWeightAvail > 0 ? fWeightedSum / fWeightAvail : 50;
+    // Shrinkage towards neutral 52 when fundamental metrics are incomplete (avoids selection bias!)
+    const fundScore = rawFund * (0.82 + 0.18 * fundCoverage) + 52 * (0.18 * (1 - fundCoverage));
+
+    // Technical Score + Relative Strength vs EGX30
+    const tw = h === "short"
+      ? { ma: 20, rsi: 15, macd: 15, tv: 14, adx: 8, range52: 8, mom: 10, rs: 10 }
+      : h === "long"
+        ? { ma: 28, rsi: 9, macd: 11, tv: 13, adx: 7, range52: 12, mom: 10, rs: 10 }
+        : { ma: 24, rsi: 13, macd: 13, tv: 13, adx: 7, range52: 10, mom: 10, rs: 10 };
+
+    const tScores = {};
+    let maPts = 0, maDen = 0;
+    if (s.sma20) { maDen += 1; if (s.close > s.sma20) maPts += 1; }
+    if (s.sma50) { maDen += 1.2; if (s.close > s.sma50) maPts += 1.2; }
+    if (s.sma200) { maDen += 1.5; if (s.close > s.sma200) maPts += 1.5; }
+    if (s.sma50 && s.sma200) { maDen += 0.8; if (s.sma50 > s.sma200) maPts += 0.8; }
+    if (s.sma20 && s.sma50) { maDen += 0.5; if (s.sma20 > s.sma50) maPts += 0.5; }
+    if (maDen > 0) tScores.ma = (maPts / maDen) * 100;
+
+    if (s.rsi !== null && s.rsi !== undefined) {
+      tScores.rsi = scoreRange(s.rsi, [[20, 22], [32, 46], [46, 82], [58, 100], [67, 88], [74, 58], [82, 28], [90, 10]]);
+    }
+    if (s.macd !== null && s.macdSignal !== null) {
+      tScores.macd = (s.macd > s.macdSignal && s.macd > 0) ? 96 : (s.macd > s.macdSignal) ? 76 : (s.macd > 0) ? 50 : 22;
+    }
+    if (s.tvRecAll !== null && s.tvRecAll !== undefined) {
+      tScores.tv = clamp((s.tvRecAll + 1) * 50, 0, 100);
+    }
+    if (s.adx !== null && s.adx !== undefined) {
+      const rawAdx = scoreRange(s.adx, [[10, 40], [18, 58], [26, 86], [38, 100], [55, 82]]);
+      tScores.adx = rawAdx * ((s.sma20 && s.close > s.sma20) ? 1 : 0.65);
+    }
+    let pos52 = null;
+    if (s.high52 && s.low52 && s.high52 > s.low52) {
+      pos52 = ((s.close - s.low52) / (s.high52 - s.low52)) * 100;
+      tScores.range52 = scoreRange(pos52, [[0, 28], [20, 62], [45, 85], [68, 96], [85, 80], [96, 52], [100, 38]]);
+    }
+    const m1 = s.perf1M, m3 = s.perf3M;
+    if (m1 !== null || m3 !== null) {
+      const sc1 = m1 !== null ? scoreRange(m1, [[-20, 12], [-5, 42], [2, 70], [12, 95], [25, 82], [40, 58]]) : 50;
+      const sc3 = m3 !== null ? scoreRange(m3, [[-30, 12], [-5, 45], [8, 76], [22, 96], [45, 84], [80, 60]]) : 50;
+      tScores.mom = h === "short" ? (sc1 * 0.65 + sc3 * 0.35) : (sc1 * 0.35 + sc3 * 0.65);
+    }
+
+    const b1m = benchmark ? benchmark.perf1M : null;
+    const b3m = benchmark ? benchmark.perf3M : null;
+    const rs1M = (s.rs1M !== null && s.rs1M !== undefined) ? s.rs1M : (m1 !== null && b1m !== null ? Number((m1 - b1m).toFixed(2)) : null);
+    const rs3M = (s.rs3M !== null && s.rs3M !== undefined) ? s.rs3M : (m3 !== null && b3m !== null ? Number((m3 - b3m).toFixed(2)) : null);
+    if (rs1M !== null || rs3M !== null) {
+      const sr1 = rs1M !== null ? scoreRange(rs1M, [[-20, 12], [-5, 38], [0, 55], [8, 82], [20, 98], [35, 100]]) : 50;
+      const sr3 = rs3M !== null ? scoreRange(rs3M, [[-25, 10], [-5, 38], [0, 55], [10, 82], [25, 98], [45, 100]]) : 50;
+      tScores.rs = sr1 * 0.4 + sr3 * 0.6;
+    }
+
+    let tWeightedSum = 0, tWeightAvail = 0;
+    for (const k of Object.keys(tw)) {
+      if (tScores[k] !== undefined && tScores[k] !== null) {
+        tWeightedSum += tScores[k] * tw[k];
+        tWeightAvail += tw[k];
+      }
+    }
+    const techScore = tWeightAvail > 0 ? tWeightedSum / tWeightAvail : 50;
+    const wf = wFund / 100;
+    const totalScore = fundScore * wf + techScore * (1 - wf);
+
+    // Entry / SL / TP
+    const atr = (s.atr && s.atr > 0) ? s.atr : s.close * 0.025;
+    const nearSma20Pct = s.sma20 ? ((s.close - s.sma20) / s.sma20) * 100 : 0;
+    let entryMode = "balanced", entryLow, entryHigh;
+    if (nearSma20Pct > 5) {
+      entryMode = "pullback";
+      const anchor = Math.max(s.sma20 || s.close * 0.96, s.close - 0.8 * atr);
+      entryLow = anchor;
+      entryHigh = Math.max(anchor + 0.2 * atr, s.close - 0.1 * atr);
+    } else if (nearSma20Pct < -3.5) {
+      entryMode = "rebound";
+      entryLow = Math.max(s.pivotS1 || s.close * 0.97, s.close * 0.985);
+      entryHigh = s.close + 0.35 * atr;
+    } else {
+      entryLow = s.close - 0.45 * atr;
+      entryHigh = s.close + 0.15 * atr;
+    }
+    entryLow = Math.max(0.01, entryLow);
+    entryHigh = Math.max(entryLow, entryHigh);
+    const entryMid = (entryLow + entryHigh) / 2;
+
+    const atrMult = h === "short" ? 1.6 : h === "long" ? 3.0 : 2.2;
+    const minStopPct = h === "short" ? 0.035 : h === "long" ? 0.06 : 0.045;
+    const maxStopPct = h === "short" ? 0.11 : h === "long" ? 0.22 : 0.15;
+
+    let stopCand = entryMid - atrMult * atr;
+    const supports = [s.pivotS1, s.sma50, s.bbLower].filter((v) => v && v < entryMid * 0.975 && v > entryMid * (1 - maxStopPct));
+    if (supports.length > 0) stopCand = (stopCand + Math.max(...supports) * 0.99) / 2;
+    const stopPct = clamp((entryMid - stopCand) / entryMid, minStopPct, maxStopPct);
+    const stopLoss = Math.max(0.01, entryMid * (1 - stopPct));
+    const riskPerShare = Math.max(0.001, entryMid - stopLoss);
+
+    const minTp1 = entryMid + (h === "short" ? 1.6 : h === "long" ? 2.2 : 1.8) * riskPerShare;
+    let tp1 = minTp1;
+    if (s.pivotR1 && s.pivotR1 > entryMid + 1.4 * riskPerShare && s.pivotR1 < entryMid * 1.45) tp1 = s.pivotR1;
+    const minTp2 = Math.max(tp1 + riskPerShare, entryMid + (h === "short" ? 2.6 : h === "long" ? 3.6 : 3.0) * riskPerShare);
+    let tp2 = minTp2;
+    if (s.pivotR2 && s.pivotR2 > tp1 * 1.05 && s.pivotR2 < entryMid * 1.85) tp2 = Math.max(s.pivotR2, entryMid + 2.5 * riskPerShare);
+
+    // Position sizing with Thndr fees
+    const reg = getRegimeInfo(benchmark);
+    const riskMult = applyRegime ? reg.riskMult : 1.0;
+    const effRiskPct = riskPct * riskMult;
+    const riskBudget = capital * (effRiskPct / 100);
+    const maxPosValue = capital * (maxPosPct / 100);
+
+    let shares = 0;
+    let buyFeeObj = calcThndrFee(0, fees);
+    if (s.currency === "EGP" && entryMid > 0 && riskPerShare > 0) {
+      const byRisk = Math.floor(riskBudget / riskPerShare);
+      const byCap = Math.floor(maxPosValue / entryMid);
+      shares = Math.max(0, Math.min(byRisk, byCap));
+      while (shares > 0 && (shares * entryMid + calcThndrFee(shares * entryMid, fees).total) > maxPosValue) shares--;
+      buyFeeObj = calcThndrFee(shares * entryMid, fees);
+    }
+
+    const orderVal = shares * entryMid;
+    const sellFeeSL = calcThndrFee(shares * stopLoss, fees);
+    const sellFeeTP1 = calcThndrFee(shares * tp1, fees);
+    const sellFeeTP2 = calcThndrFee(shares * tp2, fees);
+    const netLossSL = (entryMid - stopLoss) * shares + buyFeeObj.total + sellFeeSL.total;
+    const netProfitTP1 = (tp1 - entryMid) * shares - buyFeeObj.total - sellFeeTP1.total;
+    const netProfitTP2 = (tp2 - entryMid) * shares - buyFeeObj.total - sellFeeTP2.total;
+    const rr1 = (tp1 - entryMid) / riskPerShare;
+    const rr2 = (tp2 - entryMid) / riskPerShare;
+    const allocPct = capital > 0 ? ((orderVal + buyFeeObj.total) / capital) * 100 : 0;
+
+    const anomalies = detectAnomalies(s);
+    const reasons = buildReasons(s, roeExcess, rs1M, rs3M, tbill);
+    const risks = buildRisks(s, fundCoverage, nearSma20Pct, pos52, stopLoss, anomalies, roeExcess);
+
+    return {
+      ...s,
+      fundScore, techScore, totalScore,
+      fundCoverage, fAvailCount, fTotalCount: FUND_KEYS.length,
+      fScores, tScores, pos52, roeExcess, rs1M, rs3M, anomalies,
+      entryMode, entryLow, entryHigh, entryMid,
+      stopLoss, stopPct: stopPct * 100, riskPerShare,
+      tp1, tp2, rr1, rr2,
+      shares, orderVal, buyFee: buyFeeObj.total, buyFeeObj,
+      roundTripFeeEst: buyFeeObj.total + sellFeeTP1.total,
+      netLossSL, netProfitTP1, netProfitTP2, allocPct,
+      reasons, risks,
+    };
+  }
+
+  function buildReasons(s, roeExcess, rs1M, rs3M, tbill) {
+    const ar = [], en = [];
+    if (s.pe !== null && s.pe > 0 && s.pe <= 11) {
+      ar.push(`تقييم جذاب بمضاعف ربحية P/E = ${s.pe.toFixed(1)}x`);
+      en.push(`Attractive valuation at P/E = ${s.pe.toFixed(1)}x`);
+    }
+    if (roeExcess !== null && roeExcess > 0) {
+      ar.push(`ROE يتفوق على أذون الخزانة (${s.roe.toFixed(1)}% مقابل ${tbill.toFixed(1)}%)`);
+      en.push(`ROE beats Egypt T-bills (${s.roe.toFixed(1)}% vs ${tbill.toFixed(1)}%)`);
+    } else if (s.roe !== null && s.roe >= 20) {
+      ar.push(`عائد جيد على حقوق الملكية ROE = ${s.roe.toFixed(1)}%`);
+      en.push(`Solid return on equity ROE = ${s.roe.toFixed(1)}%`);
+    }
+    if (rs1M !== null && rs1M > 2) {
+      ar.push(`قوة نسبية إيجابية ضد EGX30 (${rs1M > 0 ? "+" : ""}${rs1M.toFixed(1)}% آخر شهر)`);
+      en.push(`Outperforming EGX30 (+${rs1M.toFixed(1)}% 1M RS)`);
+    }
+    if (s.netIncomeGrowth !== null && s.netIncomeGrowth >= 15) {
+      ar.push(`نمو أرباح سنوي قوي (${s.netIncomeGrowth > 0 ? "+" : ""}${s.netIncomeGrowth.toFixed(0)}%)`);
+      en.push(`Strong YoY profit growth (${s.netIncomeGrowth > 0 ? "+" : ""}${s.netIncomeGrowth.toFixed(0)}%)`);
+    }
+    if (s.divYield !== null && s.divYield >= 4.5 && s.divYield <= 12) {
+      ar.push(`توزيعات نقدية مستدامة (${s.divYield.toFixed(1)}%)`);
+      en.push(`Sustainable dividend yield (${s.divYield.toFixed(1)}%)`);
+    }
+    if (s.sma20 && s.sma50 && s.close > s.sma20 && s.close > s.sma50) {
+      ar.push(`اتجاه صاعد أعلى SMA20 و SMA50 (${fmtNum(s.sma20)} / ${fmtNum(s.sma50)})`);
+      en.push(`Uptrend above SMA20 & SMA50 (${fmtNum(s.sma20)} / ${fmtNum(s.sma50)})`);
+    }
+    if (s.sma200 && s.close > s.sma200) {
+      ar.push(`فوق المتوسط طويل الأجل SMA200 (${fmtNum(s.sma200)})`);
+      en.push(`Trading above SMA200 (${fmtNum(s.sma200)})`);
+    }
+    if (s.fxExposure === "usd_exporter") {
+      ar.push(`تحوط طبيعي من سعر الصرف والتضخم (شركة تصدير/دولارية)`);
+      en.push(`Natural FX/inflation hedge (USD/exporter)`);
+    }
+    if (ar.length === 0) {
+      ar.push(`توازن مقبول بين التقييم والأداء الفني مقارنة بالسوق`);
+      en.push(`Balanced fundamental & technical profile vs peers`);
+    }
+    return { ar: ar.slice(0, 5), en: en.slice(0, 5) };
+  }
+
+  function buildRisks(s, cov, nearSma20Pct, pos52, stopLoss, anomalies, roeExcess) {
+    const ar = [], en = [];
+    if (anomalies && anomalies.length > 0) {
+      anomalies.slice(0, 2).forEach((a) => { ar.push(`بيان يحتاج تحقق: ${a.ar}`); en.push(`Check anomaly: ${a.en}`); });
+    }
+    if (cov < 0.75) {
+      ar.push(`بيانات أساسية غير مكتملة (${Math.round(cov * 100)}%) — تم تعديل الدرجة بحذر`);
+      en.push(`Partial fundamentals (${Math.round(cov * 100)}%) — confidence-adjusted score`);
+    }
+    if (roeExcess !== null && roeExcess < -5) {
+      ar.push(`ROE (${s.roe.toFixed(1)}%) أقل من عائد أذون الخزانة — العائد يعتمد على نمو السعر`);
+      en.push(`ROE (${s.roe.toFixed(1)}%) trails T-bills — relies on capital appreciation`);
+    }
+    if (s.sma200 && s.close < s.sma200) {
+      ar.push(`أسفل SMA200 (${fmtNum(s.sma200)}) مما يمثل مقاومة مهمة`);
+      en.push(`Below SMA200 (${fmtNum(s.sma200)}) acting as resistance`);
+    }
+    if (s.rsi !== null && s.rsi >= 70) {
+      ar.push(`تشبع شرائي نسبي (RSI = ${s.rsi.toFixed(1)}) — انتظر تهدئة`);
+      en.push(`Overbought RSI (${s.rsi.toFixed(1)}) — wait for pullback`);
+    }
+    if (nearSma20Pct > 6) {
+      ar.push(`مبتعد عن SMA20 بنسبة ${nearSma20Pct.toFixed(1)}% — مخاطرة جني أرباح`);
+      en.push(`Extended ${nearSma20Pct.toFixed(1)}% above SMA20 — pullback risk`);
+    }
+    ar.push(`شرط الإلغاء: إغلاق يومي واضح أسفل وقف الخسارة (${fmtNum(stopLoss)} ج.م).`);
+    en.push(`Invalidation: Daily close below SL (${fmtNum(stopLoss)} EGP).`);
+    return { ar, en };
+  }
+
+  function selectTop5(sortedEligible, maxPerSector) {
+    if (!maxPerSector || maxPerSector <= 0) return sortedEligible.slice(0, 5);
+    const out = [];
+    const counts = {};
+    for (const s of sortedEligible) {
+      const k = s.sectorKey;
+      if ((counts[k] || 0) < maxPerSector) {
+        out.push(s);
+        counts[k] = (counts[k] || 0) + 1;
+      }
+      if (out.length === 5) break;
+    }
+    return out;
+  }
+
+  // Anti-collision horizontal label layout across 3 staggered tracks (top1, top2, bot1)
+  function layoutLadderMarkers(markers, minVal, maxVal, width, pad = 34, minGap = 86) {
+    const span = Math.max(0.01, maxVal - minVal);
+    const xOf = (v) => pad + ((v - minVal) / span) * (width - pad * 2);
+    const sorted = markers.filter((m) => m.val && m.val > 0).map((m) => ({ ...m, x: xOf(m.val) })).sort((a, b) => a.x - b.x);
+    const tracks = [
+      { y: 20, lastX: -999 },
+      { y: 98, lastX: -999 },
+      { y: 38, lastX: -999 },
+      { y: 116, lastX: -999 },
+    ];
+    return sorted.map((m) => {
+      if (m.pinned) {
+        return { ...m, labelY: 56, isCenter: true };
+      }
+      let chosen = tracks.find((t) => m.x - t.lastX >= minGap);
+      if (!chosen) chosen = tracks.reduce((a, b) => (a.lastX < b.lastX ? a : b));
+      chosen.lastX = m.x;
+      return { ...m, labelY: chosen.y, isCenter: false };
+    });
+  }
+
+  // Portfolio metrics supporting Real/Paper, DCA, Partial Exits, Dividends, and T+2 settlement
+  function computePortfolioItem(item, livePrice, fees, todayIso) {
+    const lots = Array.isArray(item.lots) && item.lots.length > 0
+      ? item.lots
+      : [{ shares: item.shares, price: item.entryPrice, date: item.date }];
+    const sells = Array.isArray(item.sells) ? item.sells : [];
+    const totalBoughtShares = lots.reduce((s, l) => s + Number(l.shares || 0), 0);
+    const totalBuyGross = lots.reduce((s, l) => s + Number(l.shares || 0) * Number(l.price || 0), 0);
+    const totalBuyFees = lots.reduce((s, l) => s + calcThndrFee(Number(l.shares || 0) * Number(l.price || 0), fees).total, 0);
+    const avgEntry = totalBoughtShares > 0 ? totalBuyGross / totalBoughtShares : Number(item.entryPrice || 0);
+
+    const totalSoldShares = sells.reduce((s, x) => s + Number(x.shares || 0), 0);
+    const remainShares = Math.max(0, totalBoughtShares - totalSoldShares);
+
+    let realizedNet = 0;
+    let settledProceeds = 0;
+    let unsettledProceeds = 0;
+    const todayMs = Date.parse(todayIso || new Date().toISOString().slice(0, 10));
+
+    sells.forEach((sl) => {
+      const gross = Number(sl.shares || 0) * Number(sl.price || 0);
+      const sellFee = calcThndrFee(gross, fees).total;
+      const buyCostPart = Number(sl.shares || 0) * avgEntry + (totalBoughtShares > 0 ? totalBuyFees * (Number(sl.shares || 0) / totalBoughtShares) : 0);
+      const netProceeds = gross - sellFee;
+      realizedNet += (netProceeds - buyCostPart);
+      const sMs = Date.parse(sl.date || todayIso);
+      const diffDays = Number.isFinite(sMs) && Number.isFinite(todayMs) ? Math.floor((todayMs - sMs) / 86400000) : 2;
+      if (fees.isT0 || diffDays >= 2) settledProceeds += netProceeds;
+      else unsettledProceeds += netProceeds;
+    });
+
+    const dividends = Number(item.dividends || 0);
+    const curPrice = remainShares === 0 && sells.length > 0
+      ? Number(sells[sells.length - 1].price)
+      : (livePrice || item.exitPrice || avgEntry);
+
+    const remainBuyFee = totalBoughtShares > 0 ? totalBuyFees * (remainShares / totalBoughtShares) : 0;
+    const remainCost = remainShares * avgEntry + remainBuyFee;
+    const remainSellFee = remainShares > 0 ? calcThndrFee(remainShares * curPrice, fees).total : 0;
+    const unrealizedNet = remainShares > 0 ? (remainShares * curPrice - remainSellFee - remainCost) : 0;
+    const totalNet = unrealizedNet + realizedNet + dividends;
+    const totalInvested = totalBuyGross + totalBuyFees;
+    const pnlPct = totalInvested > 0 ? (totalNet / totalInvested) * 100 : 0;
+
+    return {
+      ...item,
+      totalBoughtShares,
+      totalSoldShares,
+      remainShares,
+      avgEntry,
+      curPrice,
+      totalBuyFees,
+      realizedNet,
+      unrealizedNet,
+      dividends,
+      totalNet,
+      pnlPct,
+      settledProceeds,
+      unsettledProceeds,
+      status: remainShares === 0 ? "closed" : "open",
+    };
+  }
+
+  return {
+    DEFAULT_FEES, DEFAULT_TBILL_PCT, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS,
+    clamp, normAr, getNormalizedSectorKey, calcThndrFee, getRegimeInfo, scoreRange,
+    detectAnomalies, analyzeStock, selectTop5, layoutLadderMarkers, computePortfolioItem,
+  };
+});

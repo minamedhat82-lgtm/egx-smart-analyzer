@@ -1,15 +1,30 @@
 {
-  "generatedAt": "2026-12-27 14:14 UTC",
+  "generatedAt": "2026-12-27 19:49 القاهرة",
+  "generatedAtIso": "2026-12-27T19:49:20.556183+02:00",
+  "dateCairo": "2026-12-27",
   "source": "TradingView Egypt Scanner (EGX)",
   "constituentSource": "egx.com.eg (EGX30 / EGX70 EWI / EGX33 Shariah, Dec 2026)",
   "count": 100,
   "missingTickers": [
     "AIHC"
   ],
+  "macro": {
+    "usdEgp": {
+      "pair": "USD/EGP",
+      "rate": 53.83,
+      "change": 0.0,
+      "perf1M": -1.72,
+      "perf3M": 4.26,
+      "perfYTD": 12.97
+    },
+    "tbill12mPct": 26.26,
+    "tbillSource": "CBE 364D T-Bill Secondary Market (Dec 23, 2026)"
+  },
   "benchmark": {
     "symbol": "EGX30",
     "close": 50716.6,
     "change": -0.09,
+    "volume": 182249000.0,
     "sma20": 50586.43,
     "sma50": 50703.06,
     "sma200": 51794.99,
@@ -40,6 +55,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Process Industries",
       "industry": "Chemicals: Agricultural",
+      "sectorKey": "chemicals",
       "close": 70.15,
       "open": 71.01,
       "high": 71.49,
@@ -99,7 +115,10 @@
       "tvRecMA": -0.4,
       "tvRecOsc": -0.091,
       "beta": 0.39,
-      "volatilityD": 1.97
+      "volatilityD": 1.97,
+      "anomalies": [],
+      "rs1M": -4.99,
+      "rs3M": -15.56
     },
     {
       "ticker": "ACTF",
@@ -114,6 +133,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Investment Banks/Brokers",
+      "sectorKey": "nbfs",
       "close": 1.94,
       "open": 1.95,
       "high": 1.97,
@@ -173,7 +193,16 @@
       "tvRecMA": -0.933,
       "tvRecOsc": 0.091,
       "beta": 0.59,
-      "volatilityD": 2.07
+      "volatilityD": 2.07,
+      "anomalies": [
+        {
+          "code": "high_div",
+          "ar": "توزيع استثنائي مرتفع (17.95%) — تحقق من استدامته",
+          "en": "High div yield (17.95%) — verify if one-off"
+        }
+      ],
+      "rs1M": -11.36,
+      "rs3M": -21.85
     },
     {
       "ticker": "ADIB",
@@ -188,6 +217,7 @@
       "fxExposure": "mixed",
       "sector": "Finance",
       "industry": "Regional Banks",
+      "sectorKey": "banks",
       "close": 45.68,
       "open": 45.76,
       "high": 45.96,
@@ -247,12 +277,15 @@
       "tvRecMA": -0.667,
       "tvRecOsc": -0.091,
       "beta": 1.16,
-      "volatilityD": 0.86
+      "volatilityD": 0.86,
+      "anomalies": [],
+      "rs1M": -0.89,
+      "rs3M": -7.59
     },
     {
       "ticker": "AIDC",
       "nameEn": "Arabia for Investment and Development",
-      "nameAr": "Arabia for Investment and Development",
+      "nameAr": "العربية للاستثمار والتنمية",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -262,6 +295,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Regional Banks",
+      "sectorKey": "nbfs",
       "close": 0.519,
       "open": 0.528,
       "high": 0.533,
@@ -321,12 +355,15 @@
       "tvRecMA": -0.133,
       "tvRecOsc": 0.0,
       "beta": 0.55,
-      "volatilityD": 3.29
+      "volatilityD": 3.29,
+      "anomalies": [],
+      "rs1M": 10.08,
+      "rs3M": -16.49
     },
     {
       "ticker": "AIFI",
       "nameEn": "Atlas for Investment & Food Industries SAE",
-      "nameAr": "Atlas for Investment & Food Industries SAE",
+      "nameAr": "أطلس للاستثمار والصناعات الغذائية",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -336,6 +373,7 @@
       "fxExposure": "domestic",
       "sector": "Process Industries",
       "industry": "Agricultural Commodities/Milling",
+      "sectorKey": "food_consumer",
       "close": 2.82,
       "open": 2.72,
       "high": 2.89,
@@ -395,7 +433,16 @@
       "tvRecMA": 0.933,
       "tvRecOsc": 0.091,
       "beta": 0.76,
-      "volatilityD": 6.64
+      "volatilityD": 6.64,
+      "anomalies": [
+        {
+          "code": "extreme_pb",
+          "ar": "مضاعف دفتري مرتفع جداً (19.82x)",
+          "en": "Extreme P/B (19.82x)"
+        }
+      ],
+      "rs1M": 15.22,
+      "rs3M": 36.17
     },
     {
       "ticker": "ALCN",
@@ -410,6 +457,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Transportation",
       "industry": "Other Transportation",
+      "sectorKey": "shipping",
       "close": 29.1,
       "open": 29.3,
       "high": 29.4,
@@ -469,7 +517,16 @@
       "tvRecMA": -0.933,
       "tvRecOsc": -0.091,
       "beta": 0.21,
-      "volatilityD": 1.07
+      "volatilityD": 1.07,
+      "anomalies": [
+        {
+          "code": "extreme_pb",
+          "ar": "مضاعف دفتري مرتفع جداً (10.7x)",
+          "en": "Extreme P/B (10.7x)"
+        }
+      ],
+      "rs1M": -7.26,
+      "rs3M": -4.81
     },
     {
       "ticker": "AMER",
@@ -484,6 +541,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 3.81,
       "open": 3.77,
       "high": 3.95,
@@ -543,12 +601,15 @@
       "tvRecMA": 0.4,
       "tvRecOsc": 0.182,
       "beta": 1.51,
-      "volatilityD": 4.77
+      "volatilityD": 4.77,
+      "anomalies": [],
+      "rs1M": 7.89,
+      "rs3M": -17.05
     },
     {
       "ticker": "AMIA",
       "nameEn": "Arab Moltaqa Investments Company",
-      "nameAr": "Arab Moltaqa Investments Company",
+      "nameAr": "الملتقى العربي للاستثمارات",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -558,6 +619,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Finance/Rental/Leasing",
+      "sectorKey": "nbfs",
       "close": 14.2,
       "open": 14.2,
       "high": 14.8,
@@ -617,7 +679,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.091,
       "beta": 0.92,
-      "volatilityD": 5.11
+      "volatilityD": 5.11,
+      "anomalies": [],
+      "rs1M": -8.02,
+      "rs3M": -19.47
     },
     {
       "ticker": "AMOC",
@@ -632,6 +697,7 @@
       "fxExposure": "commodity",
       "sector": "Energy Minerals",
       "industry": "Oil Refining/Marketing",
+      "sectorKey": "energy_util",
       "close": 11.27,
       "open": 11.0,
       "high": 11.35,
@@ -691,12 +757,15 @@
       "tvRecMA": -0.267,
       "tvRecOsc": 0.182,
       "beta": -0.05,
-      "volatilityD": 3.28
+      "volatilityD": 3.28,
+      "anomalies": [],
+      "rs1M": -5.64,
+      "rs3M": -8.25
     },
     {
       "ticker": "ARAB",
       "nameEn": "Arab Developers Holding",
-      "nameAr": "Arab Developers Holding",
+      "nameAr": "المطورون العرب القابضة",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -706,13 +775,14 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 0.283,
       "open": 0.289,
       "high": 0.291,
       "low": 0.282,
       "change": -2.08,
-      "volume": 473053197.0,
-      "valueTraded": 133874055.0,
+      "volume": 473053200.0,
+      "valueTraded": 133874056.0,
       "avgVol30": 536551854.0,
       "avgVal30": 151844175.0,
       "relVol": 0.58,
@@ -765,7 +835,10 @@
       "tvRecMA": 0.4,
       "tvRecOsc": 0.091,
       "beta": 0.48,
-      "volatilityD": 3.19
+      "volatilityD": 3.19,
+      "anomalies": [],
+      "rs1M": 11.95,
+      "rs3M": 36.63
     },
     {
       "ticker": "ARCC",
@@ -780,6 +853,7 @@
       "fxExposure": "commodity",
       "sector": "Non-Energy Minerals",
       "industry": "Construction Materials",
+      "sectorKey": "construction",
       "close": 54.84,
       "open": 55.0,
       "high": 55.43,
@@ -839,7 +913,10 @@
       "tvRecMA": -0.8,
       "tvRecOsc": 0.091,
       "beta": 0.62,
-      "volatilityD": 1.52
+      "volatilityD": 1.52,
+      "anomalies": [],
+      "rs1M": -17.2,
+      "rs3M": -8.99
     },
     {
       "ticker": "ASCM",
@@ -854,6 +931,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Non-Energy Minerals",
       "industry": "Construction Materials",
+      "sectorKey": "industrials",
       "close": 48.47,
       "open": 47.39,
       "high": 49.89,
@@ -913,12 +991,15 @@
       "tvRecMA": -0.4,
       "tvRecOsc": 0.0,
       "beta": 0.95,
-      "volatilityD": 5.28
+      "volatilityD": 5.28,
+      "anomalies": [],
+      "rs1M": 8.64,
+      "rs3M": -12.91
     },
     {
       "ticker": "ASPI",
       "nameEn": "Aspire Capital Holding for Financial Investments",
-      "nameAr": "Aspire Capital Holding for Financial Investments",
+      "nameAr": "أسباير كابيتال القابضة",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -928,6 +1009,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Investment Banks/Brokers",
+      "sectorKey": "nbfs",
       "close": 0.312,
       "open": 0.314,
       "high": 0.318,
@@ -987,12 +1069,15 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.182,
       "beta": 0.68,
-      "volatilityD": 2.25
+      "volatilityD": 2.25,
+      "anomalies": [],
+      "rs1M": 1.28,
+      "rs3M": -9.9
     },
     {
       "ticker": "ATLC",
       "nameEn": "Al Tawfeek Leasing Company-A.T.LEASE",
-      "nameAr": "Al Tawfeek Leasing Company-A.T.LEASE",
+      "nameAr": "التوفيق للتأجير التمويلي (A.T.LEASE)",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -1002,6 +1087,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "nbfs",
       "close": 5.02,
       "open": 5.0,
       "high": 5.13,
@@ -1061,7 +1147,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.182,
       "beta": 1.05,
-      "volatilityD": 2.6
+      "volatilityD": 2.6,
+      "anomalies": [],
+      "rs1M": -1.53,
+      "rs3M": -9.36
     },
     {
       "ticker": "ATQA",
@@ -1076,6 +1165,7 @@
       "fxExposure": "commodity",
       "sector": "Producer Manufacturing",
       "industry": "Metal Fabrication",
+      "sectorKey": "industrials",
       "close": 9.34,
       "open": 9.52,
       "high": 9.54,
@@ -1135,7 +1225,10 @@
       "tvRecMA": -0.8,
       "tvRecOsc": 0.091,
       "beta": 1.22,
-      "volatilityD": 2.8
+      "volatilityD": 2.8,
+      "anomalies": [],
+      "rs1M": -4.46,
+      "rs3M": -19.8
     },
     {
       "ticker": "BONY",
@@ -1150,6 +1243,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 4.15,
       "open": 3.93,
       "high": 4.17,
@@ -1209,7 +1303,10 @@
       "tvRecMA": 0.533,
       "tvRecOsc": 0.273,
       "beta": 0.54,
-      "volatilityD": 6.11
+      "volatilityD": 6.11,
+      "anomalies": [],
+      "rs1M": 1.37,
+      "rs3M": 8.14
     },
     {
       "ticker": "BTFH",
@@ -1224,6 +1321,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Investment Banks/Brokers",
+      "sectorKey": "nbfs",
       "close": 2.05,
       "open": 2.05,
       "high": 2.08,
@@ -1283,7 +1381,10 @@
       "tvRecMA": -0.933,
       "tvRecOsc": 0.273,
       "beta": 0.67,
-      "volatilityD": 1.46
+      "volatilityD": 1.46,
+      "anomalies": [],
+      "rs1M": -5.88,
+      "rs3M": -20.24
     },
     {
       "ticker": "CCAP",
@@ -1298,6 +1399,7 @@
       "fxExposure": "mixed",
       "sector": "Finance",
       "industry": "Investment Managers",
+      "sectorKey": "nbfs",
       "close": 5.88,
       "open": 5.78,
       "high": 5.93,
@@ -1357,7 +1459,10 @@
       "tvRecMA": 0.8,
       "tvRecOsc": 0.0,
       "beta": -0.17,
-      "volatilityD": 2.6
+      "volatilityD": 2.6,
+      "anomalies": [],
+      "rs1M": 5.91,
+      "rs3M": -7.79
     },
     {
       "ticker": "CIEB",
@@ -1372,15 +1477,16 @@
       "fxExposure": "mixed",
       "sector": "Finance",
       "industry": "Major Banks",
-      "close": 22.91,
+      "sectorKey": "banks",
+      "close": 22.89,
       "open": 22.99,
       "high": 23.15,
       "low": 22.83,
-      "change": -0.35,
+      "change": -0.43,
       "volume": 83877.0,
-      "valueTraded": 1921622.0,
+      "valueTraded": 1919945.0,
       "avgVol30": 380592.0,
-      "avgVal30": 8719357.0,
+      "avgVal30": 8711745.0,
       "relVol": 0.21,
       "marketCap": 28737499714.0,
       "pe": 4.48,
@@ -1400,28 +1506,28 @@
       "fcf": 7334463000.0,
       "high52": 28.49,
       "low52": 20.0,
-      "perfW": 0.61,
-      "perf1M": 0.97,
-      "perf3M": -4.58,
-      "perf6M": -2.88,
-      "perfYTD": 2.0,
-      "perfY": 3.01,
-      "rsi": 46.01,
-      "stochK": 27.0,
-      "stochD": 28.72,
-      "macd": -0.0666,
-      "macdSignal": -0.0155,
-      "sma20": 23.301,
+      "perfW": 0.53,
+      "perf1M": 0.88,
+      "perf3M": -4.66,
+      "perf6M": -2.97,
+      "perfYTD": 1.91,
+      "perfY": 2.92,
+      "rsi": 45.72,
+      "stochK": 26.53,
+      "stochD": 28.56,
+      "macd": -0.0682,
+      "macdSignal": -0.0158,
+      "sma20": 23.3,
       "sma50": 22.953,
       "sma200": 23.893,
-      "ema20": 23.124,
-      "ema50": 23.236,
+      "ema20": 23.122,
+      "ema50": 23.235,
       "ema200": 23.392,
-      "bbLower": 22.565,
-      "bbUpper": 24.038,
+      "bbLower": 22.562,
+      "bbUpper": 24.039,
       "atr": 0.518,
       "adx": 9.71,
-      "vwap": 22.963,
+      "vwap": 22.957,
       "pivotP": 23.043,
       "pivotS1": 22.137,
       "pivotS2": 20.993,
@@ -1431,7 +1537,16 @@
       "tvRecMA": -0.933,
       "tvRecOsc": -0.091,
       "beta": 0.58,
-      "volatilityD": 1.4
+      "volatilityD": 1.4,
+      "anomalies": [
+        {
+          "code": "high_div",
+          "ar": "توزيع استثنائي مرتفع (14.46%) — تحقق من استدامته",
+          "en": "High div yield (14.46%) — verify if one-off"
+        }
+      ],
+      "rs1M": 0.53,
+      "rs3M": -0.27
     },
     {
       "ticker": "CLHO",
@@ -1446,6 +1561,7 @@
       "fxExposure": "domestic",
       "sector": "Health Services",
       "industry": "Hospital/Nursing Management",
+      "sectorKey": "pharma_health",
       "close": 13.02,
       "open": 12.89,
       "high": 13.14,
@@ -1505,7 +1621,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.182,
       "beta": 0.39,
-      "volatilityD": 3.46
+      "volatilityD": 3.46,
+      "anomalies": [],
+      "rs1M": -8.66,
+      "rs3M": -9.84
     },
     {
       "ticker": "CNFN",
@@ -1520,6 +1639,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Finance/Rental/Leasing",
+      "sectorKey": "nbfs",
       "close": 3.98,
       "open": 3.9,
       "high": 4.08,
@@ -1579,7 +1699,10 @@
       "tvRecMA": 0.4,
       "tvRecOsc": 0.182,
       "beta": 0.65,
-      "volatilityD": 4.62
+      "volatilityD": 4.62,
+      "anomalies": [],
+      "rs1M": 4.66,
+      "rs3M": 1.46
     },
     {
       "ticker": "COMI",
@@ -1594,6 +1717,7 @@
       "fxExposure": "mixed",
       "sector": "Finance",
       "industry": "Regional Banks",
+      "sectorKey": "banks",
       "close": 127.61,
       "open": 127.75,
       "high": 128.39,
@@ -1653,12 +1777,15 @@
       "tvRecMA": 0.4,
       "tvRecOsc": 0.0,
       "beta": 1.18,
-      "volatilityD": 0.94
+      "volatilityD": 0.94,
+      "anomalies": [],
+      "rs1M": 0.93,
+      "rs3M": 3.51
     },
     {
       "ticker": "COSG",
       "nameEn": "Cairo Oils & Soap",
-      "nameAr": "Cairo Oils & Soap",
+      "nameAr": "القاهرة للزيوت والصابون",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -1668,6 +1795,7 @@
       "fxExposure": "domestic",
       "sector": "Consumer Non-Durables",
       "industry": "Household/Personal Care",
+      "sectorKey": "food_consumer",
       "close": 1.76,
       "open": 1.62,
       "high": 1.77,
@@ -1727,7 +1855,10 @@
       "tvRecMA": 0.933,
       "tvRecOsc": 0.091,
       "beta": 1.07,
-      "volatilityD": 10.62
+      "volatilityD": 10.62,
+      "anomalies": [],
+      "rs1M": 28.12,
+      "rs3M": 14.39
     },
     {
       "ticker": "CSAG",
@@ -1742,19 +1873,20 @@
       "fxExposure": "usd_exporter",
       "sector": "Transportation",
       "industry": "Other Transportation",
-      "close": 34.64,
+      "sectorKey": "shipping",
+      "close": 34.6,
       "open": 34.98,
       "high": 35.22,
       "low": 34.6,
-      "change": -0.97,
+      "change": -1.09,
       "volume": 18240.0,
-      "valueTraded": 631834.0,
+      "valueTraded": 631104.0,
       "avgVol30": 218336.0,
-      "avgVal30": 7563143.0,
+      "avgVal30": 7554409.0,
       "relVol": 0.18,
       "marketCap": 10493999863.0,
       "pe": null,
-      "pb": 4.56,
+      "pb": 4.55,
       "ps": null,
       "roe": null,
       "roa": null,
@@ -1770,28 +1902,28 @@
       "fcf": null,
       "high52": 44.45,
       "low52": 25.7,
-      "perfW": 3.5,
-      "perf1M": -8.91,
-      "perf3M": -4.55,
-      "perf6M": 7.38,
-      "perfYTD": -0.63,
-      "perfY": -1.03,
-      "rsi": 46.37,
-      "stochK": 31.44,
-      "stochD": 28.26,
-      "macd": -0.4413,
-      "macdSignal": -0.3564,
-      "sma20": 35.336,
-      "sma50": 35.174,
+      "perfW": 3.38,
+      "perf1M": -9.02,
+      "perf3M": -4.66,
+      "perf6M": 7.25,
+      "perfYTD": -0.75,
+      "perfY": -1.14,
+      "rsi": 46.18,
+      "stochK": 31.13,
+      "stochD": 28.16,
+      "macd": -0.4445,
+      "macdSignal": -0.3571,
+      "sma20": 35.334,
+      "sma50": 35.173,
       "sma200": 33.913,
-      "ema20": 35.112,
-      "ema50": 35.56,
-      "ema200": 34.519,
-      "bbLower": 32.575,
+      "ema20": 35.108,
+      "ema50": 35.559,
+      "ema200": 34.518,
+      "bbLower": 32.571,
       "bbUpper": 38.097,
       "atr": 1.171,
       "adx": 14.66,
-      "vwap": 34.82,
+      "vwap": 34.807,
       "pivotP": 36.417,
       "pivotS1": 33.133,
       "pivotS2": 28.717,
@@ -1801,12 +1933,15 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.0,
       "beta": 0.79,
-      "volatilityD": 1.79
+      "volatilityD": 1.79,
+      "anomalies": [],
+      "rs1M": -9.37,
+      "rs3M": -0.27
     },
     {
       "ticker": "DAPH",
       "nameEn": "Development & Engineering Consultants",
-      "nameAr": "Development & Engineering Consultants",
+      "nameAr": "التعمير والاستشارات الهندسية",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -1816,6 +1951,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 77.78,
       "open": 77.95,
       "high": 78.59,
@@ -1875,7 +2011,10 @@
       "tvRecMA": -0.8,
       "tvRecOsc": 0.0,
       "beta": 1.32,
-      "volatilityD": 1.38
+      "volatilityD": 1.38,
+      "anomalies": [],
+      "rs1M": -5.5,
+      "rs3M": -16.89
     },
     {
       "ticker": "DSCW",
@@ -1890,6 +2029,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Consumer Non-Durables",
       "industry": "Apparel/Footwear",
+      "sectorKey": "food_consumer",
       "close": 1.37,
       "open": 1.36,
       "high": 1.4,
@@ -1949,7 +2089,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.182,
       "beta": 0.89,
-      "volatilityD": 2.94
+      "volatilityD": 2.94,
+      "anomalies": [],
+      "rs1M": -3.19,
+      "rs3M": -16.42
     },
     {
       "ticker": "EAST",
@@ -1964,6 +2107,7 @@
       "fxExposure": "domestic",
       "sector": "Consumer Non-Durables",
       "industry": "Tobacco",
+      "sectorKey": "food_consumer",
       "close": 32.38,
       "open": 33.0,
       "high": 33.25,
@@ -2023,7 +2167,16 @@
       "tvRecMA": -0.933,
       "tvRecOsc": -0.182,
       "beta": 0.6,
-      "volatilityD": 2.94
+      "volatilityD": 2.94,
+      "anomalies": [
+        {
+          "code": "high_div",
+          "ar": "توزيع استثنائي مرتفع (13.03%) — تحقق من استدامته",
+          "en": "High div yield (13.03%) — verify if one-off"
+        }
+      ],
+      "rs1M": -2.32,
+      "rs3M": 10.48
     },
     {
       "ticker": "EFID",
@@ -2038,19 +2191,20 @@
       "fxExposure": "domestic",
       "sector": "Consumer Non-Durables",
       "industry": "Food: Specialty/Candy",
-      "close": 22.11,
+      "sectorKey": "food_consumer",
+      "close": 22.15,
       "open": 22.14,
       "high": 22.45,
       "low": 21.9,
-      "change": -0.14,
+      "change": 0.05,
       "volume": 627222.0,
-      "valueTraded": 13867878.0,
+      "valueTraded": 13892967.0,
       "avgVol30": 1681193.0,
-      "avgVal30": 37171182.0,
+      "avgVal30": 37238429.0,
       "relVol": 0.81,
       "marketCap": 46373066539.0,
-      "pe": 13.31,
-      "pb": 6.66,
+      "pe": 13.33,
+      "pb": 6.67,
       "ps": 1.78,
       "roe": 59.23,
       "roa": 21.6,
@@ -2066,28 +2220,28 @@
       "fcf": 1954852840.0,
       "high52": 23.293,
       "low52": 16.01,
-      "perfW": 2.36,
-      "perf1M": 6.81,
-      "perf3M": 13.58,
-      "perf6M": 22.52,
-      "perfYTD": 20.6,
-      "perfY": 23.93,
-      "rsi": 61.28,
-      "stochK": 91.14,
-      "stochD": 85.08,
-      "macd": 0.4102,
-      "macdSignal": 0.396,
-      "sma20": 21.434,
-      "sma50": 20.134,
+      "perfW": 2.55,
+      "perf1M": 7.0,
+      "perf3M": 13.78,
+      "perf6M": 22.74,
+      "perfYTD": 20.82,
+      "perfY": 24.16,
+      "rsi": 61.76,
+      "stochK": 91.86,
+      "stochD": 85.32,
+      "macd": 0.4134,
+      "macdSignal": 0.3966,
+      "sma20": 21.435,
+      "sma50": 20.135,
       "sma200": 19.476,
-      "ema20": 21.343,
-      "ema50": 20.653,
+      "ema20": 21.347,
+      "ema50": 20.655,
       "ema200": 19.202,
-      "bbLower": 20.707,
-      "bbUpper": 22.16,
+      "bbLower": 20.702,
+      "bbUpper": 22.169,
       "atr": 0.609,
       "adx": 20.5,
-      "vwap": 22.153,
+      "vwap": 22.167,
       "pivotP": 20.203,
       "pivotS1": 18.907,
       "pivotS2": 16.313,
@@ -2097,7 +2251,10 @@
       "tvRecMA": 0.933,
       "tvRecOsc": 0.182,
       "beta": 0.79,
-      "volatilityD": 2.51
+      "volatilityD": 2.51,
+      "anomalies": [],
+      "rs1M": 6.65,
+      "rs3M": 18.17
     },
     {
       "ticker": "EFIH",
@@ -2112,6 +2269,7 @@
       "fxExposure": "domestic",
       "sector": "Technology Services",
       "industry": "Packaged Software",
+      "sectorKey": "telecom_tech",
       "close": 24.49,
       "open": 24.04,
       "high": 24.51,
@@ -2171,7 +2329,10 @@
       "tvRecMA": 0.933,
       "tvRecOsc": 0.091,
       "beta": 1.32,
-      "volatilityD": 1.96
+      "volatilityD": 1.96,
+      "anomalies": [],
+      "rs1M": -2.39,
+      "rs3M": 11.24
     },
     {
       "ticker": "EGAL",
@@ -2186,6 +2347,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Non-Energy Minerals",
       "industry": "Aluminum",
+      "sectorKey": "industrials",
       "close": 279.07,
       "open": 276.39,
       "high": 282.9,
@@ -2245,7 +2407,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.182,
       "beta": 0.14,
-      "volatilityD": 2.36
+      "volatilityD": 2.36,
+      "anomalies": [],
+      "rs1M": -5.22,
+      "rs3M": -15.88
     },
     {
       "ticker": "EGCH",
@@ -2260,6 +2425,7 @@
       "fxExposure": "commodity",
       "sector": "Process Industries",
       "industry": "Chemicals: Agricultural",
+      "sectorKey": "chemicals",
       "close": 9.59,
       "open": 9.65,
       "high": 9.72,
@@ -2319,12 +2485,15 @@
       "tvRecMA": -0.667,
       "tvRecOsc": -0.091,
       "beta": 0.77,
-      "volatilityD": 1.78
+      "volatilityD": 1.78,
+      "anomalies": [],
+      "rs1M": -1.38,
+      "rs3M": -27.01
     },
     {
       "ticker": "EGTS",
       "nameEn": "Egyptian for Tourism Resorts",
-      "nameAr": "Egyptian for Tourism Resorts",
+      "nameAr": "المصرية للمنتجعات السياحية",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -2334,6 +2503,7 @@
       "fxExposure": "mixed",
       "sector": "Utilities",
       "industry": "Electric Utilities",
+      "sectorKey": "tourism",
       "close": 12.71,
       "open": 12.78,
       "high": 13.25,
@@ -2393,12 +2563,21 @@
       "tvRecMA": 0.133,
       "tvRecOsc": 0.182,
       "beta": 1.45,
-      "volatilityD": 4.66
+      "volatilityD": 4.66,
+      "anomalies": [
+        {
+          "code": "extreme_pb",
+          "ar": "مضاعف دفتري مرتفع جداً (26.92x)",
+          "en": "Extreme P/B (26.92x)"
+        }
+      ],
+      "rs1M": 5.83,
+      "rs3M": -24.96
     },
     {
       "ticker": "EHDR",
       "nameEn": "Egyptians Housing Development & Reconstruction",
-      "nameAr": "Egyptians Housing Development & Reconstruction",
+      "nameAr": "المصريين للإسكان والتنمية والتعمير",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -2408,6 +2587,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 1.96,
       "open": 1.97,
       "high": 2.02,
@@ -2467,7 +2647,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.182,
       "beta": 0.88,
-      "volatilityD": 3.06
+      "volatilityD": 3.06,
+      "anomalies": [],
+      "rs1M": -2.84,
+      "rs3M": -18.75
     },
     {
       "ticker": "ELEC",
@@ -2482,6 +2665,7 @@
       "fxExposure": "commodity",
       "sector": "Producer Manufacturing",
       "industry": "Electrical Products",
+      "sectorKey": "industrials",
       "close": 1.62,
       "open": 1.55,
       "high": 1.64,
@@ -2541,12 +2725,15 @@
       "tvRecMA": 0.4,
       "tvRecOsc": 0.182,
       "beta": 0.58,
-      "volatilityD": 5.81
+      "volatilityD": 5.81,
+      "anomalies": [],
+      "rs1M": 5.53,
+      "rs3M": -8.98
     },
     {
       "ticker": "ELKA",
       "nameEn": "El Kahera Housing",
-      "nameAr": "El Kahera Housing",
+      "nameAr": "القاهرة للإسكان والتعمير",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -2556,6 +2743,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 1.36,
       "open": 1.37,
       "high": 1.39,
@@ -2615,7 +2803,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.182,
       "beta": 1.18,
-      "volatilityD": 2.96
+      "volatilityD": 2.96,
+      "anomalies": [],
+      "rs1M": -2.51,
+      "rs3M": -5.54
     },
     {
       "ticker": "ELSH",
@@ -2630,6 +2821,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 10.44,
       "open": 10.75,
       "high": 10.83,
@@ -2689,7 +2881,10 @@
       "tvRecMA": -0.8,
       "tvRecOsc": 0.0,
       "beta": 0.81,
-      "volatilityD": 3.74
+      "volatilityD": 3.74,
+      "anomalies": [],
+      "rs1M": -0.35,
+      "rs3M": -6.23
     },
     {
       "ticker": "EMFD",
@@ -2704,6 +2899,7 @@
       "fxExposure": "mixed",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 11.92,
       "open": 11.95,
       "high": 12.14,
@@ -2763,12 +2959,15 @@
       "tvRecMA": -0.533,
       "tvRecOsc": -0.091,
       "beta": 0.94,
-      "volatilityD": 2.71
+      "volatilityD": 2.71,
+      "anomalies": [],
+      "rs1M": -1.26,
+      "rs3M": -2.41
     },
     {
       "ticker": "ENGC",
       "nameEn": "Industrial Engineering Co. for Construction & Development",
-      "nameAr": "Industrial Engineering Co. for Construction & Development",
+      "nameAr": "الصناعات الهندسية (أيكون)",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -2778,6 +2977,7 @@
       "fxExposure": "domestic",
       "sector": "Producer Manufacturing",
       "industry": "Building Products",
+      "sectorKey": "construction",
       "close": 34.32,
       "open": 34.93,
       "high": 35.19,
@@ -2837,7 +3037,10 @@
       "tvRecMA": -0.8,
       "tvRecOsc": 0.0,
       "beta": 0.88,
-      "volatilityD": 2.89
+      "volatilityD": 2.89,
+      "anomalies": [],
+      "rs1M": -7.59,
+      "rs3M": -9.23
     },
     {
       "ticker": "ETEL",
@@ -2852,6 +3055,7 @@
       "fxExposure": "mixed",
       "sector": "Communications",
       "industry": "Major Telecommunications",
+      "sectorKey": "telecom_tech",
       "close": 143.02,
       "open": 144.85,
       "high": 144.85,
@@ -2911,7 +3115,10 @@
       "tvRecMA": 0.8,
       "tvRecOsc": 0.273,
       "beta": 1.2,
-      "volatilityD": 1.64
+      "volatilityD": 1.64,
+      "anomalies": [],
+      "rs1M": 2.39,
+      "rs3M": 11.92
     },
     {
       "ticker": "ETRS",
@@ -2926,6 +3133,7 @@
       "fxExposure": "mixed",
       "sector": "Transportation",
       "industry": "Other Transportation",
+      "sectorKey": "shipping",
       "close": 11.52,
       "open": 11.44,
       "high": 11.59,
@@ -2985,7 +3193,10 @@
       "tvRecMA": 0.8,
       "tvRecOsc": 0.182,
       "beta": 0.44,
-      "volatilityD": 1.31
+      "volatilityD": 1.31,
+      "anomalies": [],
+      "rs1M": 2.97,
+      "rs3M": 15.69
     },
     {
       "ticker": "EXPA",
@@ -3000,6 +3211,7 @@
       "fxExposure": "mixed",
       "sector": "Finance",
       "industry": "Regional Banks",
+      "sectorKey": "banks",
       "close": 13.21,
       "open": 13.21,
       "high": 13.42,
@@ -3059,7 +3271,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.182,
       "beta": 0.65,
-      "volatilityD": 1.98
+      "volatilityD": 1.98,
+      "anomalies": [],
+      "rs1M": -8.74,
+      "rs3M": -15.92
     },
     {
       "ticker": "FWRY",
@@ -3074,6 +3289,7 @@
       "fxExposure": "domestic",
       "sector": "Technology Services",
       "industry": "Packaged Software",
+      "sectorKey": "telecom_tech",
       "close": 17.74,
       "open": 17.98,
       "high": 18.12,
@@ -3133,7 +3349,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": -0.091,
       "beta": 1.26,
-      "volatilityD": 2.49
+      "volatilityD": 2.49,
+      "anomalies": [],
+      "rs1M": 2.49,
+      "rs3M": -0.85
     },
     {
       "ticker": "GBCO",
@@ -3148,6 +3367,7 @@
       "fxExposure": "domestic",
       "sector": "Distribution Services",
       "industry": "Wholesale Distributors",
+      "sectorKey": "distribution",
       "close": 18.96,
       "open": 18.75,
       "high": 19.34,
@@ -3207,7 +3427,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.182,
       "beta": 1.1,
-      "volatilityD": 3.15
+      "volatilityD": 3.15,
+      "anomalies": [],
+      "rs1M": -13.38,
+      "rs3M": -32.41
     },
     {
       "ticker": "GDWA",
@@ -3222,15 +3445,16 @@
       "fxExposure": "domestic",
       "sector": "Producer Manufacturing",
       "industry": "Industrial Machinery",
-      "close": 0.499,
+      "sectorKey": "industrials",
+      "close": 0.5,
       "open": 0.499,
       "high": 0.51,
       "low": 0.497,
-      "change": 0.0,
+      "change": 0.2,
       "volume": 8118666.0,
-      "valueTraded": 4051214.0,
+      "valueTraded": 4059333.0,
       "avgVol30": 10764458.0,
-      "avgVal30": 5371464.0,
+      "avgVal30": 5382229.0,
       "relVol": 1.1,
       "marketCap": 2671026948.0,
       "pe": null,
@@ -3250,15 +3474,15 @@
       "fcf": null,
       "high52": 1.017,
       "low52": 0.451,
-      "perfW": 2.25,
-      "perf1M": -1.77,
-      "perf3M": -25.63,
-      "perf6M": -35.11,
-      "perfYTD": -50.1,
-      "perfY": -50.0,
-      "rsi": 41.18,
-      "stochK": 21.19,
-      "stochD": 17.41,
+      "perfW": 2.46,
+      "perf1M": -1.57,
+      "perf3M": -25.48,
+      "perf6M": -34.98,
+      "perfYTD": -50.0,
+      "perfY": -49.9,
+      "rsi": 41.72,
+      "stochK": 21.78,
+      "stochD": 17.6,
       "macd": -0.0144,
       "macdSignal": -0.016,
       "sma20": 0.513,
@@ -3277,11 +3501,14 @@
       "pivotS2": 0.393,
       "pivotR1": 0.608,
       "pivotR2": 0.667,
-      "tvRecAll": -0.242,
-      "tvRecMA": -0.667,
+      "tvRecAll": -0.176,
+      "tvRecMA": -0.533,
       "tvRecOsc": 0.182,
       "beta": 0.82,
-      "volatilityD": 2.62
+      "volatilityD": 2.62,
+      "anomalies": [],
+      "rs1M": -1.92,
+      "rs3M": -21.09
     },
     {
       "ticker": "GOUR",
@@ -3296,6 +3523,7 @@
       "fxExposure": "domestic",
       "sector": "Retail Trade",
       "industry": "Food Retail",
+      "sectorKey": "services_retail",
       "close": 12.78,
       "open": 12.99,
       "high": 13.04,
@@ -3355,12 +3583,15 @@
       "tvRecMA": -0.8,
       "tvRecOsc": 0.182,
       "beta": 1.38,
-      "volatilityD": 2.27
+      "volatilityD": 2.27,
+      "anomalies": [],
+      "rs1M": -4.76,
+      "rs3M": -12.24
     },
     {
       "ticker": "GPIM",
       "nameEn": "GPI For Urban Growth",
-      "nameAr": "GPI For Urban Growth",
+      "nameAr": "جي بي آي للنمو العمراني",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -3370,6 +3601,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 1.65,
       "open": 1.63,
       "high": 1.69,
@@ -3429,7 +3661,16 @@
       "tvRecMA": 0.933,
       "tvRecOsc": 0.182,
       "beta": 0.48,
-      "volatilityD": 4.32
+      "volatilityD": 4.32,
+      "anomalies": [
+        {
+          "code": "extreme_pb",
+          "ar": "مضاعف دفتري مرتفع جداً (14.28x)",
+          "en": "Extreme P/B (14.28x)"
+        }
+      ],
+      "rs1M": 6.79,
+      "rs3M": 9.49
     },
     {
       "ticker": "HDBK",
@@ -3444,6 +3685,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Regional Banks",
+      "sectorKey": "banks",
       "close": 97.13,
       "open": 97.0,
       "high": 98.29,
@@ -3503,7 +3745,10 @@
       "tvRecMA": -0.4,
       "tvRecOsc": 0.091,
       "beta": 0.34,
-      "volatilityD": 1.33
+      "volatilityD": 1.33,
+      "anomalies": [],
+      "rs1M": -5.77,
+      "rs3M": -5.5
     },
     {
       "ticker": "HELI",
@@ -3518,6 +3763,7 @@
       "fxExposure": "domestic",
       "sector": "Consumer Durables",
       "industry": "Homebuilding",
+      "sectorKey": "real_estate",
       "close": 6.27,
       "open": 6.34,
       "high": 6.42,
@@ -3577,7 +3823,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.182,
       "beta": 0.76,
-      "volatilityD": 2.56
+      "volatilityD": 2.56,
+      "anomalies": [],
+      "rs1M": 0.29,
+      "rs3M": -13.65
     },
     {
       "ticker": "HRHO",
@@ -3592,6 +3841,7 @@
       "fxExposure": "mixed",
       "sector": "Finance",
       "industry": "Investment Banks/Brokers",
+      "sectorKey": "nbfs",
       "close": 25.0,
       "open": 25.51,
       "high": 25.61,
@@ -3651,7 +3901,10 @@
       "tvRecMA": -0.8,
       "tvRecOsc": 0.0,
       "beta": 1.03,
-      "volatilityD": 2.44
+      "volatilityD": 2.44,
+      "anomalies": [],
+      "rs1M": -5.4,
+      "rs3M": 10.1
     },
     {
       "ticker": "ICFC",
@@ -3666,6 +3919,7 @@
       "fxExposure": "commodity",
       "sector": "Process Industries",
       "industry": "Chemicals: Agricultural",
+      "sectorKey": "chemicals",
       "close": 28.68,
       "open": 29.12,
       "high": 29.14,
@@ -3725,12 +3979,15 @@
       "tvRecMA": 0.8,
       "tvRecOsc": 0.0,
       "beta": 0.61,
-      "volatilityD": 2.97
+      "volatilityD": 2.97,
+      "anomalies": [],
+      "rs1M": 6.66,
+      "rs3M": 30.4
     },
     {
       "ticker": "IDRE",
       "nameEn": "Ismailia Development & Real Estate Co.",
-      "nameAr": "Ismailia Development & Real Estate Co.",
+      "nameAr": "الإسماعيلية للتطوير العقاري",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -3740,6 +3997,7 @@
       "fxExposure": "domestic",
       "sector": "Consumer Durables",
       "industry": "Homebuilding",
+      "sectorKey": "real_estate",
       "close": 38.05,
       "open": 38.77,
       "high": 39.0,
@@ -3799,12 +4057,15 @@
       "tvRecMA": -0.933,
       "tvRecOsc": 0.0,
       "beta": 1.43,
-      "volatilityD": 2.52
+      "volatilityD": 2.52,
+      "anomalies": [],
+      "rs1M": -0.95,
+      "rs3M": -14.91
     },
     {
       "ticker": "IEEC",
       "nameEn": "Industrial & Engineering Enterprises Co.",
-      "nameAr": "Industrial & Engineering Enterprises Co.",
+      "nameAr": "المشروعات الصناعية والهندسية",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -3814,6 +4075,7 @@
       "fxExposure": "domestic",
       "sector": "Industrial Services",
       "industry": "Engineering & Construction",
+      "sectorKey": "construction",
       "close": 0.623,
       "open": 0.627,
       "high": 0.635,
@@ -3873,12 +4135,15 @@
       "tvRecMA": -0.8,
       "tvRecOsc": 0.091,
       "beta": 1.0,
-      "volatilityD": 1.93
+      "volatilityD": 1.93,
+      "anomalies": [],
+      "rs1M": 0.79,
+      "rs3M": -17.74
     },
     {
       "ticker": "ISMA",
       "nameEn": "Ismailia Misr Poultry",
-      "nameAr": "Ismailia Misr Poultry",
+      "nameAr": "الإسماعيلية مصر للدواجن",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -3888,6 +4153,7 @@
       "fxExposure": "domestic",
       "sector": "Process Industries",
       "industry": "Agricultural Commodities/Milling",
+      "sectorKey": "food_consumer",
       "close": 19.36,
       "open": 19.64,
       "high": 19.88,
@@ -3947,7 +4213,10 @@
       "tvRecMA": -0.8,
       "tvRecOsc": -0.091,
       "beta": 0.84,
-      "volatilityD": 2.85
+      "volatilityD": 2.85,
+      "anomalies": [],
+      "rs1M": 2.36,
+      "rs3M": -23.13
     },
     {
       "ticker": "ISMQ",
@@ -3962,6 +4231,7 @@
       "fxExposure": "commodity",
       "sector": "Non-Energy Minerals",
       "industry": "Steel",
+      "sectorKey": "industrials",
       "close": 6.58,
       "open": 6.64,
       "high": 6.73,
@@ -4021,7 +4291,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.182,
       "beta": 0.67,
-      "volatilityD": 2.59
+      "volatilityD": 2.59,
+      "anomalies": [],
+      "rs1M": 1.67,
+      "rs3M": -15.37
     },
     {
       "ticker": "ISPH",
@@ -4036,6 +4309,7 @@
       "fxExposure": "domestic",
       "sector": "Distribution Services",
       "industry": "Medical Distributors",
+      "sectorKey": "distribution",
       "close": 9.61,
       "open": 9.49,
       "high": 9.63,
@@ -4095,7 +4369,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.182,
       "beta": 1.35,
-      "volatilityD": 1.48
+      "volatilityD": 1.48,
+      "anomalies": [],
+      "rs1M": -4.54,
+      "rs3M": -13.05
     },
     {
       "ticker": "JUFO",
@@ -4110,6 +4387,7 @@
       "fxExposure": "domestic",
       "sector": "Consumer Non-Durables",
       "industry": "Food: Meat/Fish/Dairy",
+      "sectorKey": "food_consumer",
       "close": 20.8,
       "open": 20.21,
       "high": 21.13,
@@ -4169,7 +4447,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.182,
       "beta": 1.04,
-      "volatilityD": 4.55
+      "volatilityD": 4.55,
+      "anomalies": [],
+      "rs1M": -5.16,
+      "rs3M": -14.11
     },
     {
       "ticker": "KABO",
@@ -4184,6 +4465,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Consumer Non-Durables",
       "industry": "Apparel/Footwear",
+      "sectorKey": "food_consumer",
       "close": 9.11,
       "open": 8.58,
       "high": 9.11,
@@ -4243,7 +4525,10 @@
       "tvRecMA": 0.933,
       "tvRecOsc": 0.273,
       "beta": 1.16,
-      "volatilityD": 6.18
+      "volatilityD": 6.18,
+      "anomalies": [],
+      "rs1M": 17.2,
+      "rs3M": 10.32
     },
     {
       "ticker": "LCSW",
@@ -4258,6 +4543,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Producer Manufacturing",
       "industry": "Building Products",
+      "sectorKey": "construction",
       "close": 31.1,
       "open": 30.88,
       "high": 31.77,
@@ -4317,7 +4603,10 @@
       "tvRecMA": -0.933,
       "tvRecOsc": 0.0,
       "beta": 0.7,
-      "volatilityD": 2.88
+      "volatilityD": 2.88,
+      "anomalies": [],
+      "rs1M": -25.21,
+      "rs3M": 4.71
     },
     {
       "ticker": "MASR",
@@ -4332,6 +4621,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 6.1,
       "open": 6.11,
       "high": 6.17,
@@ -4391,7 +4681,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.182,
       "beta": 1.19,
-      "volatilityD": 2.15
+      "volatilityD": 2.15,
+      "anomalies": [],
+      "rs1M": -2.44,
+      "rs3M": -10.3
     },
     {
       "ticker": "MBSC",
@@ -4406,6 +4699,7 @@
       "fxExposure": "commodity",
       "sector": "Non-Energy Minerals",
       "industry": "Construction Materials",
+      "sectorKey": "construction",
       "close": 314.95,
       "open": 315.0,
       "high": 318.96,
@@ -4465,7 +4759,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.091,
       "beta": 0.94,
-      "volatilityD": 1.42
+      "volatilityD": 1.42,
+      "anomalies": [],
+      "rs1M": -5.9,
+      "rs3M": 1.78
     },
     {
       "ticker": "MCQE",
@@ -4480,6 +4777,7 @@
       "fxExposure": "commodity",
       "sector": "Non-Energy Minerals",
       "industry": "Construction Materials",
+      "sectorKey": "construction",
       "close": 166.47,
       "open": 164.87,
       "high": 167.14,
@@ -4539,7 +4837,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.0,
       "beta": 1.23,
-      "volatilityD": 1.38
+      "volatilityD": 1.38,
+      "anomalies": [],
+      "rs1M": -4.85,
+      "rs3M": -10.68
     },
     {
       "ticker": "MCRO",
@@ -4554,6 +4855,7 @@
       "fxExposure": "domestic",
       "sector": "Health Technology",
       "industry": "Pharmaceuticals: Major",
+      "sectorKey": "pharma_health",
       "close": 1.21,
       "open": 1.21,
       "high": 1.23,
@@ -4613,12 +4915,15 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.182,
       "beta": 1.05,
-      "volatilityD": 2.5
+      "volatilityD": 2.5,
+      "anomalies": [],
+      "rs1M": -7.27,
+      "rs3M": -14.4
     },
     {
       "ticker": "MEPA",
       "nameEn": "Medical Packaging Company",
-      "nameAr": "Medical Packaging Company",
+      "nameAr": "العبوات الطبية",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -4628,6 +4933,7 @@
       "fxExposure": "domestic",
       "sector": "Process Industries",
       "industry": "Containers/Packaging",
+      "sectorKey": "industrials",
       "close": 1.32,
       "open": 1.33,
       "high": 1.35,
@@ -4687,7 +4993,10 @@
       "tvRecMA": 0.0,
       "tvRecOsc": 0.091,
       "beta": 1.28,
-      "volatilityD": 3.05
+      "volatilityD": 3.05,
+      "anomalies": [],
+      "rs1M": 1.98,
+      "rs3M": -17.96
     },
     {
       "ticker": "MFPC",
@@ -4702,6 +5011,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Process Industries",
       "industry": "Chemicals: Agricultural",
+      "sectorKey": "chemicals",
       "close": 35.93,
       "open": 36.29,
       "high": 36.9,
@@ -4761,12 +5071,21 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.0,
       "beta": 0.21,
-      "volatilityD": 3.02
+      "volatilityD": 3.02,
+      "anomalies": [
+        {
+          "code": "jump_ni",
+          "ar": "قفزة أرباح غير اعتيادية (+226.73%) — قد تكون استثنائية",
+          "en": "Extreme profit jump (+226.73%) — check one-off"
+        }
+      ],
+      "rs1M": -3.27,
+      "rs3M": -15.77
     },
     {
       "ticker": "MOED",
       "nameEn": "Egyptian Modern Education Systems",
-      "nameAr": "Egyptian Modern Education Systems",
+      "nameAr": "المصرية للنظم التعليمية الحديثة",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -4776,6 +5095,7 @@
       "fxExposure": "domestic",
       "sector": "Commercial Services",
       "industry": "Miscellaneous Commercial Services",
+      "sectorKey": "services_retail",
       "close": 0.448,
       "open": 0.454,
       "high": 0.46,
@@ -4835,7 +5155,10 @@
       "tvRecMA": -0.933,
       "tvRecOsc": -0.091,
       "beta": 1.1,
-      "volatilityD": 2.68
+      "volatilityD": 2.68,
+      "anomalies": [],
+      "rs1M": -5.23,
+      "rs3M": -28.04
     },
     {
       "ticker": "MPCI",
@@ -4850,6 +5173,7 @@
       "fxExposure": "domestic",
       "sector": "Health Technology",
       "industry": "Pharmaceuticals: Major",
+      "sectorKey": "pharma_health",
       "close": 297.0,
       "open": 302.49,
       "high": 305.98,
@@ -4909,12 +5233,15 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.182,
       "beta": 0.82,
-      "volatilityD": 3.3
+      "volatilityD": 3.3,
+      "anomalies": [],
+      "rs1M": -11.69,
+      "rs3M": -14.19
     },
     {
       "ticker": "MPCO",
       "nameEn": "Mansourah Poultry Co.",
-      "nameAr": "Mansourah Poultry Co.",
+      "nameAr": "المنصورة للدواجن",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -4924,6 +5251,7 @@
       "fxExposure": "domestic",
       "sector": "Process Industries",
       "industry": "Agricultural Commodities/Milling",
+      "sectorKey": "food_consumer",
       "close": 2.17,
       "open": 2.17,
       "high": 2.19,
@@ -4983,7 +5311,10 @@
       "tvRecMA": 0.533,
       "tvRecOsc": 0.091,
       "beta": 0.98,
-      "volatilityD": 1.39
+      "volatilityD": 1.39,
+      "anomalies": [],
+      "rs1M": 15.08,
+      "rs3M": -6.68
     },
     {
       "ticker": "MPRC",
@@ -4998,6 +5329,7 @@
       "fxExposure": "mixed",
       "sector": "Consumer Services",
       "industry": "Movies/Entertainment",
+      "sectorKey": "services_retail",
       "close": 29.73,
       "open": 30.4,
       "high": 30.5,
@@ -5057,7 +5389,10 @@
       "tvRecMA": -0.8,
       "tvRecOsc": 0.0,
       "beta": 0.68,
-      "volatilityD": 2.66
+      "volatilityD": 2.66,
+      "anomalies": [],
+      "rs1M": -3.17,
+      "rs3M": -3.51
     },
     {
       "ticker": "MTIE",
@@ -5072,6 +5407,7 @@
       "fxExposure": "domestic",
       "sector": "Distribution Services",
       "industry": "Electronics Distributors",
+      "sectorKey": "distribution",
       "close": 6.48,
       "open": 6.49,
       "high": 6.6,
@@ -5131,12 +5467,15 @@
       "tvRecMA": -0.8,
       "tvRecOsc": 0.0,
       "beta": 0.94,
-      "volatilityD": 2.01
+      "volatilityD": 2.01,
+      "anomalies": [],
+      "rs1M": -4.35,
+      "rs3M": -15.61
     },
     {
       "ticker": "NCCW",
       "nameEn": "Nasr Co. for Civil Works",
-      "nameAr": "Nasr Co. for Civil Works",
+      "nameAr": "النصر للأعمال المدنية",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -5146,6 +5485,7 @@
       "fxExposure": "domestic",
       "sector": "Industrial Services",
       "industry": "Engineering & Construction",
+      "sectorKey": "construction",
       "close": 5.38,
       "open": 5.45,
       "high": 5.5,
@@ -5205,7 +5545,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.0,
       "beta": 0.64,
-      "volatilityD": 2.61
+      "volatilityD": 2.61,
+      "anomalies": [],
+      "rs1M": 3.71,
+      "rs3M": -14.71
     },
     {
       "ticker": "NIPH",
@@ -5220,6 +5563,7 @@
       "fxExposure": "domestic",
       "sector": "Health Technology",
       "industry": "Pharmaceuticals: Major",
+      "sectorKey": "pharma_health",
       "close": 215.64,
       "open": 218.02,
       "high": 220.0,
@@ -5279,12 +5623,15 @@
       "tvRecMA": -0.933,
       "tvRecOsc": -0.091,
       "beta": 1.32,
-      "volatilityD": 2.3
+      "volatilityD": 2.3,
+      "anomalies": [],
+      "rs1M": -22.51,
+      "rs3M": -25.14
     },
     {
       "ticker": "OBRI",
       "nameEn": "El Obour Real Estate Investment",
-      "nameAr": "El Obour Real Estate Investment",
+      "nameAr": "العبور للاستثمار العقاري",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -5294,6 +5641,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 22.31,
       "open": 22.46,
       "high": 23.05,
@@ -5353,7 +5701,10 @@
       "tvRecMA": -0.267,
       "tvRecOsc": 0.182,
       "beta": 0.89,
-      "volatilityD": 3.55
+      "volatilityD": 3.55,
+      "anomalies": [],
+      "rs1M": 3.66,
+      "rs3M": -11.77
     },
     {
       "ticker": "OCDI",
@@ -5368,6 +5719,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 23.1,
       "open": 23.21,
       "high": 23.46,
@@ -5427,12 +5779,15 @@
       "tvRecMA": -0.8,
       "tvRecOsc": 0.0,
       "beta": 0.99,
-      "volatilityD": 2.0
+      "volatilityD": 2.0,
+      "anomalies": [],
+      "rs1M": -2.47,
+      "rs3M": -12.28
     },
     {
       "ticker": "OFH",
       "nameEn": "O B Financial Holding",
-      "nameAr": "O B Financial Holding",
+      "nameAr": "أو بي المالية القابضة",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -5442,6 +5797,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Financial Conglomerates",
+      "sectorKey": "nbfs",
       "close": 0.71,
       "open": 0.69,
       "high": 0.715,
@@ -5501,7 +5857,10 @@
       "tvRecMA": 0.133,
       "tvRecOsc": 0.182,
       "beta": 1.09,
-      "volatilityD": 4.08
+      "volatilityD": 4.08,
+      "anomalies": [],
+      "rs1M": 1.08,
+      "rs3M": -17.59
     },
     {
       "ticker": "OIH",
@@ -5516,6 +5875,7 @@
       "fxExposure": "mixed",
       "sector": "Communications",
       "industry": "Wireless Telecommunications",
+      "sectorKey": "telecom_tech",
       "close": 1.52,
       "open": 1.5,
       "high": 1.53,
@@ -5575,7 +5935,16 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.182,
       "beta": 0.83,
-      "volatilityD": 2.68
+      "volatilityD": 2.68,
+      "anomalies": [
+        {
+          "code": "high_de",
+          "ar": "مديونية مرتفعة جداً (D/E = 7.31)",
+          "en": "Very high leverage (D/E = 7.31)"
+        }
+      ],
+      "rs1M": -2.91,
+      "rs3M": -23.23
     },
     {
       "ticker": "ORAS",
@@ -5590,6 +5959,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Industrial Services",
       "industry": "Engineering & Construction",
+      "sectorKey": "construction",
       "close": 738.0,
       "open": 729.32,
       "high": 746.0,
@@ -5649,7 +6019,10 @@
       "tvRecMA": 0.133,
       "tvRecOsc": 0.182,
       "beta": 0.71,
-      "volatilityD": 2.29
+      "volatilityD": 2.29,
+      "anomalies": [],
+      "rs1M": -3.63,
+      "rs3M": -4.39
     },
     {
       "ticker": "ORHD",
@@ -5664,6 +6037,7 @@
       "fxExposure": "mixed",
       "sector": "Consumer Durables",
       "industry": "Homebuilding",
+      "sectorKey": "tourism",
       "close": 10.2,
       "open": 10.23,
       "high": 10.35,
@@ -5723,7 +6097,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.0,
       "beta": 1.04,
-      "volatilityD": 1.87
+      "volatilityD": 1.87,
+      "anomalies": [],
+      "rs1M": -2.08,
+      "rs3M": -12.23
     },
     {
       "ticker": "ORWE",
@@ -5738,6 +6115,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Consumer Durables",
       "industry": "Home Furnishings",
+      "sectorKey": "textiles_durables",
       "close": 23.32,
       "open": 23.26,
       "high": 23.6,
@@ -5797,7 +6175,10 @@
       "tvRecMA": -0.4,
       "tvRecOsc": 0.182,
       "beta": 0.8,
-      "volatilityD": 1.72
+      "volatilityD": 1.72,
+      "anomalies": [],
+      "rs1M": -3.18,
+      "rs3M": -9.53
     },
     {
       "ticker": "PHAR",
@@ -5812,6 +6193,7 @@
       "fxExposure": "mixed",
       "sector": "Health Technology",
       "industry": "Pharmaceuticals: Other",
+      "sectorKey": "pharma_health",
       "close": 94.4,
       "open": 94.78,
       "high": 95.32,
@@ -5871,7 +6253,10 @@
       "tvRecMA": -0.8,
       "tvRecOsc": -0.091,
       "beta": 0.83,
-      "volatilityD": 1.19
+      "volatilityD": 1.19,
+      "anomalies": [],
+      "rs1M": -5.47,
+      "rs3M": -7.39
     },
     {
       "ticker": "PHDC",
@@ -5886,6 +6271,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 11.15,
       "open": 11.18,
       "high": 11.31,
@@ -5945,7 +6331,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.0,
       "beta": 1.25,
-      "volatilityD": 1.89
+      "volatilityD": 1.89,
+      "anomalies": [],
+      "rs1M": -2.11,
+      "rs3M": -10.5
     },
     {
       "ticker": "POUL",
@@ -5960,6 +6349,7 @@
       "fxExposure": "domestic",
       "sector": "Process Industries",
       "industry": "Agricultural Commodities/Milling",
+      "sectorKey": "food_consumer",
       "close": 6.32,
       "open": 6.3,
       "high": 6.39,
@@ -6019,12 +6409,15 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.182,
       "beta": 0.67,
-      "volatilityD": 1.43
+      "volatilityD": 1.43,
+      "anomalies": [],
+      "rs1M": -6.44,
+      "rs3M": -29.29
     },
     {
       "ticker": "PRCL",
       "nameEn": "General Co. for Ceramic & Porcelain Products",
-      "nameAr": "General Co. for Ceramic & Porcelain Products",
+      "nameAr": "العامة للخزف والصيني (شيني)",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -6034,6 +6427,7 @@
       "fxExposure": "domestic",
       "sector": "Retail Trade",
       "industry": "Specialty Stores",
+      "sectorKey": "construction",
       "close": 17.25,
       "open": 17.27,
       "high": 17.49,
@@ -6093,7 +6487,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.091,
       "beta": 1.22,
-      "volatilityD": 1.51
+      "volatilityD": 1.51,
+      "anomalies": [],
+      "rs1M": -3.98,
+      "rs3M": -34.83
     },
     {
       "ticker": "PRDC",
@@ -6108,6 +6505,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 6.43,
       "open": 6.39,
       "high": 6.63,
@@ -6167,7 +6565,16 @@
       "tvRecMA": 0.0,
       "tvRecOsc": 0.182,
       "beta": 1.41,
-      "volatilityD": 4.57
+      "volatilityD": 4.57,
+      "anomalies": [
+        {
+          "code": "jump_ni",
+          "ar": "قفزة أرباح غير اعتيادية (+526.79%) — قد تكون استثنائية",
+          "en": "Extreme profit jump (+526.79%) — check one-off"
+        }
+      ],
+      "rs1M": 3.86,
+      "rs3M": -3.75
     },
     {
       "ticker": "RAYA",
@@ -6182,19 +6589,20 @@
       "fxExposure": "domestic",
       "sector": "Technology Services",
       "industry": "Information Technology Services",
-      "close": 5.9,
+      "sectorKey": "telecom_tech",
+      "close": 5.89,
       "open": 5.94,
       "high": 5.98,
       "low": 5.88,
-      "change": -0.67,
+      "change": -0.84,
       "volume": 1157888.0,
-      "valueTraded": 6831539.0,
+      "valueTraded": 6819960.0,
       "avgVol30": 5975951.0,
-      "avgVal30": 35258110.0,
+      "avgVal30": 35198350.0,
       "relVol": 0.3,
       "marketCap": 25430909483.0,
-      "pe": 12.16,
-      "pb": 3.5,
+      "pe": 12.14,
+      "pb": 3.49,
       "ps": 0.37,
       "roe": 34.31,
       "roa": 3.78,
@@ -6210,38 +6618,47 @@
       "fcf": -4498016830.0,
       "high52": 8.49,
       "low52": 3.31,
-      "perfW": 4.24,
-      "perf1M": 2.43,
-      "perf3M": -7.81,
-      "perf6M": -19.18,
-      "perfYTD": 70.52,
-      "perfY": 75.07,
-      "rsi": 47.48,
-      "stochK": 38.15,
-      "stochD": 33.35,
-      "macd": -0.0713,
-      "macdSignal": -0.0411,
-      "sma20": 6.13,
+      "perfW": 4.06,
+      "perf1M": 2.26,
+      "perf3M": -7.97,
+      "perf6M": -19.32,
+      "perfYTD": 70.23,
+      "perfY": 74.78,
+      "rsi": 47.24,
+      "stochK": 37.85,
+      "stochD": 33.25,
+      "macd": -0.0721,
+      "macdSignal": -0.0412,
+      "sma20": 6.129,
       "sma50": 5.899,
-      "sma200": 6.555,
-      "ema20": 5.967,
+      "sma200": 6.554,
+      "ema20": 5.966,
       "ema50": 6.076,
-      "ema200": 6.051,
-      "bbLower": 5.415,
-      "bbUpper": 6.844,
+      "ema200": 6.05,
+      "bbLower": 5.413,
+      "bbUpper": 6.845,
       "atr": 0.256,
       "adx": 18.77,
-      "vwap": 5.92,
+      "vwap": 5.917,
       "pivotP": 5.997,
       "pivotS1": 5.503,
       "pivotS2": 4.527,
       "pivotR1": 6.973,
       "pivotR2": 7.467,
-      "tvRecAll": -0.312,
-      "tvRecMA": -0.533,
+      "tvRecAll": -0.445,
+      "tvRecMA": -0.8,
       "tvRecOsc": -0.091,
       "beta": 0.84,
-      "volatilityD": 1.7
+      "volatilityD": 1.7,
+      "anomalies": [
+        {
+          "code": "high_de",
+          "ar": "مديونية مرتفعة جداً (D/E = 4.03)",
+          "en": "Very high leverage (D/E = 4.03)"
+        }
+      ],
+      "rs1M": 1.91,
+      "rs3M": -3.58
     },
     {
       "ticker": "RMDA",
@@ -6256,6 +6673,7 @@
       "fxExposure": "domestic",
       "sector": "Health Technology",
       "industry": "Pharmaceuticals: Major",
+      "sectorKey": "pharma_health",
       "close": 4.95,
       "open": 4.95,
       "high": 5.05,
@@ -6315,7 +6733,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.182,
       "beta": 0.83,
-      "volatilityD": 2.43
+      "volatilityD": 2.43,
+      "anomalies": [],
+      "rs1M": -2.33,
+      "rs3M": -4.11
     },
     {
       "ticker": "SCEM",
@@ -6330,6 +6751,7 @@
       "fxExposure": "commodity",
       "sector": "Non-Energy Minerals",
       "industry": "Construction Materials",
+      "sectorKey": "construction",
       "close": 80.87,
       "open": 81.6,
       "high": 83.6,
@@ -6389,12 +6811,15 @@
       "tvRecMA": -0.667,
       "tvRecOsc": -0.182,
       "beta": 1.02,
-      "volatilityD": 3.44
+      "volatilityD": 3.44,
+      "anomalies": [],
+      "rs1M": -17.41,
+      "rs3M": 4.13
     },
     {
       "ticker": "SDTI",
       "nameEn": "Sharm Dreams Co. for Tourism Investment",
-      "nameAr": "Sharm Dreams Co. for Tourism Investment",
+      "nameAr": "شارم دريمز للاستثمار السياحي",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -6404,19 +6829,20 @@
       "fxExposure": "mixed",
       "sector": "Consumer Services",
       "industry": "Hotels/Resorts/Cruise lines",
-      "close": 85.61,
+      "sectorKey": "tourism",
+      "close": 85.51,
       "open": 85.69,
       "high": 86.86,
       "low": 85.21,
-      "change": -0.09,
+      "change": -0.21,
       "volume": 110260.0,
-      "valueTraded": 9439359.0,
+      "valueTraded": 9428333.0,
       "avgVol30": 248338.0,
-      "avgVal30": 21260205.0,
+      "avgVal30": 21235371.0,
       "relVol": 0.63,
       "marketCap": 4540324384.0,
       "pe": null,
-      "pb": 9.25,
+      "pb": 9.24,
       "ps": null,
       "roe": null,
       "roa": null,
@@ -6432,43 +6858,52 @@
       "fcf": null,
       "high52": 97.96,
       "low52": 24.06,
-      "perfW": 1.35,
-      "perf1M": 2.43,
-      "perf3M": -0.51,
-      "perf6M": 86.03,
-      "perfYTD": 234.28,
-      "perfY": 242.44,
-      "rsi": 48.49,
-      "stochK": 26.94,
-      "stochD": 19.34,
-      "macd": -0.1616,
-      "macdSignal": 0.1821,
-      "sma20": 87.55,
-      "sma50": 85.566,
+      "perfW": 1.23,
+      "perf1M": 2.31,
+      "perf3M": -0.63,
+      "perf6M": 85.81,
+      "perfYTD": 233.89,
+      "perfY": 242.04,
+      "rsi": 48.23,
+      "stochK": 26.49,
+      "stochD": 19.19,
+      "macd": -0.1696,
+      "macdSignal": 0.1805,
+      "sma20": 87.545,
+      "sma50": 85.564,
       "sma200": 62.956,
-      "ema20": 86.217,
-      "ema50": 84.656,
-      "ema200": 65.977,
-      "bbLower": 81.342,
-      "bbUpper": 93.758,
+      "ema20": 86.207,
+      "ema50": 84.652,
+      "ema200": 65.976,
+      "bbLower": 81.331,
+      "bbUpper": 93.759,
       "atr": 3.044,
       "adx": 25.58,
-      "vwap": 85.893,
+      "vwap": 85.86,
       "pivotP": 85.07,
       "pivotS1": 79.15,
       "pivotS2": 74.3,
       "pivotR1": 89.92,
       "pivotR2": 95.84,
-      "tvRecAll": 0.021,
-      "tvRecMA": 0.133,
+      "tvRecAll": -0.045,
+      "tvRecMA": 0.0,
       "tvRecOsc": -0.091,
       "beta": 0.3,
-      "volatilityD": 1.94
+      "volatilityD": 1.94,
+      "anomalies": [
+        {
+          "code": "high_de",
+          "ar": "مديونية مرتفعة جداً (D/E = 3.54)",
+          "en": "Very high leverage (D/E = 3.54)"
+        }
+      ],
+      "rs1M": 1.96,
+      "rs3M": 3.76
     },
     {
       "ticker": "SIPC",
       "nameEn": "Sabaa International Company for Pharmaceutial and Chemical Industry",
-      "nameAr": "Sabaa International Company for Pharmaceutial and Chemical Industry",
+      "nameAr": "سبأ الدولية للأدوية",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -6478,6 +6913,7 @@
       "fxExposure": "domestic",
       "sector": "Health Technology",
       "industry": "Pharmaceuticals: Major",
+      "sectorKey": "pharma_health",
       "close": 4.28,
       "open": 4.26,
       "high": 4.45,
@@ -6537,7 +6973,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": 0.182,
       "beta": 1.49,
-      "volatilityD": 5.2
+      "volatilityD": 5.2,
+      "anomalies": [],
+      "rs1M": -8.5,
+      "rs3M": -6.81
     },
     {
       "ticker": "SKPC",
@@ -6552,6 +6991,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Process Industries",
       "industry": "Chemicals: Specialty",
+      "sectorKey": "chemicals",
       "close": 14.7,
       "open": 14.5,
       "high": 14.72,
@@ -6611,12 +7051,15 @@
       "tvRecMA": -0.133,
       "tvRecOsc": 0.0,
       "beta": 0.08,
-      "volatilityD": 1.52
+      "volatilityD": 1.52,
+      "anomalies": [],
+      "rs1M": -0.76,
+      "rs3M": -5.65
     },
     {
       "ticker": "SVCE",
       "nameEn": "South Valley Cement Co.",
-      "nameAr": "South Valley Cement Co.",
+      "nameAr": "أسمنت جنوب الوادي",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -6626,6 +7069,7 @@
       "fxExposure": "commodity",
       "sector": "Non-Energy Minerals",
       "industry": "Construction Materials",
+      "sectorKey": "construction",
       "close": 8.77,
       "open": 8.48,
       "high": 8.97,
@@ -6685,7 +7129,10 @@
       "tvRecMA": 0.267,
       "tvRecOsc": 0.182,
       "beta": 0.9,
-      "volatilityD": 6.15
+      "volatilityD": 6.15,
+      "anomalies": [],
+      "rs1M": 3.31,
+      "rs3M": -9.8
     },
     {
       "ticker": "SWDY",
@@ -6700,6 +7147,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Producer Manufacturing",
       "industry": "Electrical Products",
+      "sectorKey": "industrials",
       "close": 111.0,
       "open": 110.99,
       "high": 112.94,
@@ -6759,7 +7207,10 @@
       "tvRecMA": -0.4,
       "tvRecOsc": 0.0,
       "beta": 0.58,
-      "volatilityD": 1.84
+      "volatilityD": 1.84,
+      "anomalies": [],
+      "rs1M": -4.68,
+      "rs3M": 2.23
     },
     {
       "ticker": "TAQA",
@@ -6774,6 +7225,7 @@
       "fxExposure": "mixed",
       "sector": "Utilities",
       "industry": "Electric Utilities",
+      "sectorKey": "energy_util",
       "close": 13.11,
       "open": 12.97,
       "high": 13.5,
@@ -6833,7 +7285,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.091,
       "beta": 0.08,
-      "volatilityD": 4.09
+      "volatilityD": 4.09,
+      "anomalies": [],
+      "rs1M": -2.73,
+      "rs3M": -16.16
     },
     {
       "ticker": "TMGH",
@@ -6848,6 +7303,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 85.8,
       "open": 85.05,
       "high": 86.4,
@@ -6907,12 +7363,15 @@
       "tvRecMA": 0.133,
       "tvRecOsc": 0.091,
       "beta": 1.17,
-      "volatilityD": 1.59
+      "volatilityD": 1.59,
+      "anomalies": [],
+      "rs1M": 8.33,
+      "rs3M": -0.7
     },
     {
       "ticker": "UEGC",
       "nameEn": "El-Saeed Contracting & Real Estate Investment Co. SCCD",
-      "nameAr": "El-Saeed Contracting & Real Estate Investment Co. SCCD",
+      "nameAr": "الصعيد العامة للمقاولات",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -6922,6 +7381,7 @@
       "fxExposure": "domestic",
       "sector": "Industrial Services",
       "industry": "Engineering & Construction",
+      "sectorKey": "construction",
       "close": 1.4,
       "open": 1.41,
       "high": 1.44,
@@ -6981,12 +7441,15 @@
       "tvRecMA": -0.267,
       "tvRecOsc": 0.182,
       "beta": 0.93,
-      "volatilityD": 3.6
+      "volatilityD": 3.6,
+      "anomalies": [],
+      "rs1M": -0.35,
+      "rs3M": -0.37
     },
     {
       "ticker": "UNIP",
       "nameEn": "Universal Co. for Paper & Packaging Materials-Unipack",
-      "nameAr": "Universal Co. for Paper & Packaging Materials-Unipack",
+      "nameAr": "يونيباك للورق ومواد التغليف",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -6996,6 +7459,7 @@
       "fxExposure": "domestic",
       "sector": "Process Industries",
       "industry": "Pulp & Paper",
+      "sectorKey": "industrials",
       "close": 0.308,
       "open": 0.31,
       "high": 0.314,
@@ -7055,7 +7519,10 @@
       "tvRecMA": -0.4,
       "tvRecOsc": 0.182,
       "beta": 0.86,
-      "volatilityD": 1.95
+      "volatilityD": 1.95,
+      "anomalies": [],
+      "rs1M": 5.13,
+      "rs3M": -3.67
     },
     {
       "ticker": "VALU",
@@ -7070,6 +7537,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Finance/Rental/Leasing",
+      "sectorKey": "nbfs",
       "close": 8.67,
       "open": 8.56,
       "high": 8.78,
@@ -7129,7 +7597,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.0,
       "beta": 1.06,
-      "volatilityD": 2.57
+      "volatilityD": 2.57,
+      "anomalies": [],
+      "rs1M": -6.62,
+      "rs3M": -13.74
     },
     {
       "ticker": "VLMR",
@@ -7144,6 +7615,7 @@
       "fxExposure": "usd_exporter",
       "sector": "Finance",
       "industry": "Financial Conglomerates",
+      "sectorKey": "nbfs",
       "close": 0.625,
       "open": 0.625,
       "high": 0.628,
@@ -7203,7 +7675,10 @@
       "tvRecMA": -0.667,
       "tvRecOsc": -0.182,
       "beta": 0.29,
-      "volatilityD": 0.64
+      "volatilityD": 0.64,
+      "anomalies": [],
+      "rs1M": -3.75,
+      "rs3M": -0.34
     },
     {
       "ticker": "VLMRA",
@@ -7218,6 +7693,7 @@
       "fxExposure": "mixed",
       "sector": "Finance",
       "industry": "Financial Conglomerates",
+      "sectorKey": "nbfs",
       "close": 24.45,
       "open": 24.32,
       "high": 24.77,
@@ -7277,12 +7753,15 @@
       "tvRecMA": -0.4,
       "tvRecOsc": 0.182,
       "beta": 0.39,
-      "volatilityD": 2.06
+      "volatilityD": 2.06,
+      "anomalies": [],
+      "rs1M": -4.66,
+      "rs3M": -11.36
     },
     {
       "ticker": "ZEOT",
       "nameEn": "Extracted Oils & Derivatives Co.",
-      "nameAr": "Extracted Oils & Derivatives Co.",
+      "nameAr": "الزيوت المستخلصة ومنتجاتها",
       "currency": "EGP",
       "indices": [
         "EGX70"
@@ -7292,6 +7771,7 @@
       "fxExposure": "domestic",
       "sector": "Process Industries",
       "industry": "Agricultural Commodities/Milling",
+      "sectorKey": "food_consumer",
       "close": 13.06,
       "open": 13.08,
       "high": 13.35,
@@ -7351,7 +7831,10 @@
       "tvRecMA": 0.667,
       "tvRecOsc": -0.182,
       "beta": 1.07,
-      "volatilityD": 3.33
+      "volatilityD": 3.33,
+      "anomalies": [],
+      "rs1M": -2.23,
+      "rs3M": 15.35
     },
     {
       "ticker": "ZMID",
@@ -7366,6 +7849,7 @@
       "fxExposure": "domestic",
       "sector": "Finance",
       "industry": "Real Estate Development",
+      "sectorKey": "real_estate",
       "close": 6.27,
       "open": 6.3,
       "high": 6.44,
@@ -7425,7 +7909,10 @@
       "tvRecMA": -0.533,
       "tvRecOsc": 0.182,
       "beta": 0.85,
-      "volatilityD": 2.88
+      "volatilityD": 2.88,
+      "anomalies": [],
+      "rs1M": 2.61,
+      "rs3M": -16.64
     }
   ]
 }

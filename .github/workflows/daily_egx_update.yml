@@ -28,28 +28,34 @@ jobs:
         run: |
           python3 scripts/update_egx_data.py \
             --out-dir /tmp/egx_out \
-            --data-dir data \
-            --embed index.html
+            --data-dir data
 
       - name: Generate daily diff report & send Telegram notification
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_WATCHLIST: ${{ secrets.TELEGRAM_WATCHLIST }}
           APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          EXTRA_FLAG=""
+          EXTRA_FLAGS=""
           if [ "$EVENT_NAME" = "schedule" ]; then
-            EXTRA_FLAG="--once-per-day"
+            EXTRA_FLAGS="--once-per-day --respect-holidays"
           fi
           python3 scripts/daily_report.py \
             --latest data/latest.json \
             --previous data/previous.json \
             --out data/latest_report.json \
+            --profile config/telegram_profile.json \
+            --hist-dir data/history \
+            --track-out data/track_record.json \
             --send-telegram \
-            $EXTRA_FLAG
+            $EXTRA_FLAGS
 
-      - name: Commit & push updated snapshot and report
+      - name: Rebuild self-contained index.html with fresh snapshot, report & track record
+        run: python3 scripts/build_app.py
+
+      - name: Commit & push updated snapshot, report, track record & app
         run: |
           git config user.name "egx-updater-bot"
           git config user.email "actions@users.noreply.github.com"
@@ -58,5 +64,6 @@ jobs:
             echo "No changes to commit."
           else
             git commit -m "chore(data): daily EGX update $(date -u +%Y-%m-%d)"
+            git pull --rebase --autostash origin main || true
             git push
           fi
