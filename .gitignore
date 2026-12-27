@@ -3,6 +3,8 @@ www/
 android/
 ios/
 *.apk
+*.jks
+*.keystore
 __pycache__/
 *.pyc
 /egx_snapshot.json

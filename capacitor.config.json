@@ -3,7 +3,12 @@
   "appName": "EGX Analyzer",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
+    "url": "https://minamedhat82-lgtm.github.io/egx-smart-analyzer/",
+    "androidScheme": "https",
+    "cleartext": false,
+    "allowNavigation": [
+      "minamedhat82-lgtm.github.io"
+    ]
   },
   "android": {
     "allowMixedContent": false,

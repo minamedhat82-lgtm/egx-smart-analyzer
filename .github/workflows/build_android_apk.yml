@@ -8,9 +8,7 @@ on:
     paths:
       - 'package.json'
       - 'capacitor.config.json'
-      - 'index.html'
-      - 'manifest.json'
-      - 'icons/**'
+      - '.github/workflows/build_android_apk.yml'
 
 permissions:
   contents: write
@@ -28,19 +26,18 @@ jobs:
           node-version: '22'
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Prepare web bundle with live GitHub Pages sync URL
+      - name: Prepare web bundle (offline fallback + live GitHub Pages URL)
         run: |
           mkdir -p www/data www/icons
           cp index.html manifest.json sw.js www/
           cp icons/*.png www/icons/
           cp data/*.json www/data/
           PAGES_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
-          # Inject default remote sync URL so installed APK pulls daily updates automatically
           sed -i "s|</head>|  <script>window.EGX_DEFAULT_REMOTE_BASE = \"${PAGES_URL}\";</script>\n</head>|" www/index.html
 
       - name: Install Capacitor & generate Android project
@@ -49,15 +46,54 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Build Android Debug APK
+      - name: Configure persistent signing & app version
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          VER_CODE: ${{ github.run_number }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/egx-release.jks
+          python3 - <<'PY'
+          import os, re
+          path = "android/app/build.gradle"
+          txt = open(path, encoding="utf-8").read()
+          vcode = int(os.environ.get("VER_CODE", "1")) + 10
+          vname = f"2.0.{vcode}"
+          txt = re.sub(r"versionCode\s+\d+", f"versionCode {vcode}", txt, count=1)
+          txt = re.sub(r'versionName\s+"[^"]+"', f'versionName "{vname}"', txt, count=1)
+          signing_block = """
+              signingConfigs {
+                  release {
+                      storeFile file('egx-release.jks')
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+          """
+          txt = txt.replace("    buildTypes {", signing_block + "\n    buildTypes {", 1)
+          txt = txt.replace(
+              "        release {\n            minifyEnabled false",
+              "        release {\n            signingConfig signingConfigs.release\n            minifyEnabled false",
+              1,
+          )
+          open(path, "w", encoding="utf-8").write(txt)
+          print(f"Configured signed release v{vname} (code {vcode})")
+          PY
+
+      - name: Build Signed Android Release APK (OTA-enabled)
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Rename APK
+      - name: Rename APK & remove keystore from runner
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk EGX-Analyzer.apk
+          rm -f android/app/egx-release.jks
+          cp android/app/build/outputs/apk/release/app-release.apk EGX-Analyzer.apk
           ls -lh EGX-Analyzer.apk
 
       - name: Upload APK Artifact
@@ -67,12 +103,12 @@ jobs:
           path: EGX-Analyzer.apk
           retention-days: 90
 
-      - name: Publish APK to GitHub Release (latest-apk)
+      - name: Publish Signed OTA APK to GitHub Release (latest-apk)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
-          name: "EGX Smart Analyzer — Android APK"
-          body: "أحدث نسخة تطبيق أندرويد (APK) لمحلل البورصة المصرية. يتحدث التطبيق تلقائياً بالأسعار اليومية من GitHub Pages بعد كل جلسة تداول."
+          name: "EGX Smart Analyzer — Android APK (Signed OTA)"
+          body: "نسخة أندرويد موقّعة بمفتاح دائم + وضع التحديث التلقائي المباشر (OTA). أي تحديث مستقبلي للواجهة أو المزايا يظهر داخل التطبيق تلقائياً بدون إعادة تثبيت، وأي نسخة APK مستقبلية تتثبت مباشرة فوق الحالية بدون حذف البيانات."
           files: EGX-Analyzer.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
