@@ -262,7 +262,9 @@
     const fundCoverage = fAvailCount / FUND_KEYS.length;
     const rawFund = fWeightAvail > 0 ? fWeightedSum / fWeightAvail : 50;
     // Shrinkage towards neutral 52 when fundamental metrics are incomplete (avoids selection bias!)
-    const fundScore = rawFund * (0.82 + 0.18 * fundCoverage) + 52 * (0.18 * (1 - fundCoverage));
+    // Below 6/8 metrics, an above-neutral score is pulled toward 50; missing data never helps
+    const confidence = Math.min(1, fundCoverage / 0.75);
+    const fundScore = rawFund > 50 ? 50 + (rawFund - 50) * confidence : rawFund;
 
     // Technical Score + Relative Strength vs EGX30
     const tw = h === "short"
@@ -360,10 +362,10 @@
 
     const minTp1 = entryMid + (h === "short" ? 1.6 : h === "long" ? 2.2 : 1.8) * riskPerShare;
     let tp1 = minTp1;
-    if (s.pivotR1 && s.pivotR1 > entryMid + 1.4 * riskPerShare && s.pivotR1 < entryMid * 1.45) tp1 = s.pivotR1;
+    if (s.pivotR1 && s.pivotR1 > entryMid + 1.4 * riskPerShare && s.pivotR1 <= entryMid + 2.5 * riskPerShare) tp1 = s.pivotR1;
     const minTp2 = Math.max(tp1 + riskPerShare, entryMid + (h === "short" ? 2.6 : h === "long" ? 3.6 : 3.0) * riskPerShare);
     let tp2 = minTp2;
-    if (s.pivotR2 && s.pivotR2 > tp1 * 1.05 && s.pivotR2 < entryMid * 1.85) tp2 = Math.max(s.pivotR2, entryMid + 2.5 * riskPerShare);
+    if (s.pivotR2 && s.pivotR2 > tp1 * 1.05 && s.pivotR2 <= entryMid + 4 * riskPerShare) tp2 = Math.max(s.pivotR2, entryMid + 2.5 * riskPerShare);
 
     // Position sizing with Thndr fees
     const reg = getRegimeInfo(benchmark);
@@ -379,6 +381,9 @@
       const byCap = Math.floor(maxPosValue / entryMid);
       shares = Math.max(0, Math.min(byRisk, byCap));
       while (shares > 0 && (shares * entryMid + calcThndrFee(shares * entryMid, fees).total) > maxPosValue) shares--;
+      // The risk budget includes buy and sell fees
+      const lossAt = (n) => n * riskPerShare + calcThndrFee(n * entryMid, fees).total + calcThndrFee(n * stopLoss, fees).total;
+      while (shares > 0 && lossAt(shares) > riskBudget) shares--;
       buyFeeObj = calcThndrFee(shares * entryMid, fees);
     }
 
@@ -532,7 +537,6 @@
     const totalBoughtShares = lots.reduce((s, l) => s + Number(l.shares || 0), 0);
     const totalBuyGross = lots.reduce((s, l) => s + Number(l.shares || 0) * Number(l.price || 0), 0);
     const totalBuyFees = lots.reduce((s, l) => s + calcThndrFee(Number(l.shares || 0) * Number(l.price || 0), fees).total, 0);
-    const avgEntry = totalBoughtShares > 0 ? totalBuyGross / totalBoughtShares : Number(item.entryPrice || 0);
 
     const totalSoldShares = sells.reduce((s, x) => s + Number(x.shares || 0), 0);
     const remainShares = Math.max(0, totalBoughtShares - totalSoldShares);
@@ -542,25 +546,39 @@
     let unsettledProceeds = 0;
     const todayMs = Date.parse(todayIso || new Date().toISOString().slice(0, 10));
 
-    sells.forEach((sl) => {
-      const gross = Number(sl.shares || 0) * Number(sl.price || 0);
-      const sellFee = calcThndrFee(gross, fees).total;
-      const buyCostPart = Number(sl.shares || 0) * avgEntry + (totalBoughtShares > 0 ? totalBuyFees * (Number(sl.shares || 0) / totalBoughtShares) : 0);
-      const netProceeds = gross - sellFee;
-      realizedNet += (netProceeds - buyCostPart);
-      const sMs = Date.parse(sl.date || todayIso);
+    // Moving average cost in time order: a later buy never changes an earlier sale's profit
+    const events = [
+      ...lots.map((l) => ({ ...l, buy: true })),
+      ...sells.map((x) => ({ ...x, buy: false })),
+    ].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || (a.ts || 0) - (b.ts || 0) || Number(b.buy) - Number(a.buy));
+    let held = 0, heldGross = 0, heldFee = 0, lastAvg = Number(item.entryPrice || 0);
+    events.forEach((ev) => {
+      const q = Math.max(0, Number(ev.shares || 0));
+      const gross = q * Number(ev.price || 0);
+      if (ev.buy) {
+        held += q; heldGross += gross; heldFee += calcThndrFee(gross, fees).total;
+        if (held > 0) lastAvg = heldGross / held;
+        return;
+      }
+      const sold = Math.min(q, held);
+      if (sold <= 0) return;
+      const frac = sold / held;
+      const netProceeds = sold * Number(ev.price || 0) - calcThndrFee(sold * Number(ev.price || 0), fees).total;
+      realizedNet += netProceeds - (heldGross + heldFee) * frac;
+      held -= sold; heldGross *= 1 - frac; heldFee *= 1 - frac;
+      const sMs = Date.parse(ev.date || todayIso);
       const diffDays = Number.isFinite(sMs) && Number.isFinite(todayMs) ? Math.floor((todayMs - sMs) / 86400000) : 2;
       if (fees.isT0 || diffDays >= 2) settledProceeds += netProceeds;
       else unsettledProceeds += netProceeds;
     });
+    const avgEntry = held > 0 ? heldGross / held : lastAvg;
 
     const dividends = Number(item.dividends || 0);
     const curPrice = remainShares === 0 && sells.length > 0
       ? Number(sells[sells.length - 1].price)
       : (livePrice || item.exitPrice || avgEntry);
 
-    const remainBuyFee = totalBoughtShares > 0 ? totalBuyFees * (remainShares / totalBoughtShares) : 0;
-    const remainCost = remainShares * avgEntry + remainBuyFee;
+    const remainCost = remainShares > 0 ? heldGross + heldFee : 0;
     const remainSellFee = remainShares > 0 ? calcThndrFee(remainShares * curPrice, fees).total : 0;
     const unrealizedNet = remainShares > 0 ? (remainShares * curPrice - remainSellFee - remainCost) : 0;
     const totalNet = unrealizedNet + realizedNet + dividends;
@@ -586,8 +604,16 @@
     };
   }
 
+  // Strip markup characters from any untrusted data (backups, imports, remote JSON)
+  function sanitize(v) {
+    if (typeof v === "string") return v.replace(/[<>"`]/g, "");
+    if (Array.isArray(v)) return v.map(sanitize);
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [sanitize(k), sanitize(x)]));
+    return v;
+  }
+
   return {
-    DEFAULT_FEES, DEFAULT_TBILL_PCT, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS,
+    sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS,
     clamp, normAr, getNormalizedSectorKey, calcThndrFee, getRegimeInfo, scoreRange,
     detectAnomalies, analyzeStock, selectTop5, layoutLadderMarkers, computePortfolioItem,
   };

@@ -172,7 +172,8 @@ def analyze_stock(s, profile, benchmark=None):
     raw_fund = fs / fwa if fwa else 50.0
     # Coverage confidence shrinkage: gently pulls incomplete scores toward neutral 52
     cov = len(f) / len(FUND_KEYS)
-    fund_score = raw_fund * (0.82 + 0.18 * cov) + 52.0 * (0.18 * (1 - cov))
+    confidence = min(1.0, cov / 0.75)
+    fund_score = 50.0 + (raw_fund - 50.0) * confidence if raw_fund > 50 else raw_fund
 
     t = {}
     ma_p = ma_d = 0.0
@@ -264,11 +265,11 @@ def analyze_stock(s, profile, benchmark=None):
     tp1_mult = 1.6 if h == "short" else 2.2 if h == "long" else 1.8
     tp1 = entry_mid + tp1_mult * rps
     r1 = s.get("pivotR1")
-    if r1 and entry_mid + 1.4 * rps < r1 < entry_mid * 1.45:
+    if r1 and entry_mid + 1.4 * rps < r1 <= entry_mid + 2.5 * rps:
         tp1 = r1
     tp2 = max(tp1 + rps, entry_mid + 3.0 * rps)
     r2 = s.get("pivotR2")
-    if r2 and tp1 * 1.05 < r2 < entry_mid * 1.85:
+    if r2 and tp1 * 1.05 < r2 <= entry_mid + 4 * rps:
         tp2 = max(r2, entry_mid + 2.5 * rps)
 
     return {

@@ -49,18 +49,19 @@
     sortDir: "desc",
   };
 
-  const loadObj = (k, fb) => { try { const r = localStorage.getItem(k); return r ? { ...fb, ...JSON.parse(r) } : { ...fb }; } catch { return { ...fb }; } };
-  const loadArr = (k) => { try { return JSON.parse(localStorage.getItem(k) || "[]"); } catch { return []; } };
-  const readEmbedded = (id, fb) => { try { return JSON.parse(document.getElementById(id).textContent || "null") || fb; } catch { return fb; } };
+  const safeParse = (t) => C.sanitize(JSON.parse(t));
+  const loadObj = (k, fb) => { try { const r = localStorage.getItem(k); return r ? { ...fb, ...safeParse(r) } : { ...fb }; } catch { return { ...fb }; } };
+  const loadArr = (k) => { try { return safeParse(localStorage.getItem(k) || "[]"); } catch { return []; } };
+  const readEmbedded = (id, fb) => { try { return safeParse(document.getElementById(id).textContent || "null") || fb; } catch { return fb; } };
 
   let state = loadObj(LS.state, DEFAULT_STATE);
   let fees = loadObj(LS.fees, C.DEFAULT_FEES);
-  let overrides = (() => { try { return JSON.parse(localStorage.getItem(LS.overrides) || "{}"); } catch { return {}; } })();
+  let overrides = (() => { try { return safeParse(localStorage.getItem(LS.overrides) || "{}"); } catch { return {}; } })();
   let journal = loadArr(LS.journal);
   let snapshot = (() => {
     const emb = readEmbedded("egx-snapshot-data", { stocks: [], benchmark: null });
     try {
-      const custom = JSON.parse(localStorage.getItem(LS.customSnap) || "null");
+      const custom = safeParse(localStorage.getItem(LS.customSnap) || "null");
       if (custom && Array.isArray(custom.stocks) && custom.stocks.length > 0) {
         // Prefer whichever is newer by ISO/dateCairo
         const cDt = custom.generatedAtIso || custom.generatedAt || "";
@@ -73,7 +74,7 @@
   let dailyReport = (() => {
     const emb = readEmbedded("egx-report-data", null);
     try {
-      const saved = JSON.parse(localStorage.getItem(LS.report) || "null");
+      const saved = safeParse(localStorage.getItem(LS.report) || "null");
       if (saved && saved.top5 && (!emb || (saved.cairoTime || "") >= (emb.cairoTime || ""))) return saved;
     } catch {}
     return emb && emb.top5 ? emb : null;
@@ -81,7 +82,7 @@
   let trackRecord = (() => {
     const emb = readEmbedded("egx-track-data", null);
     try {
-      const saved = JSON.parse(localStorage.getItem(LS.track) || "null");
+      const saved = safeParse(localStorage.getItem(LS.track) || "null");
       if (saved && saved.sessionsRecorded >= ((emb && emb.sessionsRecorded) || 0)) return saved;
     } catch {}
     return emb;
@@ -781,7 +782,7 @@
       <div class="border border-[var(--border)] rounded-xl p-2.5 space-y-2">
         <div class="font-semibold">${isAr() ? "➖ بيع جزئي / إغلاق (T+2)" : "➖ Partial Exit / Close (T+2)"}</div>
         <div class="grid grid-cols-2 gap-2"><input id="tm-sell-qty" type="number" value="${Math.max(1, Math.floor(calc.remainShares / 2))}" class="px-2 py-1 rounded border font-mono"/><input id="tm-sell-px" type="number" step="0.01" value="${fmt(calc.curPrice, 2)}" class="px-2 py-1 rounded border font-mono"/></div>
-        <label class="flex items-center gap-2"><input id="tm-be" type="checkbox" checked class="accent-[var(--primary)]"/><span>${isAr() ? "انقل الوقف لنقطة التعادل (Breakeven)" : "Move SL to Breakeven"}</span></label>
+        <label class="flex items-center gap-2"><input id="tm-be" type="checkbox" class="accent-[var(--primary)]"/><span>${isAr() ? "انقل الوقف لنقطة التعادل (Breakeven)" : "Move SL to Breakeven"}</span></label>
         <button id="tm-add-sell" class="w-full py-1.5 rounded-lg border border-[var(--success)] text-[var(--success)] font-semibold">${isAr() ? "تسجيل البيع" : "Record Sale"}</button>
       </div>
       <div class="border border-[var(--border)] rounded-xl p-2.5 space-y-2">
@@ -798,25 +799,25 @@
     document.getElementById("tm-add-lot").onclick = () => {
       const q = parseInt(document.getElementById("tm-buy-qty").value, 10);
       const p = parseFloat(document.getElementById("tm-buy-px").value);
-      if (!q || !p) return;
+      if (!(q > 0) || !(p > 0)) return showToast(isAr() ? "❌ أدخل كمية وسعر أكبر من صفر" : "❌ Enter positive values");
       item.lots = item.lots || [{ shares: item.shares, price: item.entryPrice, date: item.date }];
-      item.lots.push({ shares: q, price: p, date: todayIso() });
+      item.lots.push({ shares: q, price: p, date: todayIso(), ts: Date.now() });
       save(LS.journal, journal); renderAll(); openTradeModal(id);
       showToast(isAr() ? "تم تسجيل التعزيز وتحديث المتوسط" : "Added DCA lot");
     };
     document.getElementById("tm-add-sell").onclick = () => {
       const q = Math.min(calc.remainShares, parseInt(document.getElementById("tm-sell-qty").value, 10) || 0);
       const p = parseFloat(document.getElementById("tm-sell-px").value);
-      if (!q || !p) return;
+      if (!(q > 0) || !(p > 0)) return showToast(isAr() ? "❌ أدخل كمية وسعر أكبر من صفر" : "❌ Enter positive values");
       item.sells = item.sells || [];
-      item.sells.push({ shares: q, price: p, date: todayIso() });
-      if (document.getElementById("tm-be").checked) item.sl = Number((calc.avgEntry * 1.004).toFixed(2));
+      item.sells.push({ shares: q, price: p, date: todayIso(), ts: Date.now() });
+      if (document.getElementById("tm-be").checked && p > calc.avgEntry * 1.004) item.sl = Number((calc.avgEntry * 1.004).toFixed(2));
       save(LS.journal, journal); renderAll(); openTradeModal(id);
       showToast(isAr() ? `تم تسجيل بيع ${q} سهم (T+2)` : `Sold ${q} shares`);
     };
     document.getElementById("tm-add-div").onclick = () => {
       const amt = parseFloat(document.getElementById("tm-div").value);
-      if (!amt) return;
+      if (!(amt > 0)) return showToast(isAr() ? "❌ أدخل مبلغ أكبر من صفر" : "❌ Enter a positive amount");
       item.dividends = Number(item.dividends || 0) + amt;
       save(LS.journal, journal); renderAll(); openTradeModal(id);
       showToast(isAr() ? "تم تسجيل التوزيعات النقدية" : "Dividend recorded");
@@ -916,7 +917,7 @@
       }).catch(() => null),
     ]);
     if (!eqRes.ok) throw new Error(`HTTP ${eqRes.status}`);
-    const payload = await eqRes.json();
+    const payload = C.sanitize(await eqRes.json());
     if (!payload.data || payload.data.length < 10) throw new Error("Incomplete response");
 
     let macro = snapshot.macro || { usdEgp: {}, tbill12mPct: C.DEFAULT_TBILL_PCT };
@@ -986,8 +987,8 @@
 
     const base = getRemoteBase();
     const bust = `?t=${Date.now()}`;
-    const repP = base ? fetch(`${base}data/latest_report.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null);
-    const trkP = base ? fetch(`${base}data/track_record.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null);
+    const repP = base ? fetch(`${base}data/latest_report.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
+    const trkP = base ? fetch(`${base}data/track_record.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
 
     let done = false;
     if (manual) {
@@ -1010,7 +1011,7 @@
       try {
         const [sr, rep, trk] = await Promise.all([fetch(`${base}data/latest.json${bust}`, { cache: "no-store" }), repP, trkP]);
         if (sr && sr.ok) {
-          const fresh = await sr.json();
+          const fresh = C.sanitize(await sr.json());
           if (fresh && Array.isArray(fresh.stocks) && fresh.stocks.length > 0 && (manual || (fresh.generatedAtIso || fresh.generatedAt || "") > (snapshot.generatedAtIso || snapshot.generatedAt || ""))) {
             snapshot = fresh; save(LS.customSnap, snapshot);
           }
@@ -1035,6 +1036,25 @@
     a.download = `egx_analyzer_backup_${todayIso()}.json`;
     a.click(); URL.revokeObjectURL(a.href);
     showToast(isAr() ? "تم تحميل النسخة الاحتياطية بنجاح" : "Backup downloaded");
+  }
+
+  // CSV import: updates matching tickers only, never replaces the whole market list
+  function importCSV(text) {
+    const cells = (line) => [...line.matchAll(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)].map((m) => C.sanitize(m[1].replace(/^"|"$/g, "")));
+    const [head, ...lines] = text.split(/\r?\n/).filter((l) => l.trim()).map(cells);
+    const byTk = new Map((snapshot.stocks || []).map((s) => [s.ticker, s]));
+    let n = 0;
+    lines.forEach((row) => {
+      const s = byTk.get(row[head.indexOf("ticker")]);
+      if (!s) return;
+      ["close", "pe", "pb", "roe", "de", "netMargin", "divYield", "rsi"].forEach((k) => {
+        const v = row[head.indexOf(k)];
+        if (v !== undefined && v !== "" && Number.isFinite(Number(v)) && (k !== "close" || Number(v) > 0)) s[k] = Number(v);
+      });
+      n++;
+    });
+    if (n) { save(LS.customSnap, snapshot); renderAll(); }
+    document.getElementById("import-status").textContent = n ? `✅ ${n} stocks updated` : "❌ no matching tickers";
   }
 
   function exportCSV(rows) {
@@ -1128,7 +1148,7 @@
     const ja = e.target.closest("[data-jact]");
     if (ja) {
       if (ja.dataset.jact === "manage") openTradeModal(ja.dataset.id);
-      else if (ja.dataset.jact === "del") { journal = journal.filter((x) => x.id !== ja.dataset.id); save(LS.journal, journal); renderAll(); }
+      else if (ja.dataset.jact === "del" && confirm(isAr() ? "حذف الصفقة نهائياً؟" : "Delete this trade?")) { journal = journal.filter((x) => x.id !== ja.dataset.id); save(LS.journal, journal); renderAll(); }
     }
   });
 
@@ -1164,7 +1184,7 @@
     });
     save(LS.journal, journal); renderAll();
   };
-  document.getElementById("btn-clear-journal").onclick = () => { journal = []; save(LS.journal, journal); renderAll(); };
+  document.getElementById("btn-clear-journal").onclick = () => { if (!confirm(isAr() ? "مسح كل الصفقات؟ لا يمكن التراجع." : "Clear all trades?")) return; journal = []; save(LS.journal, journal); renderAll(); };
 
   // Backup / Restore / Template / Telegram Profile
   document.getElementById("btn-export-backup").onclick = exportBackup;
@@ -1173,7 +1193,7 @@
     const r = new FileReader();
     r.onload = () => {
       try {
-        const b = JSON.parse(String(r.result || ""));
+        const b = safeParse(String(r.result || ""));
         if (b.state) { state = { ...DEFAULT_STATE, ...b.state }; save(LS.state, state); }
         if (b.fees) { fees = { ...C.DEFAULT_FEES, ...b.fees }; save(LS.fees, fees); }
         if (b.overrides) { overrides = b.overrides; save(LS.overrides, overrides); }
@@ -1191,7 +1211,9 @@
     const r = new FileReader();
     r.onload = () => {
       try {
-        const p = JSON.parse(String(r.result || ""));
+        const text = String(r.result || "").replace(/^\uFEFF/, "");
+        if (!text.trim().startsWith("{")) return importCSV(text);
+        const p = safeParse(text);
         if (p && Array.isArray(p.stocks)) { snapshot = p; save(LS.customSnap, p); renderAll(); document.getElementById("import-status").textContent = `✅ ${p.stocks.length} stocks`; }
       } catch (err) { document.getElementById("import-status").textContent = `❌ ${err.message}`; }
     };
