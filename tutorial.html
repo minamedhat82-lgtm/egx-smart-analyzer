@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>فيديو شرح محلل البورصة المصرية الذكي | EGX Tutorial</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Kufi Arabic", "Cairo", sans-serif;
+      background: #0b1220; color: #f1f5f9; min-height: 100vh; padding: 20px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    h1 { font-size: 22px; }
+    .sub { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 10px;
+      text-decoration: none; font-size: 13px; font-weight: 600; border: 1px solid #293b5c; color: #f1f5f9; background: #16233a;
+    }
+    .btn-primary { background: #38bdf8; color: #062033; border-color: #38bdf8; }
+    .player { border-radius: 16px; overflow: hidden; border: 1px solid #293b5c; background: #000; box-shadow: 0 20px 60px rgba(0,0,0,0.45); }
+    video { width: 100%; display: block; max-height: 70vh; }
+    .chapters { background: #16233a; border: 1px solid #293b5c; border-radius: 16px; padding: 16px; }
+    .chapters h2 { font-size: 15px; margin-bottom: 12px; color: #7dd3fc; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+    .ch {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 10px; border: 1px solid #293b5c; background: #111c30;
+      color: #e2e8f0; cursor: pointer; font-size: 13px; text-align: right; transition: 0.15s;
+    }
+    .ch:hover { border-color: #38bdf8; background: #172744; }
+    .ts { font-family: monospace; color: #4ade80; font-size: 12px; direction: ltr; }
+    footer { text-align: center; font-size: 12px; color: #64748b; padding: 8px 0 18px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>فيديو شرح محلل البورصة المصرية الذكي (1080p HD)</h1>
+        <div class="sub">شرح كامل لكل جزء في التطبيق بالعربي — المدة 8:08 دقيقة • اضغط أي فصل بالأسفل للانتقال إليه مباشرة</div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a class="btn btn-primary" href="./index.html">📱 فتح التطبيق</a>
+        <a class="btn" href="./media/egx_tutorial_ar.mp4" download="EGX_Smart_Analyzer_Tutorial_AR.mp4">⬇️ تحميل الفيديو (MP4)</a>
+      </div>
+    </header>
+    <div class="player">
+      <video id="vid" controls playsinline preload="metadata" src="./media/egx_tutorial_ar.mp4"></video>
+    </div>
+    <div class="chapters">
+      <h2>فصول الشرح (اضغط للانتقال الفوري)</h2>
+      <div class="grid" id="chs"></div>
+    </div>
+    <footer>أداة تعليمية وتحليلية لدعم القرار وليست توصية مالية مرخصة.</footer>
+  </div>
+  <script>
+    const chapters = [
+      ["مقدمة سريعة عن التطبيق", 0],
+      ["1. حالة السوق العام EGX30", 34.4],
+      ["2. رأس المال والمخاطرة والأفق الزمني", 73.7],
+      ["3. الفلاتر الذكية (السيولة/الشريعة/الدولاري)", 115.7],
+      ["4. بطاقات أفضل 5 أسهم وخطة الدخول", 164.1],
+      ["5. التفاصيل العميقة وخريطة المستويات", 213.6],
+      ["6. إعدادات رسوم Thndr الرسمية", 256.9],
+      ["7. فاحص كل الأسهم والتعديل اليدوي", 294.9],
+      ["8. المصفوفة وقوة القطاعات", 341.2],
+      ["9. تقرير اليوم وسجل الصفقات الورقية", 378.0],
+      ["10. التثبيت على الموبايل والتحديث التلقائي", 428.6]
+    ];
+    const vid = document.getElementById("vid");
+    const box = document.getElementById("chs");
+    const fmt = (s) => { const m = Math.floor(s/60); const sec = Math.floor(s%60); return `${m}:${String(sec).padStart(2,"0")}`; };
+    chapters.forEach(([title, t]) => {
+      const b = document.createElement("button");
+      b.className = "ch";
+      b.innerHTML = `<span>${title}</span><span class="ts">${fmt(t)}</span>`;
+      b.onclick = () => { vid.currentTime = t; vid.play(); };
+      box.appendChild(b);
+    });
+  </script>
+</body>
+</html>
