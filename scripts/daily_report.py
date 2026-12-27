@@ -371,7 +371,7 @@ def format_telegram_html(report):
     chg_sign = "+" if (b.get("change") or 0) > 0 else ""
     lines = [
         f"📊 <b>تقرير البورصة المصرية اليومي (EGX)</b>",
-        f"🕒 {report['generatedAt']}",
+        f"🕒 {report.get('cairoTime') or report['generatedAt']} (توقيت القاهرة)",
         "",
         f"<b>1️⃣ حالة السوق (EGX30)</b>",
         f"• المؤشر: <b>{b.get('close')}</b> ({chg_sign}{b.get('change')}%)",
@@ -455,6 +455,7 @@ def main():
     parser.add_argument("--previous", default="data/previous.json")
     parser.add_argument("--out", default="data/latest_report.json")
     parser.add_argument("--send-telegram", action="store_true")
+    parser.add_argument("--once-per-day", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -482,12 +483,22 @@ def main():
         print("\n------------------------")
 
     if args.send_telegram:
+        today_cairo = (report.get("cairoTime") or "")[:10]
+        marker_path = os.path.join(os.path.dirname(os.path.abspath(args.out)), "last_telegram_date.txt")
+        if args.once_per_day and os.path.exists(marker_path):
+            last_sent = open(marker_path, encoding="utf-8").read().strip()
+            if last_sent == today_cairo:
+                print(f"Skipping Telegram send: report already sent for {today_cairo} (once-per-day guard).")
+                return
         token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
         chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
         if not token or not chat_id:
             print("WARNING: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set — skipping Telegram send.", file=sys.stderr)
             return
         send_telegram(token, chat_id, msg, app_url=app_url)
+        if today_cairo:
+            with open(marker_path, "w", encoding="utf-8") as mf:
+                mf.write(today_cairo)
 
 
 if __name__ == "__main__":

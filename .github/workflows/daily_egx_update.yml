@@ -2,8 +2,11 @@ name: Daily EGX Update & Telegram Report
 
 on:
   schedule:
-    # Sun-Thu at 13:15 UTC (15:15 Cairo winter / 16:15 Cairo summer — safely after 14:30 EGX close)
-    - cron: '15 13 * * 0-4'
+    # Three resilient windows Sun-Thu after 14:30 Cairo close (handles GitHub cron delays)
+    # --once-per-day guarantees Telegram is sent ONLY once per trading day (no duplicates).
+    - cron: '35 12 * * 0-4'   # 14:35 Cairo winter / 15:35 Cairo summer
+    - cron: '05 13 * * 0-4'   # 15:05 Cairo winter / 16:05 Cairo summer
+    - cron: '40 13 * * 0-4'   # 15:40 Cairo winter / 16:40 Cairo summer
   workflow_dispatch:
 
 permissions:
@@ -33,18 +36,24 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          EVENT_NAME: ${{ github.event_name }}
         run: |
+          EXTRA_FLAG=""
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            EXTRA_FLAG="--once-per-day"
+          fi
           python3 scripts/daily_report.py \
             --latest data/latest.json \
             --previous data/previous.json \
             --out data/latest_report.json \
-            --send-telegram
+            --send-telegram \
+            $EXTRA_FLAG
 
       - name: Commit & push updated snapshot and report
         run: |
           git config user.name "egx-updater-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/latest.json data/previous.json data/latest.csv data/latest_report.json index.html
+          git add data/ index.html
           if git diff --staged --quiet; then
             echo "No changes to commit."
           else

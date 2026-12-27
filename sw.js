@@ -1,8 +1,9 @@
-/* EGX Smart Analyzer Service Worker
- * - App shell: cache-first with background refresh
- * - Live daily data JSON: network-first with offline cache fallback
+/* EGX Smart Analyzer Service Worker v2
+ * - HTML & navigation & live JSON: network-first with offline cache fallback
+ *   so users ALWAYS see updated code & prices immediately when online.
+ * - Static icons/manifest: cache-first with background refresh.
  */
-const CACHE_NAME = "egx-analyzer-v1";
+const CACHE_NAME = "egx-analyzer-v2";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -33,8 +34,17 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // Always try fresh network first for live JSON snapshots & reports
-  if (url.pathname.endsWith(".json")) {
+  // Skip cross-origin API calls (e.g. live TradingView Scanner POST/GET)
+  if (url.origin !== self.location.origin) return;
+
+  // Network-first for HTML pages and JSON data files
+  const isDocOrData =
+    req.mode === "navigate" ||
+    url.pathname.endsWith("/") ||
+    url.pathname.endsWith(".html") ||
+    url.pathname.endsWith(".json");
+
+  if (isDocOrData) {
     event.respondWith(
       fetch(req, { cache: "no-store" })
         .then((res) => {
@@ -49,21 +59,19 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Same-origin shell: stale-while-revalidate
-  if (url.origin === self.location.origin) {
-    event.respondWith(
-      caches.match(req).then((cached) => {
-        const net = fetch(req)
-          .then((res) => {
-            if (res && res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-            }
-            return res;
-          })
-          .catch(() => cached);
-        return cached || net;
-      })
-    );
-  }
+  // Static assets (icons, manifest): stale-while-revalidate
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      const net = fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || net;
+    })
+  );
 });
