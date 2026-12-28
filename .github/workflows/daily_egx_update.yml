@@ -2,15 +2,20 @@ name: Daily EGX Update & Telegram Report
 
 on:
   schedule:
-    # Three resilient windows Sun-Thu after 14:30 Cairo close (handles GitHub cron delays)
+    # Four off-beat windows Sun-Thu after 14:30 Cairo close (avoids busy :05/:35 cron spikes)
     # --once-per-day guarantees Telegram is sent ONLY once per trading day (no duplicates).
-    - cron: '35 12 * * 0-4'   # 14:35 Cairo winter / 15:35 Cairo summer
-    - cron: '05 13 * * 0-4'   # 15:05 Cairo winter / 16:05 Cairo summer
-    - cron: '40 13 * * 0-4'   # 15:40 Cairo winter / 16:40 Cairo summer
+    - cron: '41 12 * * 0-4'   # 14:41 Cairo winter / 15:41 Cairo summer
+    - cron: '53 12 * * 0-4'   # 14:53 Cairo winter / 15:53 Cairo summer
+    - cron: '11 13 * * 0-4'   # 15:11 Cairo winter / 16:11 Cairo summer
+    - cron: '37 13 * * 0-4'   # 15:37 Cairo winter / 16:37 Cairo summer
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: egx-daily-update
+  cancel-in-progress: false
 
 jobs:
   update-and-notify:
