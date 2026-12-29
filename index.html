@@ -2071,6 +2071,25 @@ select:focus, input:focus, textarea:focus {
     return { ...snapshot, generatedAt: formatCairoNow(), generatedAtIso: new Date().toISOString(), dateCairo: todayIso(), source: "TradingView Live (Direct)", count: stocks.length, macro, benchmark, stocks };
   }
 
+  function shouldAutoFetchLive(snap) {
+    if (!snap || !Array.isArray(snap.stocks) || snap.stocks.length < 10) return true;
+    const tMs = snapTimeMs(snap);
+    if (!tMs) return true;
+    const ageMin = (Date.now() - tMs) / 60000;
+    if (ageMin <= 60) return false;
+    try {
+      const cairoDate = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
+      const dow = cairoDate.getDay(); // 0=Sun..4=Thu, 5=Fri, 6=Sat
+      const hr = cairoDate.getHours();
+      if (dow <= 4 && hr >= 10 && snap.dateCairo !== todayIso()) return true;
+      if (dow <= 4 && hr >= 10 && hr <= 15) return true;
+      if (dow <= 4 && ageMin > 60 * 24) return true;
+    } catch {
+      return ageMin > 60 * 12;
+    }
+    return false;
+  }
+
   async function syncLiveData(manual = false) {
     const btn = document.getElementById("btn-sync-now");
     const icon = document.getElementById("sync-icon");
@@ -2122,6 +2141,21 @@ select:focus, input:focus, textarea:focus {
         if (statusEl) statusEl.textContent = `✅ ${snapshot.generatedAt}`;
       } catch {
         if (statusEl) statusEl.textContent = isAr() ? "وضع عدم الاتصال (النسخة المحفوظة)" : "Offline mode";
+      }
+    }
+
+    // Auto-refresh directly from TradingView when GitHub Pages snapshot is stale on a trading day
+    if (!manual && !done && shouldAutoFetchLive(snapshot)) {
+      try {
+        if (icon) icon.textContent = "⏳";
+        const live = await fetchLiveMarket();
+        snapshot = live; save(LS.customSnap, snapshot);
+        renderAll();
+        const egx = snapshot.benchmark ? `EGX30: ${fmt(snapshot.benchmark.close, 1)}` : "";
+        if (statusEl) statusEl.textContent = `✅ ${isAr() ? "تحديث تلقائي مباشر" : "Auto-live"} • ${snapshot.generatedAt} • ${egx}`;
+        showToast(isAr() ? `🔄 تم تحديث أسعار اليوم تلقائياً • ${egx}` : `🔄 Auto-synced live prices • ${egx}`);
+      } catch {
+        // Keep cached snapshot quietly if offline
       }
     }
     restore();

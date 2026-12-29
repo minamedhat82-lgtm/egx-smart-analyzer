@@ -2,13 +2,20 @@ name: Daily EGX Update & Telegram Report
 
 on:
   schedule:
-    # Four off-beat windows Sun-Thu after 14:30 Cairo close (avoids busy :05/:35 cron spikes)
+    # Backup off-beat windows Sun-Thu after 14:30 Cairo close (GitHub free cron can delay 30-90 min).
+    # For exact 14:35 Cairo firing, trigger workflow_dispatch from cron-job.org (see reply guide).
     # --once-per-day guarantees Telegram is sent ONLY once per trading day (no duplicates).
     - cron: '41 12 * * 0-4'   # 14:41 Cairo winter / 15:41 Cairo summer
-    - cron: '53 12 * * 0-4'   # 14:53 Cairo winter / 15:53 Cairo summer
     - cron: '11 13 * * 0-4'   # 15:11 Cairo winter / 16:11 Cairo summer
-    - cron: '37 13 * * 0-4'   # 15:37 Cairo winter / 16:37 Cairo summer
+    - cron: '47 13 * * 0-4'   # 15:47 Cairo winter / 16:47 Cairo summer
+    - cron: '23 14 * * 0-4'   # 16:23 Cairo winter / 17:23 Cairo summer
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Force resend even if already sent today or on a holiday'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -41,11 +48,11 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_WATCHLIST: ${{ secrets.TELEGRAM_WATCHLIST }}
           APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
-          EVENT_NAME: ${{ github.event_name }}
+          FORCE_SEND: ${{ inputs.force || 'false' }}
         run: |
-          EXTRA_FLAGS=""
-          if [ "$EVENT_NAME" = "schedule" ]; then
-            EXTRA_FLAGS="--once-per-day --respect-holidays"
+          EXTRA_FLAGS="--once-per-day --respect-holidays"
+          if [ "$FORCE_SEND" = "true" ]; then
+            EXTRA_FLAGS=""
           fi
           python3 scripts/daily_report.py \
             --latest data/latest.json \
