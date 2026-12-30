@@ -1,17 +1,35 @@
 {
-  "sessionsRecorded": 4,
+  "sessionsRecorded": 5,
   "startDate": "2026-12-24",
-  "latestDate": "2026-12-29",
+  "latestDate": "2026-12-30",
   "summary": {
-    "completedCohorts": 3,
-    "winRatePct": 0.0,
-    "beatEgx30Pct": 0.0,
-    "avgAlphaPct": -0.63
+    "completedCohorts": 4,
+    "winRatePct": 75.0,
+    "beatEgx30Pct": 25.0,
+    "avgAlphaPct": -0.23
   },
   "cohorts": [
     {
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "daysHeld": 0,
+      "picks": [
+        "ETEL",
+        "EFID",
+        "HDBK",
+        "AMOC",
+        "ORAS"
+      ],
+      "egx30Start": 51034.9,
+      "egx30End": 51034.9,
+      "top5NetPct": 0.0,
+      "egx30Pct": 0.0,
+      "alphaPct": 0.0,
+      "status": "pending",
+      "details": []
+    },
+    {
+      "date": "2026-12-29",
+      "daysHeld": 1,
       "picks": [
         "ETEL",
         "EFID",
@@ -20,16 +38,47 @@
         "COMI"
       ],
       "egx30Start": 50818.3,
-      "egx30End": 50818.3,
-      "top5NetPct": 0.0,
-      "egx30Pct": 0.0,
-      "alphaPct": 0.0,
-      "status": "pending",
-      "details": []
+      "egx30End": 51034.9,
+      "top5NetPct": 0.24,
+      "egx30Pct": 0.43,
+      "alphaPct": -0.18,
+      "status": "active",
+      "details": [
+        {
+          "ticker": "ETEL",
+          "entry": 144.02,
+          "latest": 147.99,
+          "netPct": 2.37
+        },
+        {
+          "ticker": "EFID",
+          "entry": 22.57,
+          "latest": 22.85,
+          "netPct": 0.86
+        },
+        {
+          "ticker": "AMOC",
+          "entry": 11.22,
+          "latest": 11.25,
+          "netPct": -0.11
+        },
+        {
+          "ticker": "ETRS",
+          "entry": 11.47,
+          "latest": 11.41,
+          "netPct": -0.9
+        },
+        {
+          "ticker": "COMI",
+          "entry": 128.0,
+          "latest": 127.21,
+          "netPct": -0.99
+        }
+      ]
     },
     {
       "date": "2026-12-28",
-      "daysHeld": 1,
+      "daysHeld": 2,
       "picks": [
         "ETEL",
         "EFID",
@@ -38,47 +87,47 @@
         "AMOC"
       ],
       "egx30Start": 50669.4,
-      "egx30End": 50818.3,
-      "top5NetPct": -0.96,
-      "egx30Pct": 0.29,
-      "alphaPct": -1.25,
+      "egx30End": 51034.9,
+      "top5NetPct": -0.15,
+      "egx30Pct": 0.72,
+      "alphaPct": -0.87,
       "status": "active",
       "details": [
         {
           "ticker": "ETEL",
           "entry": 143.51,
-          "latest": 144.02,
-          "netPct": -0.03
+          "latest": 147.99,
+          "netPct": 2.73
         },
         {
           "ticker": "EFID",
           "entry": 22.75,
-          "latest": 22.57,
-          "netPct": -1.17
+          "latest": 22.85,
+          "netPct": 0.06
         },
         {
           "ticker": "ETRS",
           "entry": 11.56,
-          "latest": 11.47,
-          "netPct": -1.15
+          "latest": 11.41,
+          "netPct": -1.67
         },
         {
           "ticker": "ORAS",
           "entry": 740.8,
-          "latest": 727.51,
-          "netPct": -2.17
+          "latest": 730.0,
+          "netPct": -1.83
         },
         {
           "ticker": "AMOC",
           "entry": 11.21,
-          "latest": 11.22,
-          "netPct": -0.29
+          "latest": 11.25,
+          "netPct": -0.02
         }
       ]
     },
     {
       "date": "2026-12-27",
-      "daysHeld": 2,
+      "daysHeld": 3,
       "picks": [
         "ETEL",
         "EFID",
@@ -87,47 +136,47 @@
         "AMOC"
       ],
       "egx30Start": 50716.6,
-      "egx30End": 50818.3,
-      "top5NetPct": -0.32,
-      "egx30Pct": 0.2,
-      "alphaPct": -0.52,
+      "egx30End": 51034.9,
+      "top5NetPct": 0.5,
+      "egx30Pct": 0.63,
+      "alphaPct": -0.13,
       "status": "active",
       "details": [
         {
           "ticker": "ETEL",
           "entry": 143.02,
-          "latest": 144.02,
-          "netPct": 0.32
+          "latest": 147.99,
+          "netPct": 3.08
         },
         {
           "ticker": "EFID",
           "entry": 22.15,
-          "latest": 22.57,
-          "netPct": 1.51
+          "latest": 22.85,
+          "netPct": 2.77
         },
         {
           "ticker": "ORAS",
           "entry": 738.0,
-          "latest": 727.51,
-          "netPct": -1.8
+          "latest": 730.0,
+          "netPct": -1.46
         },
         {
           "ticker": "ETRS",
           "entry": 11.52,
-          "latest": 11.47,
-          "netPct": -0.81
+          "latest": 11.41,
+          "netPct": -1.33
         },
         {
           "ticker": "AMOC",
           "entry": 11.27,
-          "latest": 11.22,
-          "netPct": -0.82
+          "latest": 11.25,
+          "netPct": -0.56
         }
       ]
     },
     {
       "date": "2026-12-24",
-      "daysHeld": 3,
+      "daysHeld": 4,
       "picks": [
         "ETEL",
         "EFID",
@@ -136,41 +185,41 @@
         "HDBK"
       ],
       "egx30Start": 50760.8,
-      "egx30End": 50818.3,
-      "top5NetPct": -0.01,
-      "egx30Pct": 0.11,
-      "alphaPct": -0.12,
+      "egx30End": 51034.9,
+      "top5NetPct": 0.81,
+      "egx30Pct": 0.54,
+      "alphaPct": 0.27,
       "status": "active",
       "details": [
         {
           "ticker": "ETEL",
           "entry": 144.85,
-          "latest": 144.02,
-          "netPct": -0.95
+          "latest": 147.99,
+          "netPct": 1.78
         },
         {
           "ticker": "EFID",
           "entry": 22.14,
-          "latest": 22.57,
-          "netPct": 1.56
+          "latest": 22.85,
+          "netPct": 2.82
         },
         {
           "ticker": "ETRS",
           "entry": 11.44,
-          "latest": 11.47,
-          "netPct": -0.12
+          "latest": 11.41,
+          "netPct": -0.64
         },
         {
           "ticker": "COMI",
           "entry": 127.75,
-          "latest": 128.0,
-          "netPct": -0.18
+          "latest": 127.21,
+          "netPct": -0.8
         },
         {
           "ticker": "HDBK",
           "entry": 97.0,
-          "latest": 97.02,
-          "netPct": -0.36
+          "latest": 98.24,
+          "netPct": 0.89
         }
       ]
     }
@@ -191,6 +240,10 @@
     {
       "date": "2026-12-29",
       "close": 50818.3
+    },
+    {
+      "date": "2026-12-30",
+      "close": 51034.9
     }
   ]
 }
