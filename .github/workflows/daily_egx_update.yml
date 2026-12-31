@@ -67,6 +67,9 @@ jobs:
       - name: Fetch latest Arabic EGX disclosures & corporate news
         run: python3 scripts/fetch_news.py data/news.json || true
 
+      - name: Append latest daily candle & EGX30 proxy point
+        run: python3 scripts/update_recent_ohlc.py || true
+
       - name: Rebuild self-contained index.html with fresh snapshot, report, track record & news
         run: python3 scripts/build_app.py
 

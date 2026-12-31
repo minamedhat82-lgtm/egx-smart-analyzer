@@ -309,6 +309,82 @@ test("computeJournalAnalytics handles empty closed trades as null/N/A and comput
   assert.ok(codes.includes("repeat_loser"), "Should detect repeat loser AMOC");
 });
 
+test("computeBenchmarkComparison handles deposits/withdrawals via Modified Dietz & honest date bounds", () => {
+  const empty = EGXCore.computeBenchmarkComparison({ currentPortfolioValue: 0, cashflows: [], benchPoints: [], todayIso: "2026-12-31" });
+  assert.strictEqual(empty.hasData, false);
+
+  const bench = [
+    { date: "2025-01-02", value: 100 },
+    { date: "2025-07-02", value: 120 },
+    { date: "2026-01-02", value: 150 },
+  ];
+  // Deposit 100k on 2025-01-02 (+50% EGX30 -> 150k), deposit 50k on 2025-07-02 (+25% EGX30 -> 62.5k), total equiv = 212.5k
+  const r = EGXCore.computeBenchmarkComparison({
+    currentPortfolioValue: 195000,
+    cashflows: [
+      { date: "2025-01-02", type: "deposit", amount: 100000 },
+      { date: "2025-07-02", type: "deposit", amount: 50000 },
+    ],
+    benchPoints: bench,
+    tbillAnnualPct: 24,
+    todayIso: "2026-01-02",
+  });
+  assert.strictEqual(r.hasData, true);
+  assert.strictEqual(r.egx30Available, true);
+  approx(r.egx30EquivValue, 212500, 100);
+  approx(r.myNetGainEgp, 45000, 1);
+  assert.ok(r.tbillEquivValue > 175000 && r.tbillEquivValue < 185000, `T-bill equiv unexpected: ${r.tbillEquivValue}`);
+  assert.ok(r.alphaVsEgx30Pct < 0, "195k vs 212.5k EGX30 proxy must be negative alpha");
+
+  // Date before benchmark start -> honestly mark egx30Available = false (never extrapolate!)
+  const old = EGXCore.computeBenchmarkComparison({
+    currentPortfolioValue: 120000,
+    cashflows: [{ date: "2023-06-01", type: "deposit", amount: 100000 }],
+    benchPoints: bench,
+    tbillAnnualPct: 24,
+    todayIso: "2026-01-02",
+  });
+  assert.strictEqual(old.egx30Available, false);
+  assert.strictEqual(old.egx30EquivValue, null);
+});
+
+test("evaluateCustomAlert handles price, N-day breakout, and volume_spike cleanly without faking missing data", () => {
+  const s = { ticker: "COMI", close: 130, relVol: 2.5, pivotR1: 128 };
+  assert.strictEqual(EGXCore.evaluateCustomAlert({ type: "price_above", threshold: 128 }, s, null).triggered, true);
+  assert.strictEqual(EGXCore.evaluateCustomAlert({ type: "price_above", threshold: 135 }, s, null).triggered, false);
+  assert.strictEqual(EGXCore.evaluateCustomAlert({ type: "price_below", threshold: 130 }, s, null).triggered, true);
+  assert.strictEqual(EGXCore.evaluateCustomAlert({ type: "volume_spike", threshold: 2.0 }, s, null).triggered, true);
+  const missVol = EGXCore.evaluateCustomAlert({ type: "volume_spike", threshold: 2.0 }, { ticker: "X", close: 10, relVol: null }, null);
+  assert.strictEqual(missVol.available, false);
+  // Real 21 bars where prior 20-day high is 125, current bar close is 130 => breakout triggered!
+  const bars = Array.from({ length: 21 }, (_, i) => [`2026-12-${String(i + 1).padStart(2, "0")}`, 120, i === 20 ? 131 : 125, 118, i === 20 ? 130 : 122, 1e6]);
+  assert.strictEqual(EGXCore.evaluateCustomAlert({ type: "breakout", threshold: 20 }, s, bars).triggered, true);
+});
+
+test("getPortfolioEventsAndMorningSummary sorts closest to SL, flags earnings/corp actions, and matches news", () => {
+  const openItems = [
+    { ticker: "SAFE", mode: "real", remainShares: 100, curPrice: 100, sl: 85, tp1: 120, totalNet: 0, pnlPct: 0 },
+    { ticker: "CLOSE", mode: "real", remainShares: 100, curPrice: 50, sl: 49, tp1: 60, totalNet: 0, pnlPct: 0 },
+    { ticker: "HIT", mode: "real", remainShares: 100, curPrice: 20, sl: 21, tp1: 28, totalNet: -100, pnlPct: -5 },
+  ];
+  const allMap = {
+    SAFE: { ticker: "SAFE", close: 100, earningsNextDate: "2027-01-10", divYield: 8.5 },
+    CLOSE: { ticker: "CLOSE", close: 50, corpActionFlag: true, earningsNextDate: null },
+    HIT: { ticker: "HIT", close: 20, earningsNextDate: "2027-05-01" },
+  };
+  const newsItems = [
+    { title: "إفصاح مهم حول نتائج CLOSE السنوية", tickers: ["CLOSE"], publishedAt: "2026-12-31 10:00", link: "https://example.com/1" },
+  ];
+  const ms = EGXCore.getPortfolioEventsAndMorningSummary({ openItems, allMap, newsItems, todayIso: "2026-12-31", daysAhead: 30 });
+  assert.strictEqual(ms.closestToSl[0].ticker, "HIT", "Breached SL must be first");
+  assert.strictEqual(ms.closestToSl[1].ticker, "CLOSE", "Closest non-breached SL (2%) must be second");
+  assert.ok(ms.events.some((e) => e.kind === "corp_action" && e.ticker === "CLOSE"));
+  assert.ok(ms.events.some((e) => e.kind === "earnings" && e.ticker === "SAFE"));
+  assert.ok(ms.events.some((e) => e.kind === "dividend" && e.ticker === "SAFE"));
+  assert.ok(ms.missingEarningsDateTickers.includes("CLOSE"));
+  assert.strictEqual(ms.relatedNews.length, 1);
+});
+
 if (!process.exitCode) {
   console.log(`\nALL ${passed} EGXCore unit tests passed.`);
 }

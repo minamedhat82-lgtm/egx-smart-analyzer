@@ -1421,10 +1421,18 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
       <div id="journal-open-risk" style="margin-bottom:14px"></div>
       <div id="journal-kpis" class="kpi-grid-5"></div>
       <div id="journal-risk-warnings"></div>
+      <!-- Morning Summary & Upcoming Events (Items 8 & 9) -->
+      <div id="journal-morning" style="margin-bottom:14px"></div>
       <div id="journal-table-wrap" class="tbl-card" style="margin-bottom:16px"></div>
 
       <!-- Personal Performance Analytics (Item 4) -->
-      <div id="journal-analytics"></div>
+      <div id="journal-analytics" style="margin-bottom:16px"></div>
+
+      <!-- Benchmark Comparison vs EGX30 Proxy & T-Bills w/ Deposits/Withdrawals (Item 5) -->
+      <div id="journal-benchmark" style="margin-bottom:16px"></div>
+
+      <!-- User-Defined Custom Alerts (Item 6) -->
+      <div id="journal-alerts" style="margin-bottom:16px"></div>
     </section>
 
     <!-- ================= 8. DATA, BACKUP & TELEGRAM PROFILE ================= -->
@@ -1479,6 +1487,31 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
           </div>
         </div>
       </div>
+
+      <div class="card" style="padding:18px;margin-top:16px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+          <h3 style="margin:0;font-size:15.5px;font-weight:800">⚡ مزامنة التنبيهات والملخص الصباحي مع Cloudflare Worker الخاص بك (خيار أ)</h3>
+          <span class="pill pill-blue" style="font-size:11px">مجاني $0/شهر • مفصول عن GitHub</span>
+        </div>
+        <p style="margin:0;font-size:12.5px;color:var(--muted)">لمتابعة <strong>التنبيهات المخصصة (6)</strong> و<strong>تحذيرات الأحداث (8)</strong> و<strong>الملخص الصباحي (9)</strong> عبر تيليجرام والتطبيق مغلق بدون رفع محفظتك على GitHub، أنشئ Worker خاص من مجلد <span class="font-mono ltr">worker/</span> واتبع <span class="font-mono ltr">worker/README_AR.md</span>. الرابط والمفتاح يُحفظان في متصفحك فقط ولا يُصدّران في النسخة الاحتياطية.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+          <label class="ctrl-lbl">
+            <span>رابط Worker الخاص بك</span>
+            <input id="inp-worker-url" type="url" placeholder="https://egx-alerts.yourname.workers.dev" class="font-mono ltr" />
+          </label>
+          <label class="ctrl-lbl">
+            <span>المفتاح السري الشخصي (AUTH_TOKEN)</span>
+            <input id="inp-worker-token" type="password" placeholder="أدخل الرمز السري للـ Worker" class="font-mono ltr" autocomplete="off" />
+          </label>
+        </div>
+        <div class="chip-row">
+          <button id="btn-save-worker" class="btn-soft btn-sm">حفظ الإعدادات محلياً</button>
+          <button id="btn-sync-worker" class="btn-blue btn-sm">🚀 مزامنة القواعد الآن</button>
+          <button id="btn-test-worker" class="btn-ghost btn-sm">اختبار الاتصال /status</button>
+          <button id="btn-clear-worker" class="btn-ghost btn-sm" style="color:var(--dn)">مسح المفتاح</button>
+        </div>
+        <div id="worker-sync-status" style="font-size:12px;color:var(--muted)"></div>
+      </div>
     </section>
 
   </main>
@@ -1514,7 +1547,7 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
       </div>
       <div class="foot-bot">
         <span>إخلاء مسؤولية: أداة تحليلية وتعليمية للمساعدة في إدارة المخاطر وليست توصية مالية مرخصة أو دعوة للشراء أو البيع.</span>
-        <span class="font-mono ltr">EGX Phoenix v10 • Local-first Portfolio</span>
+        <span class="font-mono ltr">EGX Phoenix v11 • Local-first Portfolio</span>
       </div>
     </div>
   </footer>
@@ -1557,6 +1590,8 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
           <label class="ctrl-lbl"><span>الهدف الأول (TP1)</span><input id="buy-tp1" type="number" step="any" min="0" placeholder="اختياري" class="font-mono ltr" /></label>
           <label class="ctrl-lbl"><span>الهدف الثاني (TP2)</span><input id="buy-tp2" type="number" step="any" min="0" placeholder="اختياري" class="font-mono ltr" /></label>
         </div>
+        <label class="ctrl-lbl"><span>سبب الصفقة قبل الشراء (اختياري ومُوصى به)</span><input id="buy-reason" type="text" placeholder="مثال: ارتداد من دعم 120 بحجم تداول مرتفع" /></label>
+        <label class="ctrl-lbl"><span>خطة الخروج (متى أبيع/أقلّل؟)</span><input id="buy-exit-plan" type="text" placeholder="مثال: بيع 50% عند TP1 ورفع الوقف للتعادل" /></label>
         <datalist id="egx-tickers-dl"></datalist>
         <div id="buy-preview-box" style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--line2);font-size:12.5px"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px">
@@ -2803,12 +2838,275 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
     };
   }
 
+  // Item 5: Fair cashflow-matched comparison vs EGX30 Proxy & T-Bills (Modified Dietz + Equivalent Balance)
+  function _lookupBenchVal(points, targetIso) {
+    if (!Array.isArray(points) || !points.length || !targetIso) return null;
+    if (targetIso < points[0].date) return null; // Never extrapolate before real history!
+    let best = points[0];
+    for (let i = 0; i < points.length; i++) {
+      if (points[i].date <= targetIso) best = points[i];
+      else break;
+    }
+    return best ? Number(best.value) : null;
+  }
+
+  function computeBenchmarkComparison({ currentPortfolioValue, cashflows, benchPoints, tbillAnnualPct = DEFAULT_TBILL_PCT, todayIso }) {
+    const cfs = (Array.isArray(cashflows) ? cashflows : [])
+      .filter((c) => c && c.date && Number(c.amount) > 0 && (c.type === "deposit" || c.type === "withdrawal"))
+      .map((c) => ({ ...c, amount: Number(c.amount), signed: c.type === "deposit" ? Number(c.amount) : -Number(c.amount) }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    if (!cfs.length || currentPortfolioValue === null || currentPortfolioValue === undefined || !Number.isFinite(Number(currentPortfolioValue))) {
+      return {
+        hasData: false,
+        startDate: null,
+        endDate: todayIso || null,
+        daysSpan: 0,
+        totalDeposited: 0,
+        totalWithdrawn: 0,
+        netContributed: 0,
+        currentValue: Number(currentPortfolioValue || 0),
+        myNetGainEgp: null,
+        myReturnPct: null,
+        egx30EquivValue: null,
+        egx30ReturnPct: null,
+        egx30Available: false,
+        egx30UnavailableReason: null,
+        tbillEquivValue: null,
+        tbillReturnPct: null,
+        alphaVsEgx30Pct: null,
+        alphaVsTbillPct: null,
+      };
+    }
+
+    const endDate = todayIso || cfs[cfs.length - 1].date;
+    const startDate = cfs[0].date;
+    const t0 = Date.parse(`${startDate}T00:00:00Z`);
+    const tEnd = Math.max(t0, Date.parse(`${endDate}T00:00:00Z`));
+    const daysSpan = Math.max(1, Math.round((tEnd - t0) / 86400000));
+
+    let totalDeposited = 0;
+    let totalWithdrawn = 0;
+    let weightedCapital = 0;
+    let tbillEquiv = 0;
+    const tbRate = Math.max(0, Number(tbillAnnualPct || 0)) / 100;
+
+    const benchEnd = _lookupBenchVal(benchPoints, endDate);
+    let egx30Available = benchEnd !== null && benchEnd > 0;
+    let egx30UnavailableReason = egx30Available ? null : "no_bench_data";
+    let egx30Equiv = 0;
+
+    for (const cf of cfs) {
+      if (cf.type === "deposit") totalDeposited += cf.amount;
+      else totalWithdrawn += cf.amount;
+
+      const ti = Math.min(tEnd, Math.max(t0, Date.parse(`${cf.date}T00:00:00Z`)));
+      const dRem = Math.max(0, (tEnd - ti) / 86400000);
+      const weight = cf.date === startDate ? 1 : (dRem / daysSpan);
+      weightedCapital += cf.signed * weight;
+
+      // Compound each cashflow in T-Bills from its exact date to endDate
+      tbillEquiv += cf.signed * Math.pow(1 + tbRate, dRem / 365);
+
+      if (egx30Available) {
+        const bv = _lookupBenchVal(benchPoints, cf.date);
+        if (bv === null || !(bv > 0)) {
+          egx30Available = false;
+          egx30UnavailableReason = "date_before_history";
+        } else {
+          egx30Equiv += cf.signed * (benchEnd / bv);
+        }
+      }
+    }
+
+    const netContributed = totalDeposited - totalWithdrawn;
+    const curVal = Number(currentPortfolioValue);
+    const myNetGainEgp = curVal - netContributed;
+    const denom = weightedCapital > 0 ? weightedCapital : (totalDeposited > 0 ? totalDeposited : 0);
+
+    const myReturnPct = denom > 0 ? (myNetGainEgp / denom) * 100 : null;
+    const tbillReturnPct = denom > 0 ? ((tbillEquiv - netContributed) / denom) * 100 : null;
+    const egx30ReturnPct = (egx30Available && denom > 0) ? ((egx30Equiv - netContributed) / denom) * 100 : null;
+
+    return {
+      hasData: true,
+      startDate,
+      endDate,
+      daysSpan,
+      totalDeposited,
+      totalWithdrawn,
+      netContributed,
+      currentValue: curVal,
+      myNetGainEgp,
+      myReturnPct,
+      egx30EquivValue: egx30Available ? egx30Equiv : null,
+      egx30ReturnPct,
+      egx30Available,
+      egx30UnavailableReason,
+      tbillEquivValue: tbillEquiv,
+      tbillReturnPct,
+      alphaVsEgx30Pct: (myReturnPct !== null && egx30ReturnPct !== null) ? (myReturnPct - egx30ReturnPct) : null,
+      alphaVsTbillPct: (myReturnPct !== null && tbillReturnPct !== null) ? (myReturnPct - tbillReturnPct) : null,
+    };
+  }
+
+  // Item 6: Custom user-defined alert evaluator (price, N-day breakout, unusual volume)
+  function evaluateCustomAlert(alert, stock, bars) {
+    if (!alert || !stock || !(stock.close > 0)) {
+      return { triggered: false, available: false, currentValue: null, targetValue: null, detailAr: "بيانات السهم غير متاحة", detailEn: "Stock data unavailable" };
+    }
+    const px = Number(stock.close);
+    const thr = Number(alert.threshold);
+    if (alert.type === "price_above") {
+      const ok = Number.isFinite(thr) && thr > 0;
+      const trig = ok && px >= thr;
+      return { triggered: trig, available: ok, currentValue: px, targetValue: ok ? thr : null, detailAr: ok ? `السعر ${px.toFixed(2)} ${trig ? "≥" : "<"} ${thr.toFixed(2)}` : "حد غير صالح", detailEn: ok ? `Price ${px.toFixed(2)} ${trig ? ">=" : "<"} ${thr.toFixed(2)}` : "Invalid target" };
+    }
+    if (alert.type === "price_below") {
+      const ok = Number.isFinite(thr) && thr > 0;
+      const trig = ok && px <= thr;
+      return { triggered: trig, available: ok, currentValue: px, targetValue: ok ? thr : null, detailAr: ok ? `السعر ${px.toFixed(2)} ${trig ? "≤" : ">"} ${thr.toFixed(2)}` : "حد غير صالح", detailEn: ok ? `Price ${px.toFixed(2)} ${trig ? "<=" : ">"} ${thr.toFixed(2)}` : "Invalid target" };
+    }
+    if (alert.type === "breakout") {
+      const lookback = Math.max(5, Math.min(120, Math.round(thr || 20)));
+      const clean = Array.isArray(bars) ? bars.filter((b) => b && Number(b[2]) > 0) : [];
+      if (clean.length >= Math.min(lookback, 10) + 1) {
+        const win = clean.slice(-(lookback + 1), -1);
+        const hi = Math.max(...win.map((b) => Number(b[2])));
+        const trig = px >= hi;
+        return { triggered: trig, available: true, currentValue: px, targetValue: hi, detailAr: `السعر ${px.toFixed(2)} مقابل قمة ${win.length} جلسة (${hi.toFixed(2)})`, detailEn: `Price ${px.toFixed(2)} vs ${win.length}d high (${hi.toFixed(2)})` };
+      }
+      if (stock.pivotR1 && stock.pivotR1 > 0) {
+        const trig = px >= stock.pivotR1;
+        return { triggered: trig, available: true, currentValue: px, targetValue: stock.pivotR1, detailAr: `السعر ${px.toFixed(2)} مقابل مقاومة R1 (${stock.pivotR1.toFixed(2)})`, detailEn: `Price ${px.toFixed(2)} vs R1 (${stock.pivotR1.toFixed(2)})` };
+      }
+      return { triggered: false, available: false, currentValue: px, targetValue: null, detailAr: "تاريخ السهم غير متاح", detailEn: "History unavailable" };
+    }
+    if (alert.type === "volume_spike") {
+      const mult = Number.isFinite(thr) && thr > 0 ? thr : 2.0;
+      const rv = stock.relVol !== null && stock.relVol !== undefined && Number.isFinite(Number(stock.relVol)) ? Number(stock.relVol) : null;
+      if (rv === null) {
+        return { triggered: false, available: false, currentValue: null, targetValue: mult, detailAr: "الحجم النسبي غير متاح", detailEn: "RelVol unavailable" };
+      }
+      const trig = rv >= mult;
+      return { triggered: trig, available: true, currentValue: rv, targetValue: mult, detailAr: `حجم نسبي ${rv.toFixed(2)}x ${trig ? "≥" : "<"} ${mult.toFixed(1)}x`, detailEn: `RelVol ${rv.toFixed(2)}x ${trig ? ">=" : "<"} ${mult.toFixed(1)}x` };
+    }
+    return { triggered: false, available: false, currentValue: null, targetValue: null, detailAr: "نوع تنبيه غير معروف", detailEn: "Unknown alert type" };
+  }
+
+  // Items 8 & 9: Upcoming events (earnings/corp actions/dividends) & Morning Summary for MY open trades
+  function getPortfolioEventsAndMorningSummary({ openItems, allMap, newsItems, todayIso, daysAhead = 30 }) {
+    const items = Array.isArray(openItems) ? openItems : [];
+    const map = allMap || {};
+    const news = Array.isArray(newsItems) ? newsItems : [];
+    const tMs = todayIso ? Date.parse(`${todayIso}T00:00:00Z`) : Date.now();
+    const events = [];
+    const missingDates = [];
+
+    const proximity = items.map((j) => {
+      const s = map[j.ticker] || null;
+      const cur = Number(j.curPrice || s?.close || 0);
+      const sl = Number(j.sl || 0) > 0 ? Number(j.sl) : null;
+      const distToSlPct = (sl && cur > 0) ? ((cur - sl) / cur) * 100 : null;
+      const breached = sl !== null && cur > 0 && cur <= sl;
+
+      if (s) {
+        if (s.corpActionFlag) {
+          events.push({
+            ticker: j.ticker, kind: "corp_action", severity: "high", date: todayIso,
+            ar: `إجراء رأسمالي/قفزة سعرية مرصودة على ${j.ticker} (مراجعة يدوية قبل أي قرار)`,
+            en: `Corporate action / price cliff flagged on ${j.ticker}`,
+          });
+        }
+        if (s.earningsNextDate && /^\d{4}-\d{2}-\d{2}$/.test(s.earningsNextDate)) {
+          const eMs = Date.parse(`${s.earningsNextDate}T00:00:00Z`);
+          const diffDays = Math.round((eMs - tMs) / 86400000);
+          if (diffDays >= -1 && diffDays <= daysAhead) {
+            events.push({
+              ticker: j.ticker, kind: "earnings", severity: diffDays <= 7 ? "high" : "med", date: s.earningsNextDate, daysUntil: diffDays,
+              ar: `موعد نتائج أعمال تقديري لـ ${j.ticker}: ${s.earningsNextDate} (${diffDays <= 0 ? "اليوم/قريباً" : `بعد ${diffDays} يوم`})`,
+              en: `Estimated earnings for ${j.ticker}: ${s.earningsNextDate} (${diffDays}d)`,
+            });
+          }
+        } else {
+          missingDates.push(j.ticker);
+        }
+        if (s.divYield && Number(s.divYield) >= 5) {
+          events.push({
+            ticker: j.ticker, kind: "dividend", severity: "low", date: null,
+            ar: `${j.ticker} عائد توزيعاته ${Number(s.divYield).toFixed(1)}% (تاريخ الاستحقاق الدقيق غير متاح في المصدر — راجع مباشر/البورصة)`,
+            en: `${j.ticker} div yield ${Number(s.divYield).toFixed(1)}% (exact ex-date unavailable in feed)`,
+          });
+        }
+      } else {
+        missingDates.push(j.ticker);
+      }
+
+      const matchedNews = news.filter((n) => {
+        const tks = Array.isArray(n.tickers) ? n.tickers.map((x) => String(x).toUpperCase()) : [];
+        if (tks.includes(j.ticker)) return true;
+        const title = String(n.title || "");
+        if (s?.nameAr && s.nameAr.length >= 4 && title.includes(s.nameAr.split(" ")[0])) return true;
+        return new RegExp(`\\b${j.ticker}\\b`, "i").test(title);
+      }).slice(0, 3);
+
+      return {
+        ticker: j.ticker,
+        mode: j.mode,
+        remainShares: j.remainShares,
+        curPrice: cur,
+        sl,
+        tp1: Number(j.tp1 || 0) > 0 ? Number(j.tp1) : null,
+        distToSlPct,
+        breached,
+        totalNet: j.totalNet,
+        pnlPct: j.pnlPct,
+        newsCount: matchedNews.length,
+        news: matchedNews,
+      };
+    });
+
+    proximity.sort((a, b) => {
+      if (a.breached !== b.breached) return a.breached ? -1 : 1;
+      if (a.distToSlPct === null && b.distToSlPct === null) return 0;
+      if (a.distToSlPct === null) return 1;
+      if (b.distToSlPct === null) return -1;
+      return a.distToSlPct - b.distToSlPct;
+    });
+
+    events.sort((a, b) => {
+      const ord = { high: 0, med: 1, low: 2 };
+      return (ord[a.severity] ?? 3) - (ord[b.severity] ?? 3);
+    });
+
+    const relatedNews = [];
+    const seen = new Set();
+    proximity.forEach((p) => {
+      p.news.forEach((n) => {
+        const key = n.link || n.title;
+        if (!seen.has(key)) {
+          seen.add(key);
+          relatedNews.push({ ticker: p.ticker, ...n });
+        }
+      });
+    });
+
+    return {
+      openCount: items.length,
+      closestToSl: proximity,
+      events,
+      missingEarningsDateTickers: [...new Set(missingDates)],
+      relatedNews: relatedNews.slice(0, 8),
+    };
+  }
+
   return {
     sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, DEFAULT_BUY_GATE, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS, EGX_HOLIDAYS,
     clamp, normAr, getNormalizedSectorKey, calcThndrFee, getRegimeInfo, isBearMarket, scoreRange,
     isEgxTradingDay, countTradingDaysBetween, addTradingDays, getTradeStatus,
     detectAnomalies, analyzeStock, selectTop5, layoutLadderMarkers, computePortfolioItem,
     analyzePortfolioRisk, computeOpenPortfolioRisk, computeJournalAnalytics,
+    computeBenchmarkComparison, evaluateCustomAlert, getPortfolioEventsAndMorningSummary,
     computeMarketMood, computeMoneyFlow, computeSessionStats,
   };
 });
@@ -2830,6 +3128,10 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
     news: "egx_v1_news",
     remote: "egx_v1_remote_base",
     watchlist: "egx_v1_tg_watchlist",
+    cashflows: "egx_v1_cashflows",
+    alerts: "egx_v1_custom_alerts",
+    workerUrl: "egx_v1_worker_url",
+    workerToken: "egx_v1_worker_token",
   };
 
   const DEFAULT_STATE = {
@@ -2977,6 +3279,47 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
   let overrides = loadRaw(LS.overrides, {});
   let journal = loadRaw(LS.journal, []);
   if (!Array.isArray(journal)) journal = [];
+  let cashflows = loadRaw(LS.cashflows, []);
+  if (!Array.isArray(cashflows)) cashflows = [];
+  let customAlerts = loadRaw(LS.alerts, []);
+  if (!Array.isArray(customAlerts)) customAlerts = [];
+  let benchDaily = null;
+  let benchLoadTried = false;
+  let ohlcRecent = null;
+  let ohlcLoadTried = false;
+  let ohlcLoadingPromise = null;
+
+  function fetchJsonRel(relPath) {
+    const remote = (localStorage.getItem(LS.remote) || window.EGX_DEFAULT_REMOTE_BASE || "").trim().replace(/\/+$/, "");
+    const primary = `./${relPath}?t=${Date.now()}`;
+    return fetch(primary, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("local miss"))))
+      .catch(() => (remote ? fetch(`${remote}/${relPath}?t=${Date.now()}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null));
+  }
+
+  function ensureBenchData(rerender = true) {
+    if (benchDaily || benchLoadTried) return;
+    benchLoadTried = true;
+    fetchJsonRel("data/egx30_daily.json").then((d) => {
+      if (d && Array.isArray(d.points) && d.points.length) {
+        benchDaily = d;
+        if (rerender && state.tab === "journal") renderPortfolio();
+      }
+    });
+  }
+
+  function ensureOhlcData(onDone) {
+    if (ohlcRecent && ohlcRecent.series) { onDone?.(ohlcRecent); return; }
+    if (ohlcLoadingPromise) { ohlcLoadingPromise.then((d) => onDone?.(d)); return; }
+    if (ohlcLoadTried) { onDone?.(null); return; }
+    ohlcLoadTried = true;
+    ohlcLoadingPromise = fetchJsonRel("data/ohlc_recent.json").then((d) => {
+      if (d && d.series) ohlcRecent = d;
+      ohlcLoadingPromise = null;
+      onDone?.(ohlcRecent);
+      return ohlcRecent;
+    });
+  }
 
   let snapshot = readEmbedded("egx-snapshot-data", { stocks: [], benchmark: null });
   try {
@@ -4224,6 +4567,50 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
       ? pWarns.map((w) => `<div class="alert-item ${w.type==="sector"?"warn":"dn"}" style="margin-bottom:8px">⚠️ ${isAr()?w.ar:w.en}</div>`).join("")
       : "";
 
+    // Items 8 & 9: Morning Summary & Upcoming Events for MY open trades
+    const morningEl = document.getElementById("journal-morning");
+    if (morningEl) {
+      const ms = C.getPortfolioEventsAndMorningSummary({
+        openItems: open,
+        allMap: lastResult.allMap,
+        newsItems: (newsData && newsData.items) || [],
+        todayIso: tIso,
+        daysAhead: 30,
+      });
+      if (!open.length && !ms.events.length) {
+        morningEl.innerHTML = "";
+      } else {
+        const proxHtml = ms.closestToSl.slice(0, 6).map((p) => {
+          const badge = p.breached
+            ? `<span class="pill pill-dn" style="font-size:10px">${isAr()?"كسر الوقف":"Breached"}</span>`
+            : p.distToSlPct === null
+              ? `<span class="pill pill-warn" style="font-size:10px">${isAr()?"بلا وقف":"No SL"}</span>`
+              : `<span class="pill ${p.distToSlPct <= 3 ? "pill-dn" : p.distToSlPct <= 6 ? "pill-amber" : "pill-up"}" style="font-size:10px">${isAr()?`يبعد ${fmt(p.distToSlPct,1)}%`:`${fmt(p.distToSlPct,1)}% away`}</span>`;
+          return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:var(--surface-soft);font-size:12px">
+            <span class="font-mono"><strong>${p.ticker}</strong> <span class="muted">(${fmt(p.curPrice,2)} / SL: ${p.sl?fmt(p.sl,2):na})</span></span>
+            ${badge}
+          </div>`;
+        }).join("");
+        const evHtml = ms.events.length
+          ? ms.events.map((e) => `<div class="alert-item ${e.severity==="high"?"dn":e.severity==="med"?"warn":""}" style="margin-bottom:5px">${e.severity==="high"?"🚨":e.severity==="med"?"📅":"💰"} ${isAr()?e.ar:e.en}</div>`).join("")
+          : `<div class="muted" style="font-size:12px">${isAr()?"لا توجد أحداث/نتائج خلال 30 يوماً قادمة للأسهم التي تتوفر لها مواعيد.":"No upcoming events within 30 days for tracked tickers."}</div>`;
+        const newsHtml = ms.relatedNews.length
+          ? `<div style="margin-top:8px"><strong style="font-size:12px;display:block;margin-bottom:4px">📰 ${isAr()?"أخبار وإفصاحات مرتبطة بصفقاتك":"News linked to your trades"}</strong>${ms.relatedNews.slice(0, 4).map((n) => `<a href="${n.link||"#"}" target="_blank" rel="noopener" style="display:block;padding:4px 0;font-size:12px;color:var(--blue);border-bottom:1px solid var(--line2)"><strong>[${n.ticker}]</strong> ${n.title} <span class="muted font-mono" style="font-size:10.5px">${n.publishedAt||""}</span></a>`).join("")}</div>`
+          : "";
+        morningEl.innerHTML = `<div class="card" style="padding:14px 16px">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px">
+            <strong style="font-size:14.5px">🌅 ${isAr()?"الملخص الصباحي وتحذيرات الأحداث (داخل التطبيق)":"Morning Summary & Event Warnings (In-App)"}</strong>
+            <span class="muted" style="font-size:11px">${isAr()?"مبني على آخر سعر مسجّل — ليس بثاً لحظياً":"Based on last recorded quote"}</span>
+          </div>
+          <div class="two-col" style="gap:10px">
+            <div style="display:flex;flex-direction:column;gap:5px"><strong style="font-size:12px">${isAr()?"الأقرب لوقف الخسارة":"Closest to Stop Loss"}</strong>${proxHtml || `<span class="muted" style="font-size:12px">${na}</span>`}</div>
+            <div><strong style="font-size:12px;display:block;margin-bottom:5px">${isAr()?"أحداث قادمة (30 يوماً)":"Upcoming Events (30d)"}</strong>${evHtml}${ms.missingEarningsDateTickers.length?`<div class="muted" style="font-size:11px;margin-top:4px">${isAr()?`موعد نتائج غير متاح لـ: ${ms.missingEarningsDateTickers.join(", ")}`:`Earnings date N/A: ${ms.missingEarningsDateTickers.join(", ")}`}</div>`:""}</div>
+          </div>
+          ${newsHtml}
+        </div>`;
+      }
+    }
+
     const wrap = document.getElementById("journal-table-wrap");
     if (!enriched.length) {
       wrap.innerHTML = `<div style="padding:32px;text-align:center;color:var(--muted)">${isAr()?"لا توجد صفقات مسجّلة بعد — اضغط «+ اشتريت» لتسجيل أول صفقة أو استعد نسخة احتياطية من «الأدوات».":"No trades recorded yet — click '+ I Bought' to log your first trade."}</div>`;
@@ -4234,6 +4621,10 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
         <th class="num">${isAr()?"صافي الربح":"Net PnL"}</th><th>${isAr()?"إدارة":"Act"}</th>
       </tr></thead><tbody>${enriched.map((j) => {
         const rp = riskMap[j.ticker];
+        const rawItem = journal.find((x) => x.id === j.id) || {};
+        const hasPlan = Boolean((rawItem.reason || "").trim() || (rawItem.exitPlan || "").trim());
+        const rev = rawItem.review || null;
+        const planDot = rev?.followedPlan === "yes" ? ` <span title="${isAr()?"التزم بالخطة":"Followed plan"}">✅</span>` : rev?.followedPlan === "no" ? ` <span title="${isAr()?"لم يلتزم بالخطة":"Broke plan"}">⚠️</span>` : hasPlan ? ` <span title="${isAr()?"خطة مكتوبة":"Has plan"}">📝</span>` : "";
         const slRiskTxt = j.status === "closed"
           ? `<span class="muted">${isAr()?"مغلقة":"Closed"}</span>`
           : (!rp || !rp.hasSl)
@@ -4242,30 +4633,34 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
               ? `<span class="up-txt">+${fmtInt(rp.lockedProfit)}</span>`
               : `<span class="dn-txt">-${fmtInt(rp.riskFromCost)}</span>`;
         return `<tr>
-          <td><strong class="font-mono">${j.ticker}</strong> <span class="pill ${j.mode==="real"?"pill-up":"pill-slate"}" style="padding:1px 6px;font-size:10px">${j.mode==="real"?(isAr()?"فعلي":"Real"):(isAr()?"ورقي":"Paper")}</span>${j.status==="closed"?` <span class="pill pill-slate" style="padding:1px 6px;font-size:10px">${isAr()?"مغلقة":"Closed"}</span>`:""}</td>
+          <td><strong class="font-mono">${j.ticker}</strong>${planDot} <span class="pill ${j.mode==="real"?"pill-up":"pill-slate"}" style="padding:1px 6px;font-size:10px">${j.mode==="real"?(isAr()?"فعلي":"Real"):(isAr()?"ورقي":"Paper")}</span>${j.status==="closed"?` <span class="pill pill-slate" style="padding:1px 6px;font-size:10px">${isAr()?"مغلقة":"Closed"}</span>`:""}</td>
           <td class="num font-mono ltr">${fmtInt(j.remainShares)}</td>
           <td class="num font-mono ltr">${fmt(j.avgEntry)}</td>
           <td class="num font-mono ltr">${j.hasLivePrice || j.status==="closed" ? fmt(j.curPrice) : `${fmt(j.curPrice)}*`}</td>
           <td class="num font-mono ltr" style="font-size:11.5px;white-space:nowrap">${j.sl?`<span class="${rp?.breached?"dn-txt":""}">${fmt(j.sl)}</span>`:na} / ${j.tp1?fmt(j.tp1):na}</td>
           <td class="num font-mono ltr">${slRiskTxt}</td>
           <td class="num font-mono ltr ${j.totalNet>=0?"up-txt":"dn-txt"}"><strong>${j.totalNet>=0?"+":""}${fmtInt(j.totalNet)} (${fmtSignedPct(j.pnlPct,1)})</strong></td>
-          <td><div class="chip-row" style="flex-wrap:nowrap"><button class="btn-soft btn-sm" title="${isAr()?"إدارة / بيع جزئي / تعديل الوقف":"Manage / partial exit"}" data-jact="manage" data-id="${j.id}">⚙️</button><button class="btn-ghost btn-sm" style="color:var(--dn)" data-jact="del" data-id="${j.id}">✕</button></div></td>
+          <td><div class="chip-row" style="flex-wrap:nowrap"><button class="btn-soft btn-sm" title="${isAr()?"شارت السهم بالدخول والوقف والأهداف":"Chart w/ Entry/SL/TP"}" data-jact="chart" data-id="${j.id}">📈</button><button class="btn-soft btn-sm" title="${isAr()?"إدارة / بيع جزئي / خطة ومراجعة":"Manage / plan / review"}" data-jact="manage" data-id="${j.id}">⚙️</button><button class="btn-ghost btn-sm" style="color:var(--dn)" data-jact="del" data-id="${j.id}">✕</button></div></td>
         </tr>`;
       }).join("")}</tbody></table></div>`;
     }
 
     const anEl = document.getElementById("journal-analytics");
     if (anEl) {
-      const pfTxt = an.profitFactorNoLosses ? "∞ (0 خسائر)" : (an.profitFactor !== null ? fmt(an.profitFactor, 2) : na);
+      const pfTxt = an.profitFactorNoLosses ? "∞" : (an.profitFactor !== null ? fmt(an.profitFactor, 2) : na);
+      const pfSub = an.profitFactorNoLosses ? `<div class="k-s">${isAr()?"0 خسائر":"0 losses"}</div>` : "";
+      const reviewedClosed = closed.map((c) => journal.find((x) => x.id === c.id)).filter((x) => x?.review?.followedPlan);
+      const adheredCount = reviewedClosed.filter((x) => x.review.followedPlan === "yes").length;
+      const adherenceTxt = reviewedClosed.length ? `${Math.round((adheredCount / reviewedClosed.length) * 100)}% (${adheredCount}/${reviewedClosed.length})` : na;
       anEl.innerHTML = `<div class="card" style="padding:18px">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
           <strong style="font-size:16px">📊 ${isAr()?"تحليل أدائي (من الصفقات المغلقة فقط)":"My Performance Analytics (Closed Trades Only)"}</strong>
-          <span class="pill pill-slate font-mono">${an.closedCount} ${isAr()?"صفقة مغلقة":"closed"} (${an.winsCount}W / ${an.lossesCount}L)</span>
+          <span class="pill pill-slate font-mono" style="white-space:normal;text-align:center">${an.closedCount} ${isAr()?"صفقة مغلقة":"closed"} (${an.winsCount}W / ${an.lossesCount}L) • ${isAr()?"الخطة:":"Plan:"} ${adherenceTxt}</span>
         </div>
         ${an.closedCount === 0 ? `<div class="muted" style="font-size:13px;padding:6px 0">${isAr()?"غير متاح بعد — أغلق صفقة واحدة على الأقل (عبر زر ⚙️ ثم تسجيل البيع) لحساب نسبة النجاح ومتوسط الربح والخسارة وProfit Factor والأخطاء المتكررة.":"Not available yet — close at least one trade to calculate real win rate, avg win/loss, profit factor, and recurring mistakes."}</div>` : `
         <div class="kpi-grid-5" style="margin-bottom:12px">
           <div class="kpi-box"><div class="k-l">${isAr()?"نسبة النجاح":"Win Rate"}</div><div class="k-v ltr">${fmt(an.winRatePct,1)}%</div></div>
-          <div class="kpi-box"><div class="k-l">Profit Factor</div><div class="k-v ltr ${(an.profitFactor||0)>=1.3?"up-txt":an.profitFactor!==null&&an.profitFactor<1?"dn-txt":""}">${pfTxt}</div></div>
+          <div class="kpi-box"><div class="k-l">Profit Factor</div><div class="k-v ltr ${(an.profitFactor||0)>=1.3||an.profitFactorNoLosses?"up-txt":an.profitFactor!==null&&an.profitFactor<1?"dn-txt":""}">${pfTxt}</div>${pfSub}</div>
           <div class="kpi-box"><div class="k-l">${isAr()?"متوسط الربح":"Avg Win"}</div><div class="k-v ltr up-txt">${an.avgWinEgp!==null?`+${fmtInt(an.avgWinEgp)}`:na}</div><div class="k-s ltr">${an.avgWinPct!==null?fmtSignedPct(an.avgWinPct,1):na}</div></div>
           <div class="kpi-box"><div class="k-l">${isAr()?"متوسط الخسارة":"Avg Loss"}</div><div class="k-v ltr dn-txt">${an.avgLossEgp!==null?fmtInt(an.avgLossEgp):na}</div><div class="k-s ltr">${an.avgLossPct!==null?fmtSignedPct(an.avgLossPct,1):na}</div></div>
           <div class="kpi-box"><div class="k-l">${isAr()?"إجمالي العمولات المدفوعة":"Total Fees Paid"}</div><div class="k-v ltr" style="color:var(--blue)">${fmtInt(an.totalFeesPaid)}</div><div class="k-s">${isAr()?"توقّع/صفقة:":"Exp/trade:"} ${an.expectancyEgp!==null?`${an.expectancyEgp>=0?"+":""}${fmtInt(an.expectancyEgp)}`:na}</div></div>
@@ -4275,6 +4670,120 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
           ${an.recurringMistakes.length ? an.recurringMistakes.map((m) => `<div class="alert-item warn" style="margin-bottom:6px">⚠️ ${isAr()?m.ar:m.en}</div>`).join("") : `<div class="muted" style="font-size:12.5px">${isAr()?"لا توجد أخطاء متكررة مرصودة حتى الآن (التزام جيد بالوقف والأهداف).":"No recurring mistakes detected yet."}</div>`}
         </div>`}
       </div>`;
+    }
+
+    // Item 5: Cashflow-matched Comparison vs EGX30 Proxy & T-Bills
+    ensureBenchData(true);
+    const bmEl = document.getElementById("journal-benchmark");
+    if (bmEl) {
+      const totalNetContributed = cashflows.reduce((a, c) => a + (c.type === "deposit" ? Number(c.amount || 0) : -Number(c.amount || 0)), 0);
+      const autoEquity = totalNetContributed + real + unreal;
+      const hasOverride = state.actualEquityOverride !== null && state.actualEquityOverride !== undefined && state.actualEquityOverride !== "" && Number.isFinite(Number(state.actualEquityOverride));
+      const curEquity = hasOverride ? Number(state.actualEquityOverride) : autoEquity;
+      const cmp = C.computeBenchmarkComparison({
+        currentPortfolioValue: curEquity,
+        cashflows,
+        benchPoints: benchDaily?.points || [],
+        tbillAnnualPct: state.tbillPct ?? C.DEFAULT_TBILL_PCT,
+        todayIso: tIso,
+      });
+      const cfRows = [...cashflows].sort((a, b) => b.date.localeCompare(a.date)).map((c) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid var(--line2);font-size:12px">
+        <span class="font-mono ltr">${c.date}</span>
+        <span class="pill ${c.type==="deposit"?"pill-up":"pill-dn"}" style="font-size:10px">${c.type==="deposit"?(isAr()?"إيداع":"Deposit"):(isAr()?"سحب":"Withdraw")}</span>
+        <strong class="font-mono ltr">${fmtInt(c.amount)}</strong>
+        <button class="btn-ghost btn-sm" style="color:var(--dn);padding:2px 6px" data-cfdel="${c.id}">✕</button>
+      </div>`).join("");
+
+      bmEl.innerHTML = `<div class="card" style="padding:18px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+          <div>
+            <strong style="font-size:16px">⚖️ ${isAr()?"مقارنة عائدي بعد الرسوم مع EGX30 وأذون الخزانة":"My Net Return vs EGX30 Proxy & T-Bills"}</strong>
+            <div class="muted" style="font-size:12px">${isAr()?"تحاكي وضع نفس إيداعاتك وسحوباتك بنفس التواريخ في مؤشر تقريبي لـ EGX30 وأذون الخزانة (طريقة Modified Dietz).":"Simulates identical cashflows & dates in EGX30 proxy and T-Bills (Modified Dietz)."}</div>
+          </div>
+          <label style="display:flex;align-items:center;gap:4px;font-size:12px"><span>${isAr()?"إجمالي المحفظة الآن (اختياري):":"Actual Total Equity:"}</span><input id="bm-eq-override" type="number" step="100" placeholder="${Math.round(autoEquity)}" value="${hasOverride?state.actualEquityOverride:""}" class="font-mono ltr" style="width:110px;padding:4px 8px" /></label>
+        </div>
+        ${!cmp.hasData ? `<div class="muted" style="font-size:13px;padding:6px 0">${isAr()?"غير متاح بعد — سجّل أول إيداع بالأسفل لحساب العائد الحقيقي ومقارنته بنفس التواريخ.":"Not available yet — add your first deposit below to compare fairly."}</div>` : `
+        <div class="kpi-grid-4" style="margin-bottom:10px">
+          <div class="kpi-box"><div class="k-l">${isAr()?"عائدي الصافي (بعد الرسوم)":"My Net Return"}</div><div class="k-v ltr ${cmp.myNetGainEgp>=0?"up-txt":"dn-txt"}">${cmp.myReturnPct!==null?fmtSignedPct(cmp.myReturnPct,1):na}</div><div class="k-s ltr">${cmp.myNetGainEgp>=0?"+":""}${fmtInt(cmp.myNetGainEgp)} EGP</div></div>
+          <div class="kpi-box"><div class="k-l">${isAr()?"مؤشر تقريبي لـ EGX30":"EGX30 Proxy"}</div><div class="k-v ltr">${cmp.egx30Available&&cmp.egx30ReturnPct!==null?fmtSignedPct(cmp.egx30ReturnPct,1):na}</div><div class="k-s ltr">${cmp.egx30Available?`${fmtInt(cmp.egx30EquivValue)} EGP`:(isAr()?"التاريخ أقدم من 2024":"Date N/A")}</div></div>
+          <div class="kpi-box"><div class="k-l">${isAr()?`أذون الخزانة (${state.tbillPct??C.DEFAULT_TBILL_PCT}%)`:`T-Bills (${state.tbillPct??C.DEFAULT_TBILL_PCT}%)`}</div><div class="k-v ltr">${cmp.tbillReturnPct!==null?fmtSignedPct(cmp.tbillReturnPct,1):na}</div><div class="k-s ltr">${fmtInt(cmp.tbillEquivValue)} EGP</div></div>
+          <div class="kpi-box"><div class="k-l">${isAr()?"الفرق (ألفا)":"Alpha"}</div><div class="k-v ltr ${(cmp.alphaVsEgx30Pct||0)>=0?"up-txt":"dn-txt"}">${cmp.alphaVsEgx30Pct!==null?fmtSignedPct(cmp.alphaVsEgx30Pct,1):na}</div><div class="k-s ltr">${isAr()?"vs أذون:":"vs T-Bill:"} ${cmp.alphaVsTbillPct!==null?fmtSignedPct(cmp.alphaVsTbillPct,1):na}</div></div>
+        </div>
+        <div class="muted" style="font-size:11.5px;margin-bottom:8px">${isAr()?`الفترة: ${cmp.startDate} → ${cmp.endDate} (${cmp.daysSpan} يوم) • صافي الإيداعات: ${fmtInt(cmp.netContributed)} ج.م • التقييم المستخدم: ${fmtInt(cmp.currentValue)} ج.م (${hasOverride?"مُدخل يدوياً":"محسوب من الصفقات + صافي الإيداعات"}).`:`Period: ${cmp.startDate} → ${cmp.endDate} • Net Contributed: ${fmtInt(cmp.netContributed)} EGP`}</div>`}
+        <form id="cf-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end;margin-top:8px">
+          <label class="ctrl-lbl" style="min-width:0"><span>${isAr()?"التاريخ":"Date"}</span><input id="cf-date" type="date" value="${tIso}" required class="font-mono ltr" style="width:100%;box-sizing:border-box" /></label>
+          <label class="ctrl-lbl" style="min-width:0"><span>${isAr()?"النوع":"Type"}</span><select id="cf-type" style="width:100%;box-sizing:border-box"><option value="deposit">${isAr()?"إيداع":"Deposit"}</option><option value="withdrawal">${isAr()?"سحب":"Withdraw"}</option></select></label>
+          <label class="ctrl-lbl" style="min-width:0"><span>${isAr()?"المبلغ (ج.م)":"Amount (EGP)"}</span><input id="cf-amount" type="number" min="1" step="any" placeholder="50000" required class="font-mono ltr" style="width:100%;box-sizing:border-box" /></label>
+          <button type="submit" class="btn-blue btn-sm" style="height:36px">+ ${isAr()?"تسجيل":"Add"}</button>
+        </form>
+        ${cfRows ? `<div style="margin-top:10px;max-height:160px;overflow-y:auto;border:1px solid var(--line2);border-radius:10px">${cfRows}</div>` : ""}
+      </div>`;
+      const eqO = document.getElementById("bm-eq-override");
+      if (eqO) eqO.onchange = (e) => { state.actualEquityOverride = e.target.value === "" ? null : parseFloat(e.target.value); save(LS.state, state); renderPortfolio(); };
+      const cfForm = document.getElementById("cf-form");
+      if (cfForm) cfForm.onsubmit = (e) => {
+        e.preventDefault();
+        const dt = document.getElementById("cf-date").value;
+        const tp = document.getElementById("cf-type").value;
+        const amt = parseFloat(document.getElementById("cf-amount").value);
+        if (!dt || !(amt > 0)) return;
+        cashflows.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, date: dt, type: tp, amount: amt });
+        save(LS.cashflows, cashflows);
+        renderPortfolio();
+        showToast(isAr() ? "تم تسجيل الحركة النقدية" : "Cashflow recorded");
+      };
+      bmEl.querySelectorAll("[data-cfdel]").forEach((b) => {
+        b.onclick = () => { cashflows = cashflows.filter((x) => x.id !== b.dataset.cfdel); save(LS.cashflows, cashflows); renderPortfolio(); };
+      });
+    }
+
+    // Item 6: User-Defined Custom Alerts (price / breakout / unusual volume)
+    const alEl = document.getElementById("journal-alerts");
+    if (alEl) {
+      if (customAlerts.some((a) => a.type === "breakout") && !ohlcRecent && !ohlcLoadTried) {
+        ensureOhlcData(() => { if (state.tab === "journal") renderPortfolio(); });
+      }
+      const rowsHtml = customAlerts.map((a) => {
+        const s = lastResult.allMap[a.ticker] || null;
+        const bars = ohlcRecent?.series?.[a.ticker] || null;
+        const ev = C.evaluateCustomAlert(a, s, bars);
+        const typeLbl = a.type === "price_above" ? (isAr()?"سعر ≥":"Price ≥") : a.type === "price_below" ? (isAr()?"سعر ≤":"Price ≤") : a.type === "breakout" ? (isAr()?"اختراق قمة (يوم)":"Breakout (days)") : (isAr()?"حجم نسبي ≥ x":"RelVol ≥ x");
+        return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:${ev.triggered?"#fef2f2":"var(--surface-soft)"};border:1px solid ${ev.triggered?"#fecaca":"var(--line2)"};font-size:12.5px">
+          <div style="min-width:0;overflow-wrap:anywhere"><strong class="font-mono">${a.ticker}</strong> • <span class="ltr">${typeLbl} <strong class="font-mono">${a.threshold}</strong></span> <span class="muted" style="font-size:11.5px">— <span class="ltr">${isAr()?ev.detailAr:ev.detailEn}</span></span></div>
+          <div class="chip-row">${ev.triggered?`<span class="pill pill-dn" style="font-size:10.5px">🔔 ${isAr()?"متحقق":"Triggered"}</span>`:`<span class="pill pill-slate" style="font-size:10.5px">${ev.available?(isAr()?"بانتظار":"Watching"):na}</span>`}<button class="btn-ghost btn-sm" style="color:var(--dn);padding:2px 6px" data-aldel="${a.id}">✕</button></div>
+        </div>`;
+      }).join("");
+      alEl.innerHTML = `<div class="card" style="padding:18px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+          <div>
+            <strong style="font-size:16px">🔔 ${isAr()?"تنبيهاتي المخصصة (سعر / اختراق / حجم غير عادي)":"My Custom Alerts (Price / Breakout / Volume)"}</strong>
+            <div class="muted" style="font-size:12px">${isAr()?"تُفحص محلياً فوراً عند فتح التطبيق — وللتنبيه أثناء الجلسة عبر تيليجرام، اربط Worker الخاص بك من تبويب «الأدوات».":"Checked in-app on open. Sync to your private Cloudflare Worker in Tools for background Telegram alerts."}</div>
+          </div>
+          <button type="button" class="btn-soft btn-sm" data-tab="data">⚡ ${isAr()?"إعداد Worker":"Worker Setup"}</button>
+        </div>
+        <form id="al-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end;margin-bottom:10px">
+          <label class="ctrl-lbl" style="min-width:0"><span>${isAr()?"الرمز":"Ticker"}</span><input id="al-ticker" list="egx-tickers-dl" placeholder="COMI" required class="font-mono ltr" style="width:100%;box-sizing:border-box" /></label>
+          <label class="ctrl-lbl" style="min-width:0"><span>${isAr()?"نوع التنبيه":"Type"}</span><select id="al-type" style="width:100%;box-sizing:border-box"><option value="price_above">${isAr()?"سعر ≥ (اختراق صاعد)":"Price ≥"}</option><option value="price_below">${isAr()?"سعر ≤ (دعم/وقف)":"Price ≤"}</option><option value="breakout">${isAr()?"اختراق قمة (عدد أيام)":"Breakout N-day high"}</option><option value="volume_spike">${isAr()?"حجم نسبي ≥ (مضاعف)":"Volume Spike ≥ x"}</option></select></label>
+          <label class="ctrl-lbl" style="min-width:0"><span>${isAr()?"القيمة":"Value"}</span><input id="al-thr" type="number" step="any" min="0.001" placeholder="135" required class="font-mono ltr" style="width:100%;box-sizing:border-box" /></label>
+          <button type="submit" class="btn-blue btn-sm" style="height:36px">+ ${isAr()?"إضافة تنبيه":"Add Alert"}</button>
+        </form>
+        <div style="display:flex;flex-direction:column;gap:6px">${rowsHtml || `<div class="muted" style="font-size:12.5px">${isAr()?"لا توجد تنبيهات مخصصة بعد.":"No custom alerts yet."}</div>`}</div>
+      </div>`;
+      const alForm = document.getElementById("al-form");
+      if (alForm) alForm.onsubmit = (e) => {
+        e.preventDefault();
+        const tk = String(document.getElementById("al-ticker").value || "").trim().toUpperCase();
+        const tp = document.getElementById("al-type").value;
+        const thr = parseFloat(document.getElementById("al-thr").value);
+        if (!tk || !(thr > 0)) return;
+        customAlerts.unshift({ id: `${Date.now()}-${tk}`, ticker: tk, type: tp, threshold: thr, createdAt: tIso });
+        save(LS.alerts, customAlerts);
+        renderPortfolio();
+        showToast(isAr() ? `تمت إضافة تنبيه ${tk}` : `Added alert for ${tk}`);
+      };
+      alEl.querySelectorAll("[data-aldel]").forEach((b) => {
+        b.onclick = () => { customAlerts = customAlerts.filter((x) => x.id !== b.dataset.aldel); save(LS.alerts, customAlerts); renderPortfolio(); };
+      });
     }
   }
 
@@ -4305,8 +4814,80 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
 
   const kv = (k, v) => `<div class="kv-row"><span class="kv-k">${k}</span><span class="kv-v ltr">${v}</span></div>`;
 
-  function openDetailModal(s) {
+  // Item 7: Native SVG candlestick chart with dashed Entry / SL / TP1 / TP2 overlay lines
+  function buildTradeOverlaySvg(ticker, bars, overlay) {
+    if (!Array.isArray(bars) || bars.length < 5) {
+      return `<div class="muted" style="font-size:12.5px;padding:18px;text-align:center">${isAr()?"البيانات التاريخية اليومية غير متاحة لهذا السهم بعد.":"Daily candle history unavailable for this ticker."}</div>`;
+    }
+    const vis = bars.slice(-90);
+    const W = 680, H = 250, pL = 12, pR = 68, pT = 18, pB = 26;
+    const cW = W - pL - pR, cH = H - pT - pB;
+    const levels = [
+      overlay?.entry > 0 ? { lbl: overlay.isMyTrade ? "دخول" : "سعر", val: Number(overlay.entry), col: "#2563eb", dash: "5 3" } : null,
+      overlay?.sl > 0 ? { lbl: "SL", val: Number(overlay.sl), col: "#dc2626", dash: "6 3" } : null,
+      overlay?.tp1 > 0 ? { lbl: "TP1", val: Number(overlay.tp1), col: "#16a34a", dash: "5 3" } : null,
+      overlay?.tp2 > 0 ? { lbl: "TP2", val: Number(overlay.tp2), col: "#047857", dash: "3 3" } : null,
+    ].filter(Boolean);
+
+    let lo = Math.min(...vis.map((b) => Number(b[3])));
+    let hi = Math.max(...vis.map((b) => Number(b[2])));
+    levels.forEach((lv) => { if (lv.val > 0) { lo = Math.min(lo, lv.val); hi = Math.max(hi, lv.val); } });
+    const pad = Math.max((hi - lo) * 0.08, hi * 0.015);
+    lo -= pad; hi += pad;
+    const rng = Math.max(hi - lo, 0.001);
+    const yOf = (v) => pT + ((hi - v) / rng) * cH;
+    const step = cW / vis.length;
+    const bw = Math.max(1.8, Math.min(6, step * 0.62));
+
+    const gridYs = [0, 0.25, 0.5, 0.75, 1].map((f) => {
+      const v = hi - f * rng;
+      const y = yOf(v);
+      return `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W - pR}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="0.8"/>
+        <text x="${W - pR + 4}" y="${(y + 3.5).toFixed(1)}" text-anchor="start" font-size="9.5" fill="#64748b" font-family="IBM Plex Mono,monospace">${fmt(v, v < 5 ? 3 : 2)}</text>`;
+    }).join("");
+
+    const candles = vis.map((b, i) => {
+      const o = Number(b[1]), h = Number(b[2]), l = Number(b[3]), c = Number(b[4]);
+      const x = pL + i * step + step / 2;
+      const col = c >= o ? "#16a34a" : "#dc2626";
+      const yTop = yOf(Math.max(o, c)), yBot = yOf(Math.min(o, c));
+      return `<line x1="${x.toFixed(1)}" y1="${yOf(h).toFixed(1)}" x2="${x.toFixed(1)}" y2="${yOf(l).toFixed(1)}" stroke="${col}" stroke-width="1"/>
+        <rect x="${(x - bw / 2).toFixed(1)}" y="${yTop.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.2, yBot - yTop).toFixed(1)}" fill="${col}" rx="0.5"/>`;
+    }).join("");
+
+    const lvLines = levels.map((lv) => {
+      const y = yOf(lv.val);
+      const txt = `${lv.lbl === "دخول" ? "Entry" : lv.lbl === "سعر" ? "Now" : lv.lbl} ${fmt(lv.val, lv.val < 5 ? 3 : 2)}`;
+      const pillW = Math.max(76, txt.length * 6.5 + 12);
+      return `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W - pR}" y2="${y.toFixed(1)}" stroke="${lv.col}" stroke-width="1.6" stroke-dasharray="${lv.dash}"/>
+        <rect x="${pL + 2}" y="${(y - 9).toFixed(1)}" width="${pillW.toFixed(0)}" height="16" rx="4" fill="${lv.col}" opacity="0.94"/>
+        <text x="${(pL + 2 + pillW / 2).toFixed(1)}" y="${(y + 2.5).toFixed(1)}" text-anchor="middle" direction="ltr" font-size="9.5" font-weight="700" fill="#fff" font-family="IBM Plex Mono,monospace">${txt}</text>`;
+    }).join("");
+
+    const dFirst = vis[0][0], dMid = vis[Math.floor(vis.length / 2)][0], dLast = vis[vis.length - 1][0];
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:#fff;direction:ltr" dir="ltr">
+      ${gridYs}
+      ${candles}
+      ${lvLines}
+      <text x="${pL}" y="${H - 7}" text-anchor="start" font-size="9.5" fill="#64748b" font-family="IBM Plex Mono,monospace">${dFirst}</text>
+      <text x="${pL + cW / 2}" y="${H - 7}" text-anchor="middle" font-size="9.5" fill="#64748b" font-family="IBM Plex Mono,monospace">${dMid}</text>
+      <text x="${W - pR}" y="${H - 7}" text-anchor="end" font-size="9.5" fill="#64748b" font-family="IBM Plex Mono,monospace">${dLast}</text>
+    </svg>`;
+  }
+
+  function openDetailModal(s, tradeOverlay) {
     if (!s) return;
+    const myTrade = tradeOverlay || (() => {
+      const jt = journal.find((x) => x.ticker === s.ticker && (C.computePortfolioItem(x, s.close, fees, todayIso()).remainShares > 0));
+      if (!jt) return null;
+      const cc = C.computePortfolioItem(jt, s.close, fees, todayIso());
+      return { isMyTrade: true, entry: cc.avgEntry, sl: jt.sl, tp1: jt.tp1, tp2: jt.tp2 };
+    })();
+    const ov = myTrade || { isMyTrade: false, entry: s.close, sl: s.stopLoss, tp1: s.tp1, tp2: s.tp2 };
+    const ovTitle = ov.isMyTrade
+      ? (isAr() ? `📈 شارت صفقتي على ${s.ticker} (الدخول والوقف والأهداف)` : `📈 My Trade Chart — ${s.ticker}`)
+      : (isAr() ? `📈 شارت ${s.ticker} اليومي (مع مستويات الفرز المقترحة — غير مثبتة الربحية)` : `📈 ${s.ticker} Daily Chart (suggested levels)`);
+
     const tvUrl = `https://s.tradingview.com/widgetembed/?symbol=EGX:${encodeURIComponent(s.ticker)}&interval=D&theme=light&style=1&locale=${isAr()?"ar_AE":"en"}&hide_side_toolbar=1&allow_symbol_change=0&studies=MASimple%40tv-basicstudies&toolbar_bg=rgba(0,0,0,0)`;
     document.getElementById("detail-header").innerHTML = `
       <span class="font-mono" style="font-size:17px;font-weight:800;color:var(--navy)">${s.ticker}</span>
@@ -4318,12 +4899,20 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
     `;
     document.getElementById("detail-body").innerHTML = `
       <div style="border:1px solid var(--line-std);border-radius:14px;overflow:hidden;background:#fff">
-        <iframe src="${tvUrl}" style="width:100%;height:300px;border:0;display:block" loading="lazy" title="Chart ${s.ticker}"></iframe>
+        <div style="padding:8px 12px;background:var(--surface-soft);border-bottom:1px solid var(--line2);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;font-size:12px">
+          <strong>${ovTitle}</strong>
+          <span class="muted">${isAr()?"بيانات يومية مسجّلة (90 جلسة)":"Recorded daily bars (90d)"}</span>
+        </div>
+        <div id="detail-overlay-chart">${ohlcRecent?.series?.[s.ticker] ? buildTradeOverlaySvg(s.ticker, ohlcRecent.series[s.ticker], ov) : `<div class="muted" style="padding:18px;text-align:center;font-size:12.5px">${isAr()?"جاري تحميل الشموع اليومية...":"Loading daily candles..."}</div>`}</div>
       </div>
       <div style="border:1px solid var(--line-std);border-radius:14px;padding:12px;background:var(--surface-soft)">
         <div style="font-size:12px;font-weight:800;margin-bottom:4px">🪜 ${isAr()?"خريطة المستويات السعرية (بدون تداخل)":"Price Ladder (anti-collision)"}</div>
         ${buildLadderSvg(s)}
       </div>
+      <details style="border:1px solid var(--line-std);border-radius:14px;overflow:hidden;background:#fff">
+        <summary style="padding:10px 12px;cursor:pointer;font-size:12.5px;font-weight:700;background:var(--surface-soft)">${isAr()?"عرض شارت TradingView التفاعلي (يتطلب إنترنت)":"Show TradingView interactive widget"}</summary>
+        <iframe src="${tvUrl}" style="width:100%;height:300px;border:0;display:block" loading="lazy" title="Chart ${s.ticker}"></iframe>
+      </details>
       <div class="two-col">
         <div class="card" style="padding:12px 14px">
           <strong style="font-size:12.5px;color:var(--blue)">${isAr()?"أساسي":"Fundamentals"} (${s.fAvailCount}/8)</strong>
@@ -4345,12 +4934,18 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
         </div>
       </div>
       <div class="chip-row">
-        <button class="btn-blue btn-sm" data-act="paper" data-ticker="${s.ticker}">+ ${isAr()?"أضف لمحفظتي":"Add to Portfolio"}</button>
+        <button class="btn-blue btn-sm" data-act="paper" data-ticker="${s.ticker}">+ ${isAr()?"اشتريت / أضف لمحفظتي":"I Bought"}</button>
         <button class="btn-soft btn-sm" data-act="edit" data-ticker="${s.ticker}">✏️ ${isAr()?"تعديل البيانات الأساسية":"Edit fundamentals"}</button>
         <button class="btn-ghost btn-sm" data-open-chart="${s.ticker}">📈 ${isAr()?"فتح في شاشة الشارتات":"Open in Charts"}</button>
       </div>
     `;
     document.getElementById("modal-detail").classList.remove("hidden");
+    if (!ohlcRecent?.series?.[s.ticker]) {
+      ensureOhlcData((d) => {
+        const host = document.getElementById("detail-overlay-chart");
+        if (host) host.innerHTML = buildTradeOverlaySvg(s.ticker, d?.series?.[s.ticker] || null, ov);
+      });
+    }
   }
 
   function openTradeModal(id) {
@@ -4385,11 +4980,34 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
       <div class="card" style="padding:12px;background:var(--surface-soft)">
         <strong style="font-size:12.5px;color:var(--navy)">🎯 ${isAr()?"تعديل الوقف والأهداف (SL / TP1 / TP2)":"Edit SL / TP1 / TP2"}</strong>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">
-          <label class="ctrl-lbl"><span>SL</span><input id="tm-sl" type="number" step="0.01" min="0" value="${item.sl??""}" class="font-mono ltr" /></label>
-          <label class="ctrl-lbl"><span>TP1</span><input id="tm-tp1" type="number" step="0.01" min="0" value="${item.tp1??""}" class="font-mono ltr" /></label>
-          <label class="ctrl-lbl"><span>TP2</span><input id="tm-tp2" type="number" step="0.01" min="0" value="${item.tp2??""}" class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>SL</span><input id="tm-sl" type="number" step="any" min="0" value="${item.sl??""}" class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>TP1</span><input id="tm-tp1" type="number" step="any" min="0" value="${item.tp1??""}" class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>TP2</span><input id="tm-tp2" type="number" step="any" min="0" value="${item.tp2??""}" class="font-mono ltr" /></label>
         </div>
         <button id="tm-save-levels" class="btn-soft btn-sm" style="width:100%;margin-top:8px">${isAr()?"حفظ المستويات":"Save levels"}</button>
+      </div>
+      <div class="card" style="padding:12px;background:var(--surface-soft)">
+        <strong style="font-size:12.5px;color:var(--indigo)">📝 ${isAr()?"سبب الصفقة وخطة الخروج (قبل الشراء)":"Pre-Trade Reason & Exit Plan"}</strong>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+          <label class="ctrl-lbl"><span>${isAr()?"سبب الدخول":"Entry Reason"}</span><input id="tm-reason" type="text" value="${String(item.reason||"").replace(/"/g,"&quot;")}" placeholder="${isAr()?"لماذا اشتريت هذا السهم؟":"Why did you enter?"}" /></label>
+          <label class="ctrl-lbl"><span>${isAr()?"خطة الخروج":"Exit Plan"}</span><input id="tm-exit-plan" type="text" value="${String(item.exitPlan||"").replace(/"/g,"&quot;")}" placeholder="${isAr()?"متى تبيع أو تقلل؟":"When will you exit?"}" /></label>
+          <button id="tm-save-plan" class="btn-soft btn-sm">${isAr()?"حفظ الخطة":"Save Plan"}</button>
+        </div>
+      </div>
+      <div class="card" style="padding:12px;background:var(--surface-soft)">
+        <strong style="font-size:12.5px;color:${calc.status==="closed"?"var(--blue)":"var(--muted)"}">🔎 ${isAr()?"مراجعة ما بعد البيع":"Post-Trade Review"}</strong>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+          <label class="ctrl-lbl"><span>${isAr()?"هل التزمت بالخطة؟":"Followed Plan?"}</span>
+            <select id="tm-followed">
+              <option value="" ${!item.review?.followedPlan?"selected":""}>${isAr()?"— لم تُراجع بعد —":"— Not reviewed —"}</option>
+              <option value="yes" ${item.review?.followedPlan==="yes"?"selected":""}>${isAr()?"نعم — التزام كامل بالخطة":"Yes — fully followed"}</option>
+              <option value="partial" ${item.review?.followedPlan==="partial"?"selected":""}>${isAr()?"جزئياً — عدّلت أثناء الصفقة":"Partially"}</option>
+              <option value="no" ${item.review?.followedPlan==="no"?"selected":""}>${isAr()?"لا — خالفت الوقف/الخطة":"No — broke plan"}</option>
+            </select>
+          </label>
+          <label class="ctrl-lbl"><span>${isAr()?"الدرس المستفاد":"Lesson Learned"}</span><input id="tm-lesson" type="text" value="${String(item.review?.lesson||"").replace(/"/g,"&quot;")}" placeholder="${isAr()?"إيه اللي اتعلمته من الصفقة دي؟":"Key takeaway"}" /></label>
+          <button id="tm-save-review" class="btn-blue btn-sm">${isAr()?"حفظ المراجعة":"Save Review"}</button>
+        </div>
       </div>
       <div class="card" style="padding:12px;background:var(--surface-soft)">
         <strong style="font-size:12.5px;color:var(--amber)">💰 ${isAr()?"تسجيل توزيعات نقدية (ج.م)":"Record Dividend (EGP)"}</strong>
@@ -4410,17 +5028,28 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
       if (!(q > 0 && p > 0)) return showToast(isAr()?"أدخل كمية وسعر صحيح":"Enter positive values");
       item.sells = item.sells || [];
       item.sells.push({ shares: q, price: p, date: todayIso() });
-      if (document.getElementById("tm-be").checked && p > calc.avgEntry * 1.004) item.sl = Number((calc.avgEntry * 1.004).toFixed(2));
+      if (document.getElementById("tm-be").checked && p > calc.avgEntry * 1.004) item.sl = Number((calc.avgEntry * 1.004).toFixed(3));
       save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم تسجيل البيع":"Recorded sell");
     };
     document.getElementById("tm-save-levels").onclick = () => {
       const slV = parseFloat(document.getElementById("tm-sl").value);
       const t1V = parseFloat(document.getElementById("tm-tp1").value);
       const t2V = parseFloat(document.getElementById("tm-tp2").value);
-      item.sl = Number.isFinite(slV) && slV > 0 ? slV : null;
-      item.tp1 = Number.isFinite(t1V) && t1V > 0 ? t1V : null;
-      item.tp2 = Number.isFinite(t2V) && t2V > 0 ? t2V : null;
+      item.sl = Number.isFinite(slV) && slV > 0 ? Number(slV.toFixed(3)) : null;
+      item.tp1 = Number.isFinite(t1V) && t1V > 0 ? Number(t1V.toFixed(3)) : null;
+      item.tp2 = Number.isFinite(t2V) && t2V > 0 ? Number(t2V.toFixed(3)) : null;
       save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم تحديث الوقف والأهداف":"Levels saved");
+    };
+    document.getElementById("tm-save-plan").onclick = () => {
+      item.reason = document.getElementById("tm-reason").value.trim();
+      item.exitPlan = document.getElementById("tm-exit-plan").value.trim();
+      save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم حفظ سبب الصفقة والخطة":"Plan saved");
+    };
+    document.getElementById("tm-save-review").onclick = () => {
+      const fp = document.getElementById("tm-followed").value;
+      const ls = document.getElementById("tm-lesson").value.trim();
+      item.review = (fp || ls) ? { followedPlan: fp || null, lesson: ls, reviewedAt: todayIso() } : null;
+      save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم حفظ مراجعة الصفقة":"Review saved");
     };
     document.getElementById("tm-add-div").onclick = () => {
       const d = parseFloat(document.getElementById("tm-div").value);
@@ -4711,7 +5340,7 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
 
   // Backup / Export / CSV Import
   function exportBackup() {
-    const bundle = { version: 3, exportedAt: new Date().toISOString(), state, fees, overrides, journal, tgWatchlist: localStorage.getItem(LS.watchlist) || "" };
+    const bundle = { version: 4, exportedAt: new Date().toISOString(), state, fees, overrides, journal, cashflows, customAlerts, tgWatchlist: localStorage.getItem(LS.watchlist) || "" };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" }));
     a.download = `egx_phoenix_backup_${todayIso()}.json`;
@@ -4809,7 +5438,16 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
 
     const ja = e.target.closest("[data-jact]");
     if (ja) {
-      if (ja.dataset.jact === "manage") openTradeModal(ja.dataset.id);
+      if (ja.dataset.jact === "chart") {
+        const jt = journal.find((x) => x.id === ja.dataset.id);
+        const s = jt ? lastResult.allMap[jt.ticker] : null;
+        if (jt && s) {
+          const cc = C.computePortfolioItem(jt, s.close, fees, todayIso());
+          openDetailModal(s, { isMyTrade: true, entry: cc.avgEntry, sl: jt.sl, tp1: jt.tp1, tp2: jt.tp2 });
+        } else {
+          showToast(isAr() ? "بيانات السهم غير متاحة للرسم" : "Stock data unavailable for chart");
+        }
+      } else if (ja.dataset.jact === "manage") openTradeModal(ja.dataset.id);
       else if (ja.dataset.jact === "del") { journal = journal.filter((x) => x.id !== ja.dataset.id); save(LS.journal, journal); renderAll(); }
       return;
     }
@@ -4896,6 +5534,8 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
     const tp1V = parseFloat(document.getElementById("buy-tp1").value);
     const tp2V = parseFloat(document.getElementById("buy-tp2").value);
     const dt = document.getElementById("buy-date").value || todayIso();
+    const reason = (document.getElementById("buy-reason")?.value || "").trim();
+    const exitPlan = (document.getElementById("buy-exit-plan")?.value || "").trim();
     if (!ticker || !(price > 0) || !(qty > 0)) return showToast(isAr()?"أدخل رمز وسعر وكمية صحيحة":"Enter valid ticker, price & qty");
     journal.unshift({
       id: Date.now() + "-" + ticker + Math.random().toString(36).slice(2, 5),
@@ -4903,14 +5543,19 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
       date: dt,
       mode,
       shares: qty,
-      entryPrice: Number(price.toFixed(2)),
-      lots: [{ shares: qty, price: Number(price.toFixed(2)), date: dt }],
+      entryPrice: Number(price.toFixed(3)),
+      lots: [{ shares: qty, price: Number(price.toFixed(3)), date: dt }],
       sells: [],
       dividends: 0,
-      sl: Number.isFinite(slV) && slV > 0 ? Number(slV.toFixed(2)) : null,
-      tp1: Number.isFinite(tp1V) && tp1V > 0 ? Number(tp1V.toFixed(2)) : null,
-      tp2: Number.isFinite(tp2V) && tp2V > 0 ? Number(tp2V.toFixed(2)) : null,
+      sl: Number.isFinite(slV) && slV > 0 ? Number(slV.toFixed(3)) : null,
+      tp1: Number.isFinite(tp1V) && tp1V > 0 ? Number(tp1V.toFixed(3)) : null,
+      tp2: Number.isFinite(tp2V) && tp2V > 0 ? Number(tp2V.toFixed(3)) : null,
+      reason,
+      exitPlan,
+      review: null,
     });
+    if (document.getElementById("buy-reason")) document.getElementById("buy-reason").value = "";
+    if (document.getElementById("buy-exit-plan")) document.getElementById("buy-exit-plan").value = "";
     save(LS.journal, journal);
     document.getElementById("modal-buy").classList.add("hidden");
     state.tab = "journal";
@@ -4965,6 +5610,8 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
         if (b.fees) { fees = { ...C.DEFAULT_FEES, ...b.fees }; save(LS.fees, fees); }
         if (b.overrides) { overrides = b.overrides; save(LS.overrides, overrides); }
         if (Array.isArray(b.journal)) { journal = b.journal; save(LS.journal, journal); }
+        if (Array.isArray(b.cashflows)) { cashflows = b.cashflows; save(LS.cashflows, cashflows); }
+        if (Array.isArray(b.customAlerts)) { customAlerts = b.customAlerts; save(LS.alerts, customAlerts); }
         if (b.tgWatchlist) { localStorage.setItem(LS.watchlist, b.tgWatchlist); document.getElementById("inp-tg-watchlist").value = b.tgWatchlist; }
         renderAll(); showToast(isAr() ? "✅ تمت استعادة النسخة الاحتياطية" : "✅ Restored");
       } catch { showToast(isAr() ? "❌ ملف غير صالح" : "❌ Invalid file"); }
@@ -4999,6 +5646,88 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
     navigator.clipboard?.writeText(document.getElementById("tg-profile-preview").textContent);
     showToast(isAr() ? "تم نسخ JSON بنجاح" : "Copied JSON");
   };
+
+  // Option A: Private Cloudflare Worker + KV sync (kept strictly in browser localStorage, never GitHub)
+  const wUrlEl = document.getElementById("inp-worker-url");
+  const wTokEl = document.getElementById("inp-worker-token");
+  const wStEl = document.getElementById("worker-sync-status");
+  if (wUrlEl) wUrlEl.value = localStorage.getItem(LS.workerUrl) || "";
+  if (wTokEl) wTokEl.value = localStorage.getItem(LS.workerToken) || "";
+  const saveWorkerCfg = () => {
+    const u = (wUrlEl?.value || "").trim().replace(/\/+$/, "");
+    const t = (wTokEl?.value || "").trim();
+    localStorage.setItem(LS.workerUrl, u);
+    localStorage.setItem(LS.workerToken, t);
+    return { u, t };
+  };
+  if (document.getElementById("btn-save-worker")) {
+    document.getElementById("btn-save-worker").onclick = () => {
+      const { u } = saveWorkerCfg();
+      if (wStEl) wStEl.textContent = u ? (isAr() ? "✅ تم حفظ الرابط والمفتاح محلياً في متصفحك فقط." : "✅ Saved locally.") : (isAr() ? "تم مسح الرابط." : "Cleared URL.");
+    };
+  }
+  if (document.getElementById("btn-clear-worker")) {
+    document.getElementById("btn-clear-worker").onclick = () => {
+      localStorage.removeItem(LS.workerUrl);
+      localStorage.removeItem(LS.workerToken);
+      if (wUrlEl) wUrlEl.value = "";
+      if (wTokEl) wTokEl.value = "";
+      if (wStEl) wStEl.textContent = isAr() ? "تم مسح رابط ومفتاح Worker من هذا المتصفح." : "Cleared Worker credentials.";
+    };
+  }
+  if (document.getElementById("btn-test-worker")) {
+    document.getElementById("btn-test-worker").onclick = async () => {
+      const { u, t } = saveWorkerCfg();
+      if (!u || !t) { if (wStEl) wStEl.textContent = isAr() ? "أدخل رابط Worker والمفتاح السري أولاً." : "Enter Worker URL and token first."; return; }
+      if (wStEl) wStEl.textContent = isAr() ? "جاري اختبار الاتصال..." : "Testing...";
+      try {
+        const res = await fetch(`${u}/status`, { headers: { Authorization: `Bearer ${t}` } });
+        const body = await res.json().catch(() => ({}));
+        if (wStEl) wStEl.textContent = res.ok ? (isAr() ? `✅ متصل بنجاح (${body.alertsCount ?? 0} تنبيه • ${body.positionsCount ?? 0} مركز مفتوح • آخر مزامنة: ${body.updatedAt || "غير متاح"})` : `✅ Connected`) : `❌ HTTP ${res.status}`;
+      } catch (err) {
+        if (wStEl) wStEl.textContent = `❌ ${isAr() ? "تعذر الاتصال بالـ Worker:" : "Connection failed:"} ${err.message}`;
+      }
+    };
+  }
+  if (document.getElementById("btn-sync-worker")) {
+    document.getElementById("btn-sync-worker").onclick = async () => {
+      const { u, t } = saveWorkerCfg();
+      if (!u || !t) { if (wStEl) wStEl.textContent = isAr() ? "أدخل رابط Worker والمفتاح السري أولاً." : "Enter Worker URL and token first."; return; }
+      const openPos = journal
+        .map((it) => ({ it, c: C.computePortfolioItem(it, lastResult.allMap[it.ticker]?.close ?? null, fees, todayIso()) }))
+        .filter((x) => x.c.status === "open")
+        .map(({ it, c }) => ({
+          ticker: it.ticker,
+          mode: it.mode,
+          avgEntry: Number(c.avgEntry.toFixed(3)),
+          remainShares: c.remainShares,
+          sl: it.sl || null,
+          tp1: it.tp1 || null,
+          tp2: it.tp2 || null,
+        }));
+      const payload = {
+        updatedAt: new Date().toISOString(),
+        alerts: customAlerts.map((a) => ({ id: a.id, ticker: a.ticker, type: a.type, threshold: Number(a.threshold) })),
+        positions: openPos,
+        maxOpenRiskPct: Number(state.maxOpenRiskPct ?? 6),
+        capital: Number(state.capital ?? 100000),
+      };
+      if (wStEl) wStEl.textContent = isAr() ? "جاري المزامنة..." : "Syncing...";
+      try {
+        const res = await fetch(`${u}/sync`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` },
+          body: JSON.stringify(payload),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (wStEl) wStEl.textContent = res.ok
+          ? (isAr() ? `✅ تمت المزامنة: ${payload.alerts.length} تنبيه + ${payload.positions.length} صفقة مفتوحة (${body.updatedAt || todayIso()})` : `✅ Synced!`)
+          : `❌ HTTP ${res.status}: ${body.error || "Unauthorized/Error"}`;
+      } catch (err) {
+        if (wStEl) wStEl.textContent = `❌ ${err.message}`;
+      }
+    };
+  }
 
   let deferredPrompt = null;
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; });

@@ -439,10 +439,18 @@
       <div id="journal-open-risk" style="margin-bottom:14px"></div>
       <div id="journal-kpis" class="kpi-grid-5"></div>
       <div id="journal-risk-warnings"></div>
+      <!-- Morning Summary & Upcoming Events (Items 8 & 9) -->
+      <div id="journal-morning" style="margin-bottom:14px"></div>
       <div id="journal-table-wrap" class="tbl-card" style="margin-bottom:16px"></div>
 
       <!-- Personal Performance Analytics (Item 4) -->
-      <div id="journal-analytics"></div>
+      <div id="journal-analytics" style="margin-bottom:16px"></div>
+
+      <!-- Benchmark Comparison vs EGX30 Proxy & T-Bills w/ Deposits/Withdrawals (Item 5) -->
+      <div id="journal-benchmark" style="margin-bottom:16px"></div>
+
+      <!-- User-Defined Custom Alerts (Item 6) -->
+      <div id="journal-alerts" style="margin-bottom:16px"></div>
     </section>
 
     <!-- ================= 8. DATA, BACKUP & TELEGRAM PROFILE ================= -->
@@ -497,6 +505,31 @@
           </div>
         </div>
       </div>
+
+      <div class="card" style="padding:18px;margin-top:16px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+          <h3 style="margin:0;font-size:15.5px;font-weight:800">⚡ مزامنة التنبيهات والملخص الصباحي مع Cloudflare Worker الخاص بك (خيار أ)</h3>
+          <span class="pill pill-blue" style="font-size:11px">مجاني $0/شهر • مفصول عن GitHub</span>
+        </div>
+        <p style="margin:0;font-size:12.5px;color:var(--muted)">لمتابعة <strong>التنبيهات المخصصة (6)</strong> و<strong>تحذيرات الأحداث (8)</strong> و<strong>الملخص الصباحي (9)</strong> عبر تيليجرام والتطبيق مغلق بدون رفع محفظتك على GitHub، أنشئ Worker خاص من مجلد <span class="font-mono ltr">worker/</span> واتبع <span class="font-mono ltr">worker/README_AR.md</span>. الرابط والمفتاح يُحفظان في متصفحك فقط ولا يُصدّران في النسخة الاحتياطية.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+          <label class="ctrl-lbl">
+            <span>رابط Worker الخاص بك</span>
+            <input id="inp-worker-url" type="url" placeholder="https://egx-alerts.yourname.workers.dev" class="font-mono ltr" />
+          </label>
+          <label class="ctrl-lbl">
+            <span>المفتاح السري الشخصي (AUTH_TOKEN)</span>
+            <input id="inp-worker-token" type="password" placeholder="أدخل الرمز السري للـ Worker" class="font-mono ltr" autocomplete="off" />
+          </label>
+        </div>
+        <div class="chip-row">
+          <button id="btn-save-worker" class="btn-soft btn-sm">حفظ الإعدادات محلياً</button>
+          <button id="btn-sync-worker" class="btn-blue btn-sm">🚀 مزامنة القواعد الآن</button>
+          <button id="btn-test-worker" class="btn-ghost btn-sm">اختبار الاتصال /status</button>
+          <button id="btn-clear-worker" class="btn-ghost btn-sm" style="color:var(--dn)">مسح المفتاح</button>
+        </div>
+        <div id="worker-sync-status" style="font-size:12px;color:var(--muted)"></div>
+      </div>
     </section>
 
   </main>
@@ -532,7 +565,7 @@
       </div>
       <div class="foot-bot">
         <span>إخلاء مسؤولية: أداة تحليلية وتعليمية للمساعدة في إدارة المخاطر وليست توصية مالية مرخصة أو دعوة للشراء أو البيع.</span>
-        <span class="font-mono ltr">EGX Phoenix v10 • Local-first Portfolio</span>
+        <span class="font-mono ltr">EGX Phoenix v11 • Local-first Portfolio</span>
       </div>
     </div>
   </footer>
@@ -575,6 +608,8 @@
           <label class="ctrl-lbl"><span>الهدف الأول (TP1)</span><input id="buy-tp1" type="number" step="any" min="0" placeholder="اختياري" class="font-mono ltr" /></label>
           <label class="ctrl-lbl"><span>الهدف الثاني (TP2)</span><input id="buy-tp2" type="number" step="any" min="0" placeholder="اختياري" class="font-mono ltr" /></label>
         </div>
+        <label class="ctrl-lbl"><span>سبب الصفقة قبل الشراء (اختياري ومُوصى به)</span><input id="buy-reason" type="text" placeholder="مثال: ارتداد من دعم 120 بحجم تداول مرتفع" /></label>
+        <label class="ctrl-lbl"><span>خطة الخروج (متى أبيع/أقلّل؟)</span><input id="buy-exit-plan" type="text" placeholder="مثال: بيع 50% عند TP1 ورفع الوقف للتعادل" /></label>
         <datalist id="egx-tickers-dl"></datalist>
         <div id="buy-preview-box" style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--line2);font-size:12.5px"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px">

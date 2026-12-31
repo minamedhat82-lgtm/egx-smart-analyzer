@@ -1168,12 +1168,275 @@
     };
   }
 
+  // Item 5: Fair cashflow-matched comparison vs EGX30 Proxy & T-Bills (Modified Dietz + Equivalent Balance)
+  function _lookupBenchVal(points, targetIso) {
+    if (!Array.isArray(points) || !points.length || !targetIso) return null;
+    if (targetIso < points[0].date) return null; // Never extrapolate before real history!
+    let best = points[0];
+    for (let i = 0; i < points.length; i++) {
+      if (points[i].date <= targetIso) best = points[i];
+      else break;
+    }
+    return best ? Number(best.value) : null;
+  }
+
+  function computeBenchmarkComparison({ currentPortfolioValue, cashflows, benchPoints, tbillAnnualPct = DEFAULT_TBILL_PCT, todayIso }) {
+    const cfs = (Array.isArray(cashflows) ? cashflows : [])
+      .filter((c) => c && c.date && Number(c.amount) > 0 && (c.type === "deposit" || c.type === "withdrawal"))
+      .map((c) => ({ ...c, amount: Number(c.amount), signed: c.type === "deposit" ? Number(c.amount) : -Number(c.amount) }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    if (!cfs.length || currentPortfolioValue === null || currentPortfolioValue === undefined || !Number.isFinite(Number(currentPortfolioValue))) {
+      return {
+        hasData: false,
+        startDate: null,
+        endDate: todayIso || null,
+        daysSpan: 0,
+        totalDeposited: 0,
+        totalWithdrawn: 0,
+        netContributed: 0,
+        currentValue: Number(currentPortfolioValue || 0),
+        myNetGainEgp: null,
+        myReturnPct: null,
+        egx30EquivValue: null,
+        egx30ReturnPct: null,
+        egx30Available: false,
+        egx30UnavailableReason: null,
+        tbillEquivValue: null,
+        tbillReturnPct: null,
+        alphaVsEgx30Pct: null,
+        alphaVsTbillPct: null,
+      };
+    }
+
+    const endDate = todayIso || cfs[cfs.length - 1].date;
+    const startDate = cfs[0].date;
+    const t0 = Date.parse(`${startDate}T00:00:00Z`);
+    const tEnd = Math.max(t0, Date.parse(`${endDate}T00:00:00Z`));
+    const daysSpan = Math.max(1, Math.round((tEnd - t0) / 86400000));
+
+    let totalDeposited = 0;
+    let totalWithdrawn = 0;
+    let weightedCapital = 0;
+    let tbillEquiv = 0;
+    const tbRate = Math.max(0, Number(tbillAnnualPct || 0)) / 100;
+
+    const benchEnd = _lookupBenchVal(benchPoints, endDate);
+    let egx30Available = benchEnd !== null && benchEnd > 0;
+    let egx30UnavailableReason = egx30Available ? null : "no_bench_data";
+    let egx30Equiv = 0;
+
+    for (const cf of cfs) {
+      if (cf.type === "deposit") totalDeposited += cf.amount;
+      else totalWithdrawn += cf.amount;
+
+      const ti = Math.min(tEnd, Math.max(t0, Date.parse(`${cf.date}T00:00:00Z`)));
+      const dRem = Math.max(0, (tEnd - ti) / 86400000);
+      const weight = cf.date === startDate ? 1 : (dRem / daysSpan);
+      weightedCapital += cf.signed * weight;
+
+      // Compound each cashflow in T-Bills from its exact date to endDate
+      tbillEquiv += cf.signed * Math.pow(1 + tbRate, dRem / 365);
+
+      if (egx30Available) {
+        const bv = _lookupBenchVal(benchPoints, cf.date);
+        if (bv === null || !(bv > 0)) {
+          egx30Available = false;
+          egx30UnavailableReason = "date_before_history";
+        } else {
+          egx30Equiv += cf.signed * (benchEnd / bv);
+        }
+      }
+    }
+
+    const netContributed = totalDeposited - totalWithdrawn;
+    const curVal = Number(currentPortfolioValue);
+    const myNetGainEgp = curVal - netContributed;
+    const denom = weightedCapital > 0 ? weightedCapital : (totalDeposited > 0 ? totalDeposited : 0);
+
+    const myReturnPct = denom > 0 ? (myNetGainEgp / denom) * 100 : null;
+    const tbillReturnPct = denom > 0 ? ((tbillEquiv - netContributed) / denom) * 100 : null;
+    const egx30ReturnPct = (egx30Available && denom > 0) ? ((egx30Equiv - netContributed) / denom) * 100 : null;
+
+    return {
+      hasData: true,
+      startDate,
+      endDate,
+      daysSpan,
+      totalDeposited,
+      totalWithdrawn,
+      netContributed,
+      currentValue: curVal,
+      myNetGainEgp,
+      myReturnPct,
+      egx30EquivValue: egx30Available ? egx30Equiv : null,
+      egx30ReturnPct,
+      egx30Available,
+      egx30UnavailableReason,
+      tbillEquivValue: tbillEquiv,
+      tbillReturnPct,
+      alphaVsEgx30Pct: (myReturnPct !== null && egx30ReturnPct !== null) ? (myReturnPct - egx30ReturnPct) : null,
+      alphaVsTbillPct: (myReturnPct !== null && tbillReturnPct !== null) ? (myReturnPct - tbillReturnPct) : null,
+    };
+  }
+
+  // Item 6: Custom user-defined alert evaluator (price, N-day breakout, unusual volume)
+  function evaluateCustomAlert(alert, stock, bars) {
+    if (!alert || !stock || !(stock.close > 0)) {
+      return { triggered: false, available: false, currentValue: null, targetValue: null, detailAr: "بيانات السهم غير متاحة", detailEn: "Stock data unavailable" };
+    }
+    const px = Number(stock.close);
+    const thr = Number(alert.threshold);
+    if (alert.type === "price_above") {
+      const ok = Number.isFinite(thr) && thr > 0;
+      const trig = ok && px >= thr;
+      return { triggered: trig, available: ok, currentValue: px, targetValue: ok ? thr : null, detailAr: ok ? `السعر ${px.toFixed(2)} ${trig ? "≥" : "<"} ${thr.toFixed(2)}` : "حد غير صالح", detailEn: ok ? `Price ${px.toFixed(2)} ${trig ? ">=" : "<"} ${thr.toFixed(2)}` : "Invalid target" };
+    }
+    if (alert.type === "price_below") {
+      const ok = Number.isFinite(thr) && thr > 0;
+      const trig = ok && px <= thr;
+      return { triggered: trig, available: ok, currentValue: px, targetValue: ok ? thr : null, detailAr: ok ? `السعر ${px.toFixed(2)} ${trig ? "≤" : ">"} ${thr.toFixed(2)}` : "حد غير صالح", detailEn: ok ? `Price ${px.toFixed(2)} ${trig ? "<=" : ">"} ${thr.toFixed(2)}` : "Invalid target" };
+    }
+    if (alert.type === "breakout") {
+      const lookback = Math.max(5, Math.min(120, Math.round(thr || 20)));
+      const clean = Array.isArray(bars) ? bars.filter((b) => b && Number(b[2]) > 0) : [];
+      if (clean.length >= Math.min(lookback, 10) + 1) {
+        const win = clean.slice(-(lookback + 1), -1);
+        const hi = Math.max(...win.map((b) => Number(b[2])));
+        const trig = px >= hi;
+        return { triggered: trig, available: true, currentValue: px, targetValue: hi, detailAr: `السعر ${px.toFixed(2)} مقابل قمة ${win.length} جلسة (${hi.toFixed(2)})`, detailEn: `Price ${px.toFixed(2)} vs ${win.length}d high (${hi.toFixed(2)})` };
+      }
+      if (stock.pivotR1 && stock.pivotR1 > 0) {
+        const trig = px >= stock.pivotR1;
+        return { triggered: trig, available: true, currentValue: px, targetValue: stock.pivotR1, detailAr: `السعر ${px.toFixed(2)} مقابل مقاومة R1 (${stock.pivotR1.toFixed(2)})`, detailEn: `Price ${px.toFixed(2)} vs R1 (${stock.pivotR1.toFixed(2)})` };
+      }
+      return { triggered: false, available: false, currentValue: px, targetValue: null, detailAr: "تاريخ السهم غير متاح", detailEn: "History unavailable" };
+    }
+    if (alert.type === "volume_spike") {
+      const mult = Number.isFinite(thr) && thr > 0 ? thr : 2.0;
+      const rv = stock.relVol !== null && stock.relVol !== undefined && Number.isFinite(Number(stock.relVol)) ? Number(stock.relVol) : null;
+      if (rv === null) {
+        return { triggered: false, available: false, currentValue: null, targetValue: mult, detailAr: "الحجم النسبي غير متاح", detailEn: "RelVol unavailable" };
+      }
+      const trig = rv >= mult;
+      return { triggered: trig, available: true, currentValue: rv, targetValue: mult, detailAr: `حجم نسبي ${rv.toFixed(2)}x ${trig ? "≥" : "<"} ${mult.toFixed(1)}x`, detailEn: `RelVol ${rv.toFixed(2)}x ${trig ? ">=" : "<"} ${mult.toFixed(1)}x` };
+    }
+    return { triggered: false, available: false, currentValue: null, targetValue: null, detailAr: "نوع تنبيه غير معروف", detailEn: "Unknown alert type" };
+  }
+
+  // Items 8 & 9: Upcoming events (earnings/corp actions/dividends) & Morning Summary for MY open trades
+  function getPortfolioEventsAndMorningSummary({ openItems, allMap, newsItems, todayIso, daysAhead = 30 }) {
+    const items = Array.isArray(openItems) ? openItems : [];
+    const map = allMap || {};
+    const news = Array.isArray(newsItems) ? newsItems : [];
+    const tMs = todayIso ? Date.parse(`${todayIso}T00:00:00Z`) : Date.now();
+    const events = [];
+    const missingDates = [];
+
+    const proximity = items.map((j) => {
+      const s = map[j.ticker] || null;
+      const cur = Number(j.curPrice || s?.close || 0);
+      const sl = Number(j.sl || 0) > 0 ? Number(j.sl) : null;
+      const distToSlPct = (sl && cur > 0) ? ((cur - sl) / cur) * 100 : null;
+      const breached = sl !== null && cur > 0 && cur <= sl;
+
+      if (s) {
+        if (s.corpActionFlag) {
+          events.push({
+            ticker: j.ticker, kind: "corp_action", severity: "high", date: todayIso,
+            ar: `إجراء رأسمالي/قفزة سعرية مرصودة على ${j.ticker} (مراجعة يدوية قبل أي قرار)`,
+            en: `Corporate action / price cliff flagged on ${j.ticker}`,
+          });
+        }
+        if (s.earningsNextDate && /^\d{4}-\d{2}-\d{2}$/.test(s.earningsNextDate)) {
+          const eMs = Date.parse(`${s.earningsNextDate}T00:00:00Z`);
+          const diffDays = Math.round((eMs - tMs) / 86400000);
+          if (diffDays >= -1 && diffDays <= daysAhead) {
+            events.push({
+              ticker: j.ticker, kind: "earnings", severity: diffDays <= 7 ? "high" : "med", date: s.earningsNextDate, daysUntil: diffDays,
+              ar: `موعد نتائج أعمال تقديري لـ ${j.ticker}: ${s.earningsNextDate} (${diffDays <= 0 ? "اليوم/قريباً" : `بعد ${diffDays} يوم`})`,
+              en: `Estimated earnings for ${j.ticker}: ${s.earningsNextDate} (${diffDays}d)`,
+            });
+          }
+        } else {
+          missingDates.push(j.ticker);
+        }
+        if (s.divYield && Number(s.divYield) >= 5) {
+          events.push({
+            ticker: j.ticker, kind: "dividend", severity: "low", date: null,
+            ar: `${j.ticker} عائد توزيعاته ${Number(s.divYield).toFixed(1)}% (تاريخ الاستحقاق الدقيق غير متاح في المصدر — راجع مباشر/البورصة)`,
+            en: `${j.ticker} div yield ${Number(s.divYield).toFixed(1)}% (exact ex-date unavailable in feed)`,
+          });
+        }
+      } else {
+        missingDates.push(j.ticker);
+      }
+
+      const matchedNews = news.filter((n) => {
+        const tks = Array.isArray(n.tickers) ? n.tickers.map((x) => String(x).toUpperCase()) : [];
+        if (tks.includes(j.ticker)) return true;
+        const title = String(n.title || "");
+        if (s?.nameAr && s.nameAr.length >= 4 && title.includes(s.nameAr.split(" ")[0])) return true;
+        return new RegExp(`\\b${j.ticker}\\b`, "i").test(title);
+      }).slice(0, 3);
+
+      return {
+        ticker: j.ticker,
+        mode: j.mode,
+        remainShares: j.remainShares,
+        curPrice: cur,
+        sl,
+        tp1: Number(j.tp1 || 0) > 0 ? Number(j.tp1) : null,
+        distToSlPct,
+        breached,
+        totalNet: j.totalNet,
+        pnlPct: j.pnlPct,
+        newsCount: matchedNews.length,
+        news: matchedNews,
+      };
+    });
+
+    proximity.sort((a, b) => {
+      if (a.breached !== b.breached) return a.breached ? -1 : 1;
+      if (a.distToSlPct === null && b.distToSlPct === null) return 0;
+      if (a.distToSlPct === null) return 1;
+      if (b.distToSlPct === null) return -1;
+      return a.distToSlPct - b.distToSlPct;
+    });
+
+    events.sort((a, b) => {
+      const ord = { high: 0, med: 1, low: 2 };
+      return (ord[a.severity] ?? 3) - (ord[b.severity] ?? 3);
+    });
+
+    const relatedNews = [];
+    const seen = new Set();
+    proximity.forEach((p) => {
+      p.news.forEach((n) => {
+        const key = n.link || n.title;
+        if (!seen.has(key)) {
+          seen.add(key);
+          relatedNews.push({ ticker: p.ticker, ...n });
+        }
+      });
+    });
+
+    return {
+      openCount: items.length,
+      closestToSl: proximity,
+      events,
+      missingEarningsDateTickers: [...new Set(missingDates)],
+      relatedNews: relatedNews.slice(0, 8),
+    };
+  }
+
   return {
     sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, DEFAULT_BUY_GATE, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS, EGX_HOLIDAYS,
     clamp, normAr, getNormalizedSectorKey, calcThndrFee, getRegimeInfo, isBearMarket, scoreRange,
     isEgxTradingDay, countTradingDaysBetween, addTradingDays, getTradeStatus,
     detectAnomalies, analyzeStock, selectTop5, layoutLadderMarkers, computePortfolioItem,
     analyzePortfolioRisk, computeOpenPortfolioRisk, computeJournalAnalytics,
+    computeBenchmarkComparison, evaluateCustomAlert, getPortfolioEventsAndMorningSummary,
     computeMarketMood, computeMoneyFlow, computeSessionStats,
   };
 });

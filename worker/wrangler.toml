@@ -1,0 +1,23 @@
+name = "egx-private-alerts"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Create your free KV namespace once via:
+#   npx wrangler kv namespace create EGX_KV
+# Then replace the placeholder id below (DO NOT commit any secret tokens!).
+[[kv_namespaces]]
+binding = "EGX_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[vars]
+DATA_BASE_URL = "https://minamedhat82-lgtm.github.io/egx-smart-analyzer"
+ALLOWED_ORIGIN = "https://minamedhat82-lgtm.github.io"
+
+# Free Cloudflare Cron Triggers (Sun-Thu, UTC):
+# - 07:30 UTC (~09:30 Cairo winter / 10:30 summer): Morning Summary & Event Warnings (Items 8 & 9)
+# - Every 15 min 08:00-12:45 UTC (EGX trading hours): Custom Alerts & SL/TP checks (Item 6)
+[triggers]
+crons = [
+  "30 7 * * 0-4",
+  "*/15 8-12 * * 0-4"
+]
