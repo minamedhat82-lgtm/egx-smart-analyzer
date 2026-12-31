@@ -1,17 +1,42 @@
 {
-  "sessionsRecorded": 5,
+  "sessionsRecorded": 6,
   "startDate": "2026-12-24",
-  "latestDate": "2026-12-30",
+  "latestDate": "2026-12-31",
+  "sampleReliable": false,
+  "sampleWarning": "عينة أولية غير دالة إحصائياً (6 جلسات فقط — يلزم ≥ 30 جلسة للحكم). النتائج تشمل تداخل الفترات.",
+  "slippagePctPerLeg": 0.25,
   "summary": {
-    "completedCohorts": 4,
-    "winRatePct": 75.0,
-    "beatEgx30Pct": 25.0,
-    "avgAlphaPct": -0.23
+    "completedCohorts": 5,
+    "winRatePct": 100.0,
+    "beatEgx30Pct": 40.0,
+    "avgAlphaPct": -0.02,
+    "oldestCohortReturnPct": 1.79,
+    "oldestCohortEgx30Pct": 0.86,
+    "oldestCohortAlphaPct": 0.93,
+    "oldestCohortDays": 5
   },
   "cohorts": [
     {
-      "date": "2026-12-30",
+      "date": "2026-12-31",
       "daysHeld": 0,
+      "picks": [
+        "ETEL",
+        "HDBK",
+        "EFID",
+        "AMOC",
+        "COMI"
+      ],
+      "egx30Start": 51197.2,
+      "egx30End": 51197.2,
+      "top5NetPct": 0.0,
+      "egx30Pct": 0.0,
+      "alphaPct": 0.0,
+      "status": "pending",
+      "details": []
+    },
+    {
+      "date": "2026-12-30",
+      "daysHeld": 1,
       "picks": [
         "ETEL",
         "EFID",
@@ -20,16 +45,71 @@
         "ORAS"
       ],
       "egx30Start": 51034.9,
-      "egx30End": 51034.9,
-      "top5NetPct": 0.0,
-      "egx30Pct": 0.0,
-      "alphaPct": 0.0,
-      "status": "pending",
-      "details": []
+      "egx30End": 51197.2,
+      "top5NetPct": 0.5,
+      "egx30Pct": 0.32,
+      "alphaPct": 0.18,
+      "status": "active",
+      "filledCount": 5,
+      "slHits": 0,
+      "tpHits": 0,
+      "waitingCount": 0,
+      "details": [
+        {
+          "ticker": "ETEL",
+          "status": "open",
+          "exitReason": "open",
+          "entry": 148.36,
+          "entryDate": null,
+          "latest": 150.2,
+          "netPct": 0.86,
+          "planMode": "legacy_close"
+        },
+        {
+          "ticker": "EFID",
+          "status": "open",
+          "exitReason": "open",
+          "entry": 22.91,
+          "entryDate": null,
+          "latest": 23.15,
+          "netPct": 0.68,
+          "planMode": "legacy_close"
+        },
+        {
+          "ticker": "HDBK",
+          "status": "open",
+          "exitReason": "open",
+          "entry": 98.49,
+          "entryDate": null,
+          "latest": 101.1,
+          "netPct": 2.27,
+          "planMode": "legacy_close"
+        },
+        {
+          "ticker": "AMOC",
+          "status": "open",
+          "exitReason": "open",
+          "entry": 11.28,
+          "entryDate": null,
+          "latest": 11.28,
+          "netPct": -0.36,
+          "planMode": "legacy_close"
+        },
+        {
+          "ticker": "ORAS",
+          "status": "open",
+          "exitReason": "open",
+          "entry": 731.82,
+          "entryDate": null,
+          "latest": 727.72,
+          "netPct": -0.94,
+          "planMode": "legacy_close"
+        }
+      ]
     },
     {
       "date": "2026-12-29",
-      "daysHeld": 1,
+      "daysHeld": 2,
       "picks": [
         "ETEL",
         "EFID",
@@ -38,47 +118,71 @@
         "COMI"
       ],
       "egx30Start": 50818.3,
-      "egx30End": 51034.9,
-      "top5NetPct": 0.24,
-      "egx30Pct": 0.43,
-      "alphaPct": -0.18,
+      "egx30End": 51197.2,
+      "top5NetPct": 0.69,
+      "egx30Pct": 0.75,
+      "alphaPct": -0.06,
       "status": "active",
+      "filledCount": 5,
+      "slHits": 0,
+      "tpHits": 0,
+      "waitingCount": 0,
       "details": [
         {
           "ticker": "ETEL",
-          "entry": 144.02,
-          "latest": 147.99,
-          "netPct": 2.37
+          "status": "open",
+          "exitReason": "open",
+          "entry": 144.38,
+          "entryDate": null,
+          "latest": 150.2,
+          "netPct": 3.64,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "EFID",
-          "entry": 22.57,
-          "latest": 22.85,
-          "netPct": 0.86
+          "status": "open",
+          "exitReason": "open",
+          "entry": 22.63,
+          "entryDate": null,
+          "latest": 23.15,
+          "netPct": 1.93,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "AMOC",
-          "entry": 11.22,
-          "latest": 11.25,
-          "netPct": -0.11
+          "status": "open",
+          "exitReason": "open",
+          "entry": 11.25,
+          "entryDate": null,
+          "latest": 11.28,
+          "netPct": -0.1,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "ETRS",
-          "entry": 11.47,
-          "latest": 11.41,
-          "netPct": -0.9
+          "status": "open",
+          "exitReason": "open",
+          "entry": 11.5,
+          "entryDate": null,
+          "latest": 11.37,
+          "netPct": -1.49,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "COMI",
-          "entry": 128.0,
-          "latest": 127.21,
-          "netPct": -0.99
+          "status": "open",
+          "exitReason": "open",
+          "entry": 128.32,
+          "entryDate": null,
+          "latest": 128.11,
+          "netPct": -0.54,
+          "planMode": "legacy_close"
         }
       ]
     },
     {
       "date": "2026-12-28",
-      "daysHeld": 2,
+      "daysHeld": 3,
       "picks": [
         "ETEL",
         "EFID",
@@ -87,47 +191,71 @@
         "AMOC"
       ],
       "egx30Start": 50669.4,
-      "egx30End": 51034.9,
-      "top5NetPct": -0.15,
-      "egx30Pct": 0.72,
-      "alphaPct": -0.87,
+      "egx30End": 51197.2,
+      "top5NetPct": 0.1,
+      "egx30Pct": 1.04,
+      "alphaPct": -0.95,
       "status": "active",
+      "filledCount": 5,
+      "slHits": 0,
+      "tpHits": 0,
+      "waitingCount": 0,
       "details": [
         {
           "ticker": "ETEL",
-          "entry": 143.51,
-          "latest": 147.99,
-          "netPct": 2.73
+          "status": "open",
+          "exitReason": "open",
+          "entry": 143.87,
+          "entryDate": null,
+          "latest": 150.2,
+          "netPct": 4.01,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "EFID",
-          "entry": 22.75,
-          "latest": 22.85,
-          "netPct": 0.06
+          "status": "open",
+          "exitReason": "open",
+          "entry": 22.81,
+          "entryDate": null,
+          "latest": 23.15,
+          "netPct": 1.12,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "ETRS",
-          "entry": 11.56,
-          "latest": 11.41,
-          "netPct": -1.67
+          "status": "open",
+          "exitReason": "open",
+          "entry": 11.59,
+          "entryDate": null,
+          "latest": 11.37,
+          "netPct": -2.26,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "ORAS",
-          "entry": 740.8,
-          "latest": 730.0,
-          "netPct": -1.83
+          "status": "open",
+          "exitReason": "open",
+          "entry": 742.65,
+          "entryDate": null,
+          "latest": 727.72,
+          "netPct": -2.38,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "AMOC",
-          "entry": 11.21,
-          "latest": 11.25,
-          "netPct": -0.02
+          "status": "open",
+          "exitReason": "open",
+          "entry": 11.24,
+          "entryDate": null,
+          "latest": 11.28,
+          "netPct": -0.01,
+          "planMode": "legacy_close"
         }
       ]
     },
     {
       "date": "2026-12-27",
-      "daysHeld": 3,
+      "daysHeld": 4,
       "picks": [
         "ETEL",
         "EFID",
@@ -136,47 +264,71 @@
         "AMOC"
       ],
       "egx30Start": 50716.6,
-      "egx30End": 51034.9,
-      "top5NetPct": 0.5,
-      "egx30Pct": 0.63,
-      "alphaPct": -0.13,
+      "egx30End": 51197.2,
+      "top5NetPct": 0.75,
+      "egx30Pct": 0.95,
+      "alphaPct": -0.2,
       "status": "active",
+      "filledCount": 5,
+      "slHits": 0,
+      "tpHits": 0,
+      "waitingCount": 0,
       "details": [
         {
           "ticker": "ETEL",
-          "entry": 143.02,
-          "latest": 147.99,
-          "netPct": 3.08
+          "status": "open",
+          "exitReason": "open",
+          "entry": 143.38,
+          "entryDate": null,
+          "latest": 150.2,
+          "netPct": 4.36,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "EFID",
-          "entry": 22.15,
-          "latest": 22.85,
-          "netPct": 2.77
+          "status": "open",
+          "exitReason": "open",
+          "entry": 22.21,
+          "entryDate": null,
+          "latest": 23.15,
+          "netPct": 3.86,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "ORAS",
-          "entry": 738.0,
-          "latest": 730.0,
-          "netPct": -1.46
+          "status": "open",
+          "exitReason": "open",
+          "entry": 739.84,
+          "entryDate": null,
+          "latest": 727.72,
+          "netPct": -2.01,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "ETRS",
-          "entry": 11.52,
-          "latest": 11.41,
-          "netPct": -1.33
+          "status": "open",
+          "exitReason": "open",
+          "entry": 11.55,
+          "entryDate": null,
+          "latest": 11.37,
+          "netPct": -1.92,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "AMOC",
-          "entry": 11.27,
-          "latest": 11.25,
-          "netPct": -0.56
+          "status": "open",
+          "exitReason": "open",
+          "entry": 11.3,
+          "entryDate": null,
+          "latest": 11.28,
+          "netPct": -0.54,
+          "planMode": "legacy_close"
         }
       ]
     },
     {
       "date": "2026-12-24",
-      "daysHeld": 4,
+      "daysHeld": 5,
       "picks": [
         "ETEL",
         "EFID",
@@ -185,41 +337,65 @@
         "HDBK"
       ],
       "egx30Start": 50760.8,
-      "egx30End": 51034.9,
-      "top5NetPct": 0.81,
-      "egx30Pct": 0.54,
-      "alphaPct": 0.27,
+      "egx30End": 51197.2,
+      "top5NetPct": 1.79,
+      "egx30Pct": 0.86,
+      "alphaPct": 0.93,
       "status": "active",
+      "filledCount": 5,
+      "slHits": 0,
+      "tpHits": 0,
+      "waitingCount": 0,
       "details": [
         {
           "ticker": "ETEL",
-          "entry": 144.85,
-          "latest": 147.99,
-          "netPct": 1.78
+          "status": "open",
+          "exitReason": "open",
+          "entry": 145.21,
+          "entryDate": null,
+          "latest": 150.2,
+          "netPct": 3.04,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "EFID",
-          "entry": 22.14,
-          "latest": 22.85,
-          "netPct": 2.82
+          "status": "open",
+          "exitReason": "open",
+          "entry": 22.2,
+          "entryDate": null,
+          "latest": 23.15,
+          "netPct": 3.91,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "ETRS",
-          "entry": 11.44,
-          "latest": 11.41,
-          "netPct": -0.64
+          "status": "open",
+          "exitReason": "open",
+          "entry": 11.47,
+          "entryDate": null,
+          "latest": 11.37,
+          "netPct": -1.24,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "COMI",
-          "entry": 127.75,
-          "latest": 127.21,
-          "netPct": -0.8
+          "status": "open",
+          "exitReason": "open",
+          "entry": 128.07,
+          "entryDate": null,
+          "latest": 128.11,
+          "netPct": -0.35,
+          "planMode": "legacy_close"
         },
         {
           "ticker": "HDBK",
-          "entry": 97.0,
-          "latest": 98.24,
-          "netPct": 0.89
+          "status": "open",
+          "exitReason": "open",
+          "entry": 97.24,
+          "entryDate": null,
+          "latest": 101.1,
+          "netPct": 3.57,
+          "planMode": "legacy_close"
         }
       ]
     }
@@ -244,6 +420,10 @@
     {
       "date": "2026-12-30",
       "close": 51034.9
+    },
+    {
+      "date": "2026-12-31",
+      "close": 51197.2
     }
   ]
 }

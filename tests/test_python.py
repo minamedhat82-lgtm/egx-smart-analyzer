@@ -106,10 +106,59 @@ class TestTrackRecord(unittest.TestCase):
             self.assertEqual(res["summary"]["completedCohorts"], 1)
             active = [c for c in res["cohorts"] if c["status"] == "active"][0]
             self.assertAlmostEqual(active["egx30Pct"], 1.0, places=2)
-            # +5% gross minus ~0.36% round-trip Thndr fees = ~4.62% net
-            self.assertGreater(active["top5NetPct"], 4.4)
-            self.assertLess(active["top5NetPct"], 4.8)
-            self.assertGreater(active["alphaPct"], 3.4)
+            # +5% gross minus 0.25% entry slippage and ~0.36% round-trip Thndr fees = ~4.36% net
+            self.assertGreater(active["top5NetPct"], 4.2)
+            self.assertLess(active["top5NetPct"], 4.6)
+            self.assertGreater(active["alphaPct"], 3.2)
+            self.assertFalse(res["sampleReliable"])
+            self.assertTrue(res["sampleWarning"])
+
+    def test_replay_plan_pick_sl_tp_and_wait(self):
+        pick = {"ticker": "COMI", "close": 100.0, "entryLow": 98.0, "entryHigh": 100.0, "sl": 94.0, "tp1": 108.0}
+        # Never traded inside entry zone -> WAIT
+        r_wait = tr.replay_plan_pick(pick, [{"date": "2026-12-28", "ohlc": {"COMI": [103, 105, 102, 104]}, "prices": {"COMI": 104}}])
+        self.assertEqual(r_wait["status"], "waiting_entry")
+        self.assertEqual(r_wait["exitReason"], "WAIT")
+        # Enters at 99 then hits SL on next day
+        r_sl = tr.replay_plan_pick(pick, [
+            {"date": "2026-12-28", "ohlc": {"COMI": [99, 101, 98.5, 100]}, "prices": {"COMI": 100}},
+            {"date": "2026-12-29", "ohlc": {"COMI": [98, 98.5, 93.5, 94]}, "prices": {"COMI": 94}},
+        ])
+        self.assertEqual(r_sl["status"], "closed")
+        self.assertEqual(r_sl["exitReason"], "SL")
+        self.assertLess(r_sl["netPct"], -5.0)
+        # Enters at 99 then hits TP1 on next day
+        r_tp = tr.replay_plan_pick(pick, [
+            {"date": "2026-12-28", "ohlc": {"COMI": [99, 101, 98.5, 100]}, "prices": {"COMI": 100}},
+            {"date": "2026-12-29", "ohlc": {"COMI": [101, 109, 100, 108.5]}, "prices": {"COMI": 108.5}},
+        ])
+        self.assertEqual(r_tp["status"], "closed")
+        self.assertEqual(r_tp["exitReason"], "TP1")
+        self.assertGreater(r_tp["netPct"], 7.5)
+
+    def test_daily_report_excludes_corp_action_stocks(self):
+        snap = json.loads(json.dumps(dr.load_json(os.path.join(ROOT, "data", "latest.json")))) if hasattr(dr, "load_json") else json.load(open(os.path.join(ROOT, "data", "latest.json"), encoding="utf-8"))
+        # Flag current top candidate's ticker with a synthetic -33% corp action jump
+        snap["stocks"].append({
+            "ticker": "CAFAKE",
+            "nameAr": "سهم إجراء رأسمالي",
+            "nameEn": "Corp Action Co",
+            "currency": "EGP",
+            "indices": ["EGX30"],
+            "avgVal30": 90e6,
+            "close": 1.04,
+            "change": -33.33,
+            "pe": 2.0,
+            "pb": 0.5,
+            "roe": 60.0,
+            "de": 0.1,
+            "netMargin": 40.0,
+            "divYield": 10.0,
+            "corpActionFlag": True,
+        })
+        rep = dr.build_report(snap, None)
+        tickers = [x["ticker"] for x in rep["top5"]]
+        self.assertNotIn("CAFAKE", tickers)
 
 
 if __name__ == "__main__":

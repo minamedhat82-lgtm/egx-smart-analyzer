@@ -44,14 +44,18 @@ def build(out_path=None):
     snap = load_json_safe(os.path.join(ROOT, "data", "latest.json"), {"stocks": [], "benchmark": None})
     rep = load_json_safe(os.path.join(ROOT, "data", "latest_report.json"), {})
     trk = load_json_safe(os.path.join(ROOT, "data", "track_record.json"), {"sessionsRecorded": 0, "cohorts": [], "summary": {}})
+    news = load_json_safe(os.path.join(ROOT, "data", "news.json"), {"items": []})
+    bt = load_json_safe(os.path.join(ROOT, "data", "backtest_report.json"), {"profiles": [], "highCorrPairs": {}})
 
     html = inject_json(html, "egx-snapshot-data", snap)
     html = inject_json(html, "egx-report-data", rep)
     html = inject_json(html, "egx-track-data", trk)
+    html = inject_json(html, "egx-news-data", news)
+    html = inject_json(html, "egx-backtest-data", bt)
 
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(html)
-    print(f"Built {out_path} ({len(html):,} bytes | {len(snap.get('stocks', []))} stocks | track sessions: {trk.get('sessionsRecorded', 0)})")
+    print(f"Built {out_path} ({len(html):,} bytes | {len(snap.get('stocks', []))} stocks | track: {trk.get('sessionsRecorded', 0)} | news: {len(news.get('items', []))} | bt: {bt.get('universeCount', 0)})")
 
 
 if __name__ == "__main__":

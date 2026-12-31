@@ -413,6 +413,8 @@
       </div>
       <div id="daily-report-body"></div>
       <div id="track-record-body" style="margin-top:16px"></div>
+      <div id="backtest-body" style="margin-top:16px"></div>
+      <div id="news-body" style="margin-top:16px"></div>
     </section>
 
     <!-- ================= 7. PORTFOLIO / JOURNAL (DCA, PARTIAL, T+2) ================= -->
@@ -421,7 +423,7 @@
         <div>
           <div class="breadcrumb"><button data-tab="home">الرئيسية</button><span>›</span><span data-i18n="navJournal">محفظتي</span></div>
           <h1 data-i18n="jTitle">محفظتي وصفقاتي</h1>
-          <p data-i18n="jSub">متابعة الصفقات الفعلية والورقية، التعزيز (DCA)، البيع الجزئي، التوزيعات، والتسوية بنظام T+2.</p>
+          <p data-i18n="jSub">متابعة الصفقات الفعلية والورقية، التعزيز (DCA)، البيع الجزئي، التوزيعات، والتسوية بنظام T+2 (أيام تداول حقيقية فقط).</p>
         </div>
         <div class="chip-row">
           <button id="btn-add-top5-journal" class="btn-blue">+ <span data-i18n="addTop5">إضافة أفضل 5</span></button>
@@ -429,6 +431,7 @@
         </div>
       </div>
       <div id="journal-kpis" class="kpi-grid-5"></div>
+      <div id="journal-risk-warnings"></div>
       <div id="journal-table-wrap" class="tbl-card"></div>
     </section>
 
@@ -609,6 +612,8 @@
   <script id="egx-snapshot-data" type="application/json">{}</script>
   <script id="egx-report-data" type="application/json">{}</script>
   <script id="egx-track-data" type="application/json">{}</script>
+  <script id="egx-news-data" type="application/json">{}</script>
+  <script id="egx-backtest-data" type="application/json">{}</script>
   <script>/*__INLINE_CORE__*/</script>
   <script>/*__INLINE_APP__*/</script>
 </body>

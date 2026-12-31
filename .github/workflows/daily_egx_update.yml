@@ -64,7 +64,10 @@ jobs:
             --send-telegram \
             $EXTRA_FLAGS
 
-      - name: Rebuild self-contained index.html with fresh snapshot, report & track record
+      - name: Fetch latest Arabic EGX disclosures & corporate news
+        run: python3 scripts/fetch_news.py data/news.json || true
+
+      - name: Rebuild self-contained index.html with fresh snapshot, report, track record & news
         run: python3 scripts/build_app.py
 
       - name: Commit & push updated snapshot, report, track record & app

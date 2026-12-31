@@ -20,6 +20,51 @@
   const DEFAULT_TBILL_PCT = 26.26;
   const FUND_KEYS = ["pe", "pb", "roe", "de", "netMargin", "divYield", "netIncomeGrowth", "revGrowth"];
 
+  // Official Egypt/EGX holidays matching scripts/egx_metadata.py
+  const EGX_HOLIDAYS = new Set([
+    "2027-01-01", "2027-01-07", "2027-01-25", "2027-01-28",
+    "2027-03-09", "2027-03-10", "2027-03-11", "2027-04-25",
+    "2027-05-03", "2027-05-16", "2027-05-17", "2027-05-18",
+    "2027-05-19", "2027-06-06", "2027-06-07", "2027-06-30",
+    "2027-07-01", "2027-08-15", "2027-10-06", "2027-10-07",
+  ]);
+
+  function isEgxTradingDay(dateIso) {
+    const dt = new Date(dateIso + "T12:00:00Z");
+    if (!Number.isFinite(dt.getTime())) return false;
+    const dow = dt.getUTCDay(); // 0=Sun..4=Thu, 5=Fri, 6=Sat
+    if (dow === 5 || dow === 6) return false;
+    return !EGX_HOLIDAYS.has(dateIso);
+  }
+
+  function nextDayIso(dateIso, step = 1) {
+    const dt = new Date(dateIso + "T12:00:00Z");
+    dt.setUTCDate(dt.getUTCDate() + step);
+    return dt.toISOString().slice(0, 10);
+  }
+
+  // Real EGX trading days elapsed strictly after startIso up to and including endIso
+  function countTradingDaysBetween(startIso, endIso) {
+    if (!startIso || !endIso || endIso <= startIso) return 0;
+    let cur = startIso;
+    let count = 0;
+    for (let guard = 0; guard < 120 && cur < endIso; guard++) {
+      cur = nextDayIso(cur, 1);
+      if (isEgxTradingDay(cur)) count++;
+    }
+    return count;
+  }
+
+  function addTradingDays(startIso, n) {
+    let cur = startIso;
+    let added = 0;
+    for (let guard = 0; guard < 60 && added < n; guard++) {
+      cur = nextDayIso(cur, 1);
+      if (isEgxTradingDay(cur)) added++;
+    }
+    return cur;
+  }
+
   // Official EGX sector overrides (matches scripts/egx_metadata.py)
   const SECTOR_OVERRIDES = {
     ATLC: "nbfs", AIDC: "nbfs", AMIA: "nbfs", CNFN: "nbfs", VALU: "nbfs",
@@ -160,6 +205,9 @@
   function detectAnomalies(s) {
     const flags = [];
     const sec = getNormalizedSectorKey(s);
+    if (s.corpActionFlag || (s.change !== null && s.change !== undefined && Math.abs(s.change) > 20.5)) {
+      flags.push({ code: "corp_action", ar: `تحرك يتجاوز الحد السعري (${s.change}%) — إجراء رأسمالي محتمل (المؤشرات غير معدّلة)`, en: `Exceeds EGX ±20% limit (${s.change}%) — likely corporate action` });
+    }
     if (s.divYield !== null && s.divYield !== undefined && s.divYield > 12) {
       flags.push({ code: "high_div", ar: `توزيع استثنائي مرتفع (${s.divYield}%) — تحقق من استدامته`, en: `High div yield (${s.divYield}%) — verify if one-off` });
     }
@@ -360,12 +408,31 @@
     const stopLoss = Math.max(0.01, entryMid * (1 - stopPct));
     const riskPerShare = Math.max(0.001, entryMid - stopLoss);
 
-    const minTp1 = entryMid + (h === "short" ? 1.6 : h === "long" ? 2.2 : 1.8) * riskPerShare;
-    let tp1 = minTp1;
-    if (s.pivotR1 && s.pivotR1 > entryMid + 1.4 * riskPerShare && s.pivotR1 <= entryMid + 2.5 * riskPerShare) tp1 = s.pivotR1;
-    const minTp2 = Math.max(tp1 + riskPerShare, entryMid + (h === "short" ? 2.6 : h === "long" ? 3.6 : 3.0) * riskPerShare);
-    let tp2 = minTp2;
-    if (s.pivotR2 && s.pivotR2 > tp1 * 1.05 && s.pivotR2 <= entryMid + 4 * riskPerShare) tp2 = Math.max(s.pivotR2, entryMid + 2.5 * riskPerShare);
+    // Real chart-resistance TP1/TP2 (NO synthetic 1.8x R:R inflation!)
+    const rawRes = [s.pivotR1, s.pivotR2, s.bbUpper, s.high52, s.sma200, s.sma50]
+      .filter((v) => v !== null && v !== undefined && Number.isFinite(Number(v)) && Number(v) > entryMid * 1.02)
+      .map(Number)
+      .sort((a, b) => a - b);
+    // Deduplicate levels within 1.5%
+    const resLevels = [];
+    for (const v of rawRes) {
+      if (!resLevels.length || (v - resLevels[resLevels.length - 1]) / resLevels[resLevels.length - 1] >= 0.015) {
+        resLevels.push(v);
+      }
+    }
+    const validTp1 = resLevels.find((v) => v >= entryMid + 0.5 * riskPerShare && v <= entryMid + 4.5 * riskPerShare);
+    let tp1, tp1Source;
+    if (validTp1) {
+      tp1 = validTp1;
+      tp1Source = "resistance";
+    } else {
+      // Blue-sky stock with no overhead resistance within range -> ATR extension labeled explicitly
+      tp1 = entryMid + 2.0 * riskPerShare;
+      tp1Source = "atr_ext";
+    }
+    const validTp2 = resLevels.find((v) => v >= tp1 * 1.03 && v <= entryMid + 6.5 * riskPerShare);
+    const tp2 = validTp2 || (tp1 + 1.5 * riskPerShare);
+    const tp2Source = validTp2 ? "resistance" : "atr_ext";
 
     // Position sizing with Thndr fees
     const reg = getRegimeInfo(benchmark);
@@ -376,7 +443,7 @@
 
     let shares = 0;
     let buyFeeObj = calcThndrFee(0, fees);
-    if (s.currency === "EGP" && entryMid > 0 && riskPerShare > 0) {
+    if (s.currency === "EGP" && entryMid > 0 && riskPerShare > 0 && !s.corpActionFlag) {
       const byRisk = Math.floor(riskBudget / riskPerShare);
       const byCap = Math.floor(maxPosValue / entryMid);
       shares = Math.max(0, Math.min(byRisk, byCap));
@@ -399,8 +466,9 @@
     const allocPct = capital > 0 ? ((orderVal + buyFeeObj.total) / capital) * 100 : 0;
 
     const anomalies = detectAnomalies(s);
+    const tradeStatus = getTradeStatus({ ...s, entryLow, entryHigh, stopLoss, tp1, rr1 });
     const reasons = buildReasons(s, roeExcess, rs1M, rs3M, tbill);
-    const risks = buildRisks(s, fundCoverage, nearSma20Pct, pos52, stopLoss, anomalies, roeExcess);
+    const risks = buildRisks(s, fundCoverage, nearSma20Pct, pos52, stopLoss, anomalies, roeExcess, rr1);
 
     return {
       ...s,
@@ -409,12 +477,34 @@
       fScores, tScores, pos52, roeExcess, rs1M, rs3M, anomalies,
       entryMode, entryLow, entryHigh, entryMid,
       stopLoss, stopPct: stopPct * 100, riskPerShare,
-      tp1, tp2, rr1, rr2,
+      tp1, tp2, tp1Source, tp2Source, rr1, rr2, tradeStatus,
       shares, orderVal, buyFee: buyFeeObj.total, buyFeeObj,
       roundTripFeeEst: buyFeeObj.total + sellFeeTP1.total,
       netLossSL, netProfitTP1, netProfitTP2, allocPct,
       reasons, risks,
     };
+  }
+
+  function getTradeStatus(s) {
+    if (s.corpActionFlag || (s.change !== null && s.change !== undefined && Math.abs(s.change) > 20.5)) {
+      return { code: "invalidated", ar: "اتلغت (إجراء رأسمالي)", en: "Invalidated (Corp Action)", color: "#c81e1e" };
+    }
+    if (s.close <= s.stopLoss) {
+      return { code: "invalidated", ar: "اتلغت (كسر الوقف)", en: "Invalidated (Below SL)", color: "#c81e1e" };
+    }
+    if (s.close >= s.tp1 * 0.97) {
+      return { code: "near_tp", ar: "قرب الهدف TP1", en: "Near TP1", color: "#0e7490" };
+    }
+    if (s.close >= s.entryLow && s.close <= s.entryHigh * 1.005) {
+      if (s.rr1 >= 1.3) {
+        return { code: "buy_now", ar: "اشتري دلوقتي (داخل المنطقة)", en: "Buy Now (In Zone)", color: "#15803d" };
+      }
+      return { code: "wait", ar: `استنى السعر (R:R ضعيف 1:${(s.rr1||0).toFixed(1)})`, en: `Wait (Weak R:R 1:${(s.rr1||0).toFixed(1)})`, color: "#b45309" };
+    }
+    if (s.close > s.entryHigh * 1.005) {
+      return { code: "wait", ar: "استنى تهدئة للمنطقة", en: "Wait for Pullback", color: "#b45309" };
+    }
+    return { code: "wait", ar: "استنى تأكيد ارتداد", en: "Wait for Bounce", color: "#b45309" };
   }
 
   function buildReasons(s, roeExcess, rs1M, rs3M, tbill) {
@@ -461,10 +551,14 @@
     return { ar: ar.slice(0, 5), en: en.slice(0, 5) };
   }
 
-  function buildRisks(s, cov, nearSma20Pct, pos52, stopLoss, anomalies, roeExcess) {
+  function buildRisks(s, cov, nearSma20Pct, pos52, stopLoss, anomalies, roeExcess, rr1) {
     const ar = [], en = [];
     if (anomalies && anomalies.length > 0) {
       anomalies.slice(0, 2).forEach((a) => { ar.push(`بيان يحتاج تحقق: ${a.ar}`); en.push(`Check anomaly: ${a.en}`); });
+    }
+    if (rr1 !== undefined && rr1 !== null && rr1 < 1.3) {
+      ar.push(`العائد للمخاطرة ضعيف نسبياً (1:${rr1.toFixed(1)}) مقارنة بالمقاومة الحقيقية التالية`);
+      en.push(`Relatively weak R:R (1:${rr1.toFixed(1)}) to next real resistance`);
     }
     if (cov < 0.75) {
       ar.push(`بيانات أساسية غير مكتملة (${Math.round(cov * 100)}%) — تم تعديل الدرجة بحذر`);
@@ -544,7 +638,7 @@
     let realizedNet = 0;
     let settledProceeds = 0;
     let unsettledProceeds = 0;
-    const todayMs = Date.parse(todayIso || new Date().toISOString().slice(0, 10));
+    let nextSettleDate = null;
 
     // Moving average cost in time order: a later buy never changes an earlier sale's profit
     const events = [
@@ -566,10 +660,15 @@
       const netProceeds = sold * Number(ev.price || 0) - calcThndrFee(sold * Number(ev.price || 0), fees).total;
       realizedNet += netProceeds - (heldGross + heldFee) * frac;
       held -= sold; heldGross *= 1 - frac; heldFee *= 1 - frac;
-      const sMs = Date.parse(ev.date || todayIso);
-      const diffDays = Number.isFinite(sMs) && Number.isFinite(todayMs) ? Math.floor((todayMs - sMs) / 86400000) : 2;
-      if (fees.isT0 || diffDays >= 2) settledProceeds += netProceeds;
-      else unsettledProceeds += netProceeds;
+      const sDate = String(ev.date || todayIso).slice(0, 10);
+      const tDays = countTradingDaysBetween(sDate, String(todayIso || "").slice(0, 10));
+      if (fees.isT0 || tDays >= 2) {
+        settledProceeds += netProceeds;
+      } else {
+        unsettledProceeds += netProceeds;
+        const sd = addTradingDays(sDate, 2);
+        if (!nextSettleDate || sd < nextSettleDate) nextSettleDate = sd;
+      }
     });
     const avgEntry = held > 0 ? heldGross / held : lastAvg;
 
@@ -600,6 +699,7 @@
       pnlPct,
       settledProceeds,
       unsettledProceeds,
+      nextSettleDate,
       status: remainShares === 0 ? "closed" : "open",
     };
   }
@@ -752,10 +852,44 @@
     };
   }
 
+  // Portfolio sector concentration & real 120-day pairwise correlation warnings
+  function analyzePortfolioRisk(openItems, sectorKeyByTicker, highCorrPairs) {
+    const warnings = [];
+    const totalVal = (openItems || []).reduce((s, x) => s + Math.max(0, (x.remainShares || 0) * (x.curPrice || 0)), 0);
+    if (totalVal <= 0) return warnings;
+
+    const secVals = {};
+    (openItems || []).forEach((x) => {
+      const sk = (sectorKeyByTicker && sectorKeyByTicker[x.ticker]) || "services_retail";
+      secVals[sk] = (secVals[sk] || 0) + Math.max(0, (x.remainShares || 0) * (x.curPrice || 0));
+    });
+    Object.entries(secVals).forEach(([sk, v]) => {
+      const pct = (v / totalVal) * 100;
+      if (pct >= 40 && Object.keys(secVals).length > 1) {
+        const lbl = (SECTOR_LABELS[sk] || { ar: sk, en: sk });
+        warnings.push({ type: "sector", pct: Math.round(pct), sectorKey: sk, ar: `تركّز قطاعي مرتفع: ${lbl.ar} يمثل ${Math.round(pct)}% من المحفظة المفتوحة`, en: `High sector concentration: ${lbl.en} is ${Math.round(pct)}% of open portfolio` });
+      }
+    });
+
+    if (highCorrPairs && typeof highCorrPairs === "object") {
+      const tks = [...new Set((openItems || []).map((x) => x.ticker))];
+      for (let i = 0; i < tks.length; i++) {
+        for (let j = i + 1; j < tks.length; j++) {
+          const r = highCorrPairs[`${tks[i]}:${tks[j]}`] ?? highCorrPairs[`${tks[j]}:${tks[i]}`];
+          if (r && r >= 0.60) {
+            warnings.push({ type: "corr", pair: [tks[i], tks[j]], r, ar: `ارتباط سعري مرتفع: ${tks[i]} و ${tks[j]} يتحركان معاً (معامل ${r.toFixed(2)}) — تنويع أضعف`, en: `High correlation: ${tks[i]} & ${tks[j]} move together (r=${r.toFixed(2)})` });
+          }
+        }
+      }
+    }
+    return warnings;
+  }
+
   return {
-    sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS,
+    sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS, EGX_HOLIDAYS,
     clamp, normAr, getNormalizedSectorKey, calcThndrFee, getRegimeInfo, scoreRange,
+    isEgxTradingDay, countTradingDaysBetween, addTradingDays, getTradeStatus,
     detectAnomalies, analyzeStock, selectTop5, layoutLadderMarkers, computePortfolioItem,
-    computeMarketMood, computeMoneyFlow, computeSessionStats,
+    analyzePortfolioRisk, computeMarketMood, computeMoneyFlow, computeSessionStats,
   };
 });

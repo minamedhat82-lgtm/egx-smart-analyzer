@@ -323,6 +323,8 @@ def eligible_top5(snap, profile):
             continue
         if a["currency"] != "EGP" or a["fundCoverage"] < 0.5 or a["avgVal30"] < min_liq:
             continue
+        if raw.get("corpActionFlag") or (raw.get("change") is not None and abs(raw["change"]) > 20.5):
+            continue
         eligible.append(a)
     eligible.sort(key=lambda x: x["totalScore"], reverse=True)
 
@@ -571,7 +573,18 @@ def update_history_top5(hist_dir, date_str, top5):
         return
     try:
         d = json.load(open(fp, encoding="utf-8"))
-        d["top5"] = [{"ticker": s["ticker"], "close": s["close"], "score": s["totalScore"]} for s in top5]
+        d["top5"] = [
+            {
+                "ticker": s["ticker"],
+                "close": s["close"],
+                "score": s["totalScore"],
+                "entryLow": s.get("entryLow"),
+                "entryHigh": s.get("entryHigh"),
+                "sl": s.get("sl"),
+                "tp1": s.get("tp1"),
+            }
+            for s in top5
+        ]
         with open(fp, "w", encoding="utf-8") as f:
             json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
     except Exception:

@@ -12,6 +12,7 @@
     customSnap: "egx_v1_custom_snap",
     report: "egx_v1_report",
     track: "egx_v1_track",
+    news: "egx_v1_news",
     remote: "egx_v1_remote_base",
     watchlist: "egx_v1_tg_watchlist",
   };
@@ -175,6 +176,12 @@
   const savedTrk = loadRaw(LS.track, null);
   if (savedTrk && (savedTrk.sessionsRecorded || 0) >= (trackRecord.sessionsRecorded || 0)) trackRecord = savedTrk;
 
+  let newsData = readEmbedded("egx-news-data", { items: [] });
+  const savedNews = loadRaw(LS.news, null);
+  if (savedNews && Array.isArray(savedNews.items) && savedNews.items.length > 0 && String(savedNews.generatedAt || "") >= String(newsData.generatedAt || "")) newsData = savedNews;
+  let backtestData = readEmbedded("egx-backtest-data", { profiles: [], highCorrPairs: {} });
+  let newsCat = "ALL";
+
   let lastResult = { all: [], eligible: [], top5: [], allMap: {} };
   let lastSession = null;
   let toastTimer = null;
@@ -286,6 +293,7 @@
       if (state.shariahOnly && !s.shariah) return false;
       if (state.minCov50 && s.fundCoverage < 0.5) return false;
       if (state.minLiqM > 0 && ((s.avgVal30 || 0) / 1e6) < state.minLiqM) return false;
+      if (s.corpActionFlag || (s.change != null && Math.abs(s.change) > 20.5)) return false;
       return true;
     });
 
@@ -864,12 +872,20 @@
     const secCnt = {};
     top5.forEach((s) => { secCnt[sectorLabel(s.sectorKey)] = (secCnt[sectorLabel(s.sectorKey)] || 0) + 1; });
     const warns = Object.entries(secCnt).filter(([, c]) => c >= 2).map(([k, c]) => `${k} (${c})`);
-    document.getElementById("top5-warnings").innerHTML = warns.length
-      ? `<div class="alert-item warn" style="margin-bottom:12px">⚠️ <strong>${isAr() ? "تنبيه تركّز قطاعي:" : "Sector concentration:"}</strong> ${warns.join(" • ")} — ${isAr() ? "يمكنك تفعيل زر «سهم/قطاع فقط» أعلاه." : "Enable '1 / Sector Only' above."}</div>`
+    const diffHtml = ((dailyReport.entered || []).length || (dailyReport.exited || []).length)
+      ? `<div class="alert-item" style="margin-bottom:10px">🔄 <strong>${isAr() ? "إيه اللي اتغير من إمبارح؟" : "Changed since yesterday:"}</strong> ${(dailyReport.entered||[]).length?`<span class="up-txt">🟢 ${isAr()?"دخل:":"In:"} ${dailyReport.entered.join(", ")}</span> `:""}${(dailyReport.exited||[]).length?`<span class="dn-txt">• 🔴 ${isAr()?"خرج:":"Out:"} ${dailyReport.exited.join(", ")}</span>`:""}</div>`
       : "";
+    const corpCount = lastResult.all.filter((x) => x.corpActionFlag).length;
+    const corpBanner = corpCount ? `<div class="alert-item dn" style="margin-bottom:10px">🛑 <strong>${isAr() ? "تنبيه إجراء رأسمالي:" : "Corp action alert:"}</strong> ${corpCount} ${isAr() ? "سهم تجاوز الحد السعري (±20%) وتم استبعاده من الترشيحات لحين تعديل بياناته الفنية." : "stock(s) exceeded ±20% limit and were excluded."}</div>` : "";
+    document.getElementById("top5-warnings").innerHTML = diffHtml + corpBanner + (warns.length
+      ? `<div class="alert-item warn" style="margin-bottom:12px">⚠️ <strong>${isAr() ? "تنبيه تركّز قطاعي:" : "Sector concentration:"}</strong> ${warns.join(" • ")} — ${isAr() ? "يمكنك تفعيل زر «سهم/قطاع فقط» أعلاه." : "Enable '1 / Sector Only' above."}</div>`
+      : "");
 
     document.getElementById("top5-cards").innerHTML = top5.map((s, idx) => {
       const [abg, afg] = avColors(s.ticker);
+      const ts = s.tradeStatus || C.getTradeStatus(s);
+      const tsPill = ts.code === "buy_now" ? "pill-up" : ts.code === "invalidated" ? "pill-dn" : ts.code === "near_tp" ? "pill-blue" : "pill-amber";
+      const tsIco = ts.code === "buy_now" ? "✅" : ts.code === "invalidated" ? "🛑" : ts.code === "near_tp" ? "🎯" : "⏳";
       return `<article class="t5-card fade-in">
         <div class="t5-top">
           <div class="t5-ident">
@@ -879,6 +895,7 @@
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                 <span class="font-mono" style="font-size:16px;font-weight:800;color:var(--navy)">${s.ticker}</span>
                 <strong style="font-size:14.5px">${stockName(s)}</strong>
+                <span class="pill ${tsPill}">${tsIco} ${isAr()?ts.ar:ts.en}</span>
                 ${s.shariah ? `<span class="pill pill-up">☪ ${isAr()?"شرعي":"Shariah"}</span>` : ""}
                 ${s.anomalies?.length ? `<span class="pill pill-warn" title="${s.anomalies.map(a=>a[state.lang]).join(' | ')}">⚠️ ${isAr()?"تحقق":"Check"}</span>` : ""}
               </div>
@@ -886,6 +903,7 @@
                 <span class="pill pill-slate">${sectorLabel(s.sectorKey)}</span>
                 <span class="pill pill-slate">${fxLabel(s.fxExposure)}</span>
                 ${s.rs1M != null ? `<span class="pill ${s.rs1M>=0?"pill-up":"pill-warn"} font-mono ltr">RS1M ${fmtSignedPct(s.rs1M,1)}</span>` : ""}
+                ${s.earningsNextDate ? `<span class="pill pill-indigo font-mono">📅 ${isAr()?"نتائج:":"Earn:"} ${s.earningsNextDate}</span>` : ""}
               </div>
             </div>
           </div>
@@ -905,10 +923,10 @@
             <div style="display:flex;justify-content:space-between"><span class="muted">${isAr()?"فني + RS":"Tech + RS"}</span><span class="font-mono" style="font-weight:800">${s.techScore.toFixed(1)}</span></div>
             <div class="prog-bar"><div class="prog-fill" style="width:${C.clamp(s.techScore,0,100)}%;background:#16a34a"></div></div>
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px;text-align:center">
-              <div style="background:var(--surface-soft);border:1px solid var(--line2);border-radius:9px;padding:5px"><div style="font-size:10.5px" class="muted">P/E</div><div class="font-mono ltr" style="font-weight:800">${s.pe!=null?fmt(s.pe,1):"—"}</div></div>
-              <div style="background:var(--surface-soft);border:1px solid var(--line2);border-radius:9px;padding:5px"><div style="font-size:10.5px" class="muted">ROE</div><div class="font-mono ltr ${s.roeExcess>=0?"up-txt":""}" style="font-weight:800">${s.roe!=null?fmt(s.roe,0)+"%":"—"}</div></div>
-              <div style="background:var(--surface-soft);border:1px solid var(--line2);border-radius:9px;padding:5px"><div style="font-size:10.5px" class="muted">Div</div><div class="font-mono ltr" style="font-weight:800">${s.divYield!=null?fmt(s.divYield,1)+"%":"—"}</div></div>
-              <div style="background:var(--surface-soft);border:1px solid var(--line2);border-radius:9px;padding:5px"><div style="font-size:10.5px" class="muted">RSI</div><div class="font-mono ltr" style="font-weight:800">${s.rsi!=null?fmt(s.rsi,0):"—"}</div></div>
+              <div style="background:var(--surface-soft);border:1px solid var(--line2);border-radius:9px;padding:5px"><div style="font-size:10px" class="muted">P/E ${s.peSource?`<small>(${s.peSource})</small>`:""}</div><div class="font-mono ltr" style="font-weight:800">${s.pe!=null?fmt(s.pe,1):"—"}</div></div>
+              <div style="background:var(--surface-soft);border:1px solid var(--line2);border-radius:9px;padding:5px"><div style="font-size:10px" class="muted">ROE ${s.roeSource?`<small>(${s.roeSource})</small>`:""}</div><div class="font-mono ltr ${s.roeExcess>=0?"up-txt":""}" style="font-weight:800">${s.roe!=null?fmt(s.roe,0)+"%":"—"}</div></div>
+              <div style="background:var(--surface-soft);border:1px solid var(--line2);border-radius:9px;padding:5px"><div style="font-size:10px" class="muted">Div</div><div class="font-mono ltr" style="font-weight:800">${s.divYield!=null?fmt(s.divYield,1)+"%":"—"}</div></div>
+              <div style="background:var(--surface-soft);border:1px solid var(--line2);border-radius:9px;padding:5px"><div style="font-size:10px" class="muted">RSI</div><div class="font-mono ltr" style="font-weight:800">${s.rsi!=null?fmt(s.rsi,0):"—"}</div></div>
             </div>
           </div>
 
@@ -916,8 +934,8 @@
             <div class="t5-lrow">
               <div><div class="muted">${isAr()?"منطقة الدخول":"Entry"}</div><div class="font-mono ltr" style="font-weight:800">${fmt(s.entryLow)}–${fmt(s.entryHigh)}</div></div>
               <div><div class="muted">SL</div><div class="font-mono ltr dn-txt" style="font-weight:800">${fmt(s.stopLoss)} (-${s.stopPct.toFixed(1)}%)</div></div>
-              <div><div class="muted">TP1 / TP2</div><div class="font-mono ltr up-txt" style="font-weight:800">${fmt(s.tp1)} / ${fmt(s.tp2)}</div></div>
-              <div><div class="muted">R:R</div><div class="font-mono ltr" style="font-weight:800">1:${s.rr1.toFixed(1)}</div></div>
+              <div><div class="muted">TP1 (${s.tp1Source==="resistance"?(isAr()?"مقاومة":"Res"):"ATR"}) / TP2</div><div class="font-mono ltr up-txt" style="font-weight:800">${fmt(s.tp1)} / ${fmt(s.tp2)}</div></div>
+              <div><div class="muted">R:R</div><div class="font-mono ltr ${s.rr1<1.3?"dn-txt":""}" style="font-weight:800">1:${s.rr1.toFixed(1)}</div></div>
             </div>
             <div class="t5-lrow t5-lrow-b">
               <div><div class="muted">${isAr()?"الكمية":"Qty"}</div><div class="font-mono" style="font-weight:800;color:var(--blue)">${fmtInt(s.shares)} ${isAr()?"سهم":"sh"}</div></div>
@@ -1022,6 +1040,7 @@
       ["ticker", isAr()?"السهم":"Stock", false],
       ["close", isAr()?"السعر":"Price", true],
       ["change", isAr()?"التغير":"Chg %", true],
+      ["", isAr()?"الحالة":"Status", false],
       ["avgVal30", isAr()?"السيولة":"Turnover", true],
       ["pe", "P/E", true],
       ["roe", "ROE", true],
@@ -1034,6 +1053,9 @@
     document.getElementById("screener-thead").innerHTML = `<tr>${cols.map(([k, l, num]) => `<th class="${num?"num":""}" ${k?`style="cursor:pointer" data-sort="${k}"`:""}>${l}${sk===k?(state.sortDir==="asc"?" ↑":" ↓"):""}</th>`).join("")}</tr>`;
     document.getElementById("screener-tbody").innerHTML = rows.map((s) => {
       const [abg, afg] = avColors(s.ticker);
+      const ts = s.tradeStatus || C.getTradeStatus(s);
+      const tsPill = ts.code === "buy_now" ? "pill-up" : ts.code === "invalidated" ? "pill-dn" : ts.code === "near_tp" ? "pill-blue" : "pill-amber";
+      const tsShort = ts.code === "buy_now" ? (isAr()?"اشتري":"Buy") : ts.code === "invalidated" ? (isAr()?"اتلغت":"Invalid") : ts.code === "near_tp" ? (isAr()?"قرب TP1":"TP1") : (isAr()?"استنى":"Wait");
       return `<tr>
         <td><button style="display:flex;align-items:center;gap:8px;text-align:start" data-act="detail" data-ticker="${s.ticker}">
           <span class="av" style="background:${abg};color:${afg}">${s.ticker.slice(0,2)}</span>
@@ -1041,9 +1063,10 @@
         </button></td>
         <td class="num font-mono ltr"><strong>${fmt(s.close)}</strong></td>
         <td class="num font-mono ltr ${(s.change||0)>=0?"up-txt":"dn-txt"}"><strong>${fmtSignedPct(s.change,2)}</strong></td>
+        <td><span class="pill ${tsPill}" style="font-size:10.5px;white-space:nowrap" title="${isAr()?ts.ar:ts.en}">${tsShort}</span></td>
         <td class="num font-mono ltr">${fmtM(s.avgVal30)}</td>
-        <td class="num font-mono ltr">${s.pe!=null?fmt(s.pe,1):"—"}</td>
-        <td class="num font-mono ltr">${s.roe!=null?fmt(s.roe,0)+"%":"—"}</td>
+        <td class="num font-mono ltr" ${s.peSource?`title="${s.peSource}"`:""}>${s.pe!=null?fmt(s.pe,1):"—"}</td>
+        <td class="num font-mono ltr" ${s.roeSource?`title="${s.roeSource}"`:""}>${s.roe!=null?fmt(s.roe,0)+"%":"—"}</td>
         <td class="num font-mono ltr">${s.divYield!=null?fmt(s.divYield,1)+"%":"—"}</td>
         <td class="num font-mono ltr">${s.rsi!=null?fmt(s.rsi,0):"—"}</td>
         <td class="num font-mono ltr ${(s.rs1M||0)>=0?"up-txt":"dn-txt"}">${fmtSignedPct(s.rs1M,1)}</td>
@@ -1107,14 +1130,14 @@
     </div>`).join("");
   }
 
-  // ================= 6. DAILY REPORT & TRACK RECORD =================
+  // ================= 6. DAILY REPORT, TRACK RECORD, 3Y BACKTEST & NEWS =================
   function renderReportAndTrack() {
     const r = dailyReport;
     document.getElementById("daily-report-body").innerHTML = !r || !r.top5
       ? `<div class="card" style="padding:28px;text-align:center;color:var(--muted)">${isAr()?"لا يوجد تقرير يومي محفوظ بعد.":"No daily report yet."}</div>`
       : `<div class="card" style="padding:18px;margin-bottom:14px">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
-            <div><strong style="font-size:16px">${isAr()?"تقرير الجلسة اليومية":"Daily Session Report"}</strong><div style="font-size:12px;color:var(--muted)">${r.generatedAt} ${r.prevGeneratedAt ? `• ${isAr()?"مقارنة بـ":"vs"} ${r.prevGeneratedAt}` : ""}</div></div>
+            <div><strong style="font-size:16px">${isAr()?"تقرير الجلسة اليومية — إيه اللي اتغير من إمبارح؟":"Daily Session Report — What Changed"}</strong><div style="font-size:12px;color:var(--muted)">${r.generatedAt} ${r.prevGeneratedAt ? `• ${isAr()?"مقارنة بـ":"vs"} ${r.prevGeneratedAt}` : ""}</div></div>
             <div class="chip-row">
               <span class="pill pill-slate font-mono ltr">EGX30 ${r.benchmark?.close} (${fmtSignedPct(r.benchmark?.change,2)})</span>
               ${(r.entered||[]).length?`<span class="pill pill-up">🟢 ${isAr()?"دخل:":"In:"} ${r.entered.join(", ")}</span>`:""}
@@ -1139,19 +1162,109 @@
     const tr = trackRecord || {};
     const sum = tr.summary || {};
     document.getElementById("track-record-body").innerHTML = `<div class="card" style="padding:18px">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
-        <strong style="font-size:16px">📈 ${isAr()?"سجل الأداء الأمامي الحقيقي (ضد EGX30)":"Real Forward Track Record (vs EGX30)"}</strong>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+        <strong style="font-size:16px">📈 ${isAr()?"سجل الأداء الأمامي الحقيقي (محاكاة خطة الدخول والوقف والهدف)":"Real Forward Track Record (Entry / SL / TP Replay)"}</strong>
         <span class="pill pill-slate font-mono">${tr.sessionsRecorded || 0} ${isAr()?"جلسات مسجلة":"sessions"}</span>
       </div>
+      ${tr.sampleWarning ? `<div class="alert-item warn" style="margin-bottom:12px">⚠️ <strong>${isAr()?"تنبيه إحصائي مهم:":"Sample warning:"}</strong> ${tr.sampleWarning}</div>` : ""}
       <div class="kpi-grid-4">
-        <div class="kpi-box"><div class="k-l">${isAr()?"دفعات مقيّمة":"Evaluated"}</div><div class="k-v ltr">${sum.completedCohorts ?? 0}</div></div>
-        <div class="kpi-box"><div class="k-l">${isAr()?"نسبة النجاح":"Win Rate"}</div><div class="k-v ltr">${sum.winRatePct!=null?fmt(sum.winRatePct,1)+"%":"—"}</div></div>
-        <div class="kpi-box"><div class="k-l">${isAr()?"تفوق على EGX30":"Beat EGX30"}</div><div class="k-v ltr">${sum.beatEgx30Pct!=null?fmt(sum.beatEgx30Pct,1)+"%":"—"}</div></div>
-        <div class="kpi-box"><div class="k-l">${isAr()?"متوسط Alpha":"Avg Alpha"}</div><div class="k-v ltr ${(sum.avgAlphaPct||0)>=0?"up-txt":"dn-txt"}">${sum.avgAlphaPct!=null?fmtSignedPct(sum.avgAlphaPct,2):"—"}</div></div>
+        <div class="kpi-box"><div class="k-l">${isAr()?"أقدم دفعة (غير متداخلة)":"Oldest Cohort Net"}</div><div class="k-v ltr ${(sum.oldestCohortReturnPct||0)>=0?"up-txt":"dn-txt"}">${sum.oldestCohortReturnPct!=null?fmtSignedPct(sum.oldestCohortReturnPct,2):"—"}</div><div class="k-s">${sum.oldestCohortDays||0} ${isAr()?"جلسة":"days"}</div></div>
+        <div class="kpi-box"><div class="k-l">${isAr()?"عائد EGX30 نفس الفترة":"EGX30 Same Window"}</div><div class="k-v ltr">${sum.oldestCohortEgx30Pct!=null?fmtSignedPct(sum.oldestCohortEgx30Pct,2):"—"}</div></div>
+        <div class="kpi-box"><div class="k-l">${isAr()?"تفوق فعلي (Alpha)":"Cumulative Alpha"}</div><div class="k-v ltr ${(sum.oldestCohortAlphaPct||0)>=0?"up-txt":"dn-txt"}">${sum.oldestCohortAlphaPct!=null?fmtSignedPct(sum.oldestCohortAlphaPct,2):"—"}</div></div>
+        <div class="kpi-box"><div class="k-l">${isAr()?"تفوق على EGX30 (كل الدفعات)":"Beat EGX30 Rate"}</div><div class="k-v ltr">${sum.beatEgx30Pct!=null?fmt(sum.beatEgx30Pct,1)+"%":"—"}</div></div>
       </div>
-      <div class="tbl-wrap"><table class="egx-tbl"><thead><tr><th>${isAr()?"التاريخ":"Date"}</th><th>${isAr()?"التوب 5":"Top 5"}</th><th class="num">${isAr()?"صافي التوب 5":"Top 5 Net"}</th><th class="num">EGX30</th><th class="num">Alpha</th></tr></thead><tbody>
-        ${(tr.cohorts || []).map((c) => `<tr><td class="font-mono">${c.date}</td><td class="font-mono">${(c.picks||[]).join(", ")}</td><td class="num font-mono ltr ${c.top5NetPct>=0?"up-txt":"dn-txt"}">${c.status==="pending"?"—":fmtSignedPct(c.top5NetPct,2)}</td><td class="num font-mono ltr">${c.status==="pending"?"—":fmtSignedPct(c.egx30Pct,2)}</td><td class="num font-mono ltr ${c.alphaPct>=0?"up-txt":"dn-txt"}">${c.status==="pending"?`<span class="pill pill-slate">${isAr()?"تتبع":"Live"}</span>`:fmtSignedPct(c.alphaPct,2)}</td></tr>`).join("")}
+      <div class="tbl-wrap"><table class="egx-tbl"><thead><tr><th>${isAr()?"التاريخ":"Date"}</th><th>${isAr()?"التوب 5":"Top 5"}</th><th class="num">${isAr()?"صافي الخطة":"Plan Net"}</th><th class="num">EGX30</th><th class="num">Alpha</th><th class="num">${isAr()?"حالة التنفيذ":"Exec"}</th></tr></thead><tbody>
+        ${(tr.cohorts || []).map((c) => `<tr><td class="font-mono">${c.date}</td><td class="font-mono">${(c.picks||[]).join(", ")}</td><td class="num font-mono ltr ${c.top5NetPct>=0?"up-txt":"dn-txt"}">${c.status==="pending"?"—":fmtSignedPct(c.top5NetPct,2)}</td><td class="num font-mono ltr">${c.status==="pending"?"—":fmtSignedPct(c.egx30Pct,2)}</td><td class="num font-mono ltr ${c.alphaPct>=0?"up-txt":"dn-txt"}">${c.status==="pending"?`<span class="pill pill-slate">${isAr()?"تتبع":"Live"}</span>`:fmtSignedPct(c.alphaPct,2)}</td><td class="num font-mono" style="font-size:11px">${c.status==="pending"?"—":`TP:${c.tpHits||0} SL:${c.slHits||0} W:${c.waitingCount||0}`}</td></tr>`).join("")}
       </tbody></table></div>
+    </div>`;
+
+    renderBacktestAndNews();
+  }
+
+  function renderBacktestAndNews() {
+    const bt = backtestData || {};
+    const profs = bt.profiles || [];
+    const eqC = bt.bestEquityCurve || [];
+    const bnC = bt.bestBenchmarkCurve || [];
+    let eqSvg = "";
+    if (eqC.length >= 2 && bnC.length >= 2) {
+      const vals = [...eqC.map(x=>x.value), ...bnC.map(x=>x.value)];
+      const mn = Math.min(...vals), mx = Math.max(...vals), sp = Math.max(1, mx - mn);
+      const W = 680, H = 190, px = 16, py = 18;
+      const xOf = (i, n) => px + (i / (n - 1)) * (W - px * 2);
+      const yOf = (v) => H - py - ((v - mn) / sp) * (H - py * 2);
+      const dEq = eqC.map((p,i)=>`${i?"L":"M"}${xOf(i,eqC.length).toFixed(1)},${yOf(p.value).toFixed(1)}`).join(" ");
+      const dBn = bnC.map((p,i)=>`${i?"L":"M"}${xOf(i,bnC.length).toFixed(1)},${yOf(p.value).toFixed(1)}`).join(" ");
+      eqSvg = `<svg viewBox="0 0 ${W} ${H}" dir="ltr" style="width:100%;height:auto;background:#f8fafd;border:1px solid var(--line2);border-radius:12px;margin-bottom:12px;direction:ltr;unicode-bidi:isolate">
+        <path d="${dBn}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 4"/>
+        <path d="${dEq}" fill="none" stroke="#1e6fd9" stroke-width="2.6" stroke-linecap="round"/>
+        <text x="18" y="16" text-anchor="start" style="direction:ltr;unicode-bidi:isolate" font-size="10.5" font-weight="700" fill="#1e6fd9" font-family="IBM Plex Mono,monospace">● Strategy (net fees+slip)</text>
+        <text x="215" y="16" text-anchor="start" style="direction:ltr;unicode-bidi:isolate" font-size="10.5" font-weight="700" fill="#64748b" font-family="IBM Plex Mono,monospace">-- Equal-Weight EGX (${bt.universeCount} stocks)</text>
+      </svg>`;
+    }
+
+    document.getElementById("backtest-body").innerHTML = profs.length ? `<div class="card" style="padding:18px">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+        <strong style="font-size:16px">🧪 ${isAr()?"الاختبار التاريخي الحقيقي (Yahoo .CA — بالوقف والأهداف والرسوم والانزلاق)":"Real Historical Backtest (SL/TP + Fees + Slippage)"}</strong>
+        <span class="pill pill-indigo font-mono ltr">${bt.startDate} → ${bt.endDate}</span>
+      </div>
+      <div class="alert-item warn" style="margin-bottom:12px">ℹ️ ${bt.limitation || ""}</div>
+      ${eqSvg}
+      <div class="tbl-wrap"><table class="egx-tbl"><thead><tr>
+        <th>${isAr()?"ملف الأوزان":"Weight Profile"}</th><th class="num">${isAr()?"العائد":"Return"}</th>
+        <th class="num">${isAr()?"المعيار":"Bench"}</th><th class="num">Alpha</th>
+        <th class="num">MaxDD</th><th class="num">Win %</th><th class="num">PF</th><th class="num">${isAr()?"صفقات":"Trades"}</th>
+      </tr></thead><tbody>
+        ${profs.map((p) => `<tr style="${p.key===bt.bestProfile?"background:var(--blue-soft)":""}">
+          <td><strong>${isAr()?p.labelAr:p.key}</strong> ${p.key===bt.bestProfile?`<span class="pill pill-blue" style="font-size:10px">${isAr()?"الأفضل":"Best"}</span>`:""}</td>
+          <td class="num font-mono ltr ${p.totalReturnPct>=0?"up-txt":"dn-txt"}"><strong>${fmtSignedPct(p.totalReturnPct,2)}</strong></td>
+          <td class="num font-mono ltr">${fmtSignedPct(p.benchmarkReturnPct,2)}</td>
+          <td class="num font-mono ltr ${p.alphaPct>=0?"up-txt":"dn-txt"}">${fmtSignedPct(p.alphaPct,2)}</td>
+          <td class="num font-mono ltr dn-txt">${fmt(p.maxDrawdownPct,2)}%</td>
+          <td class="num font-mono ltr">${fmt(p.winRatePct,1)}%</td>
+          <td class="num font-mono ltr">${fmt(p.profitFactor,2)}</td>
+          <td class="num font-mono ltr">${p.totalTrades}</td>
+        </tr>`).join("")}
+      </tbody></table></div>
+    </div>` : "";
+
+    // EGX News, Disclosures & Upcoming Earnings Calendar
+    const items = (newsData && newsData.items) || [];
+    const filt = newsCat === "ALL" ? items : items.filter((x) => x.category === newsCat);
+    const catLbl = { earnings: isAr()?"نتائج أعمال":"Earnings", dividend: isAr()?"توزيعات":"Dividend", capital: isAr()?"رأس مال":"Capital", agm: isAr()?"جمعيات":"AGM", disclosure: isAr()?"إفصاح":"Disclosure" };
+    const catPill = { earnings: "pill-up", dividend: "pill-blue", capital: "pill-warn", agm: "pill-indigo", disclosure: "pill-slate" };
+    const upcoming = lastResult.all
+      .filter((s) => s.earningsNextDate && s.earningsNextDate >= todayIso())
+      .sort((a, b) => a.earningsNextDate.localeCompare(b.earningsNextDate))
+      .slice(0, 8);
+
+    document.getElementById("news-body").innerHTML = `<div class="two-col">
+      <div class="card" style="padding:18px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+          <strong style="font-size:16px">📰 ${isAr()?"أخبار الإفصاحات والتوزيعات وزيادات رأس المال":"EGX Disclosures & Corporate News"}</strong>
+          <span class="pill pill-slate font-mono">${items.length}</span>
+        </div>
+        <div class="chip-row" style="margin-bottom:10px" id="news-cat-chips">
+          ${[["ALL",isAr()?"الكل":"All"],["earnings",isAr()?"نتائج":"Earnings"],["dividend",isAr()?"توزيعات":"Dividends"],["capital",isAr()?"رأس مال":"Capital"],["agm",isAr()?"جمعيات":"AGMs"],["disclosure",isAr()?"إفصاح":"Disclosures"]].map(([k,l])=>`<button class="chip-btn ${newsCat===k?"active":""}" data-news-cat="${k}">${l}</button>`).join("")}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto">
+          ${filt.slice(0,20).map((n) => `<a href="${n.link}" target="_blank" rel="noopener" class="ins-item">
+            <div style="min-width:0">
+              <div class="ins-title">${n.title}</div>
+              <div class="ins-date">${n.source} • ${n.publishedAt} ${(n.tickers||[]).length?`• ${n.tickers.join(", ")}`:""}</div>
+            </div>
+            <span class="pill ${catPill[n.category]||"pill-slate"}">${catLbl[n.category]||"خبر"}</span>
+          </a>`).join("") || `<div class="muted" style="padding:14px">${isAr()?"لا توجد أخبار ضمن هذا التصنيف حالياً.":"No items in this category."}</div>`}
+        </div>
+      </div>
+
+      <div class="card" style="padding:18px">
+        <strong style="font-size:16px;display:block;margin-bottom:10px">📅 ${isAr()?"مواعيد نتائج الأعمال القادمة (TradingView)":"Upcoming Earnings Dates"}</strong>
+        ${upcoming.length ? upcoming.map((s) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2);font-size:12.5px">
+          <button style="font-weight:800;color:var(--blue)" class="font-mono" data-act="detail" data-ticker="${s.ticker}">${s.ticker} <span class="muted" style="font-family:var(--font-sans);font-weight:600">${stockName(s)}</span></button>
+          <span class="pill pill-indigo font-mono">${s.earningsNextDate}</span>
+        </div>`).join("") : `<div class="muted" style="font-size:12.5px">${isAr()?"لا توجد مواعيد نتائج مسجلة بعد اليوم.":"No upcoming earnings dates reported."}</div>`}
+      </div>
     </div>`;
   }
 
@@ -1164,15 +1277,23 @@
     const unreal = open.reduce((a, x) => a + x.unrealizedNet, 0);
     const real = enriched.reduce((a, x) => a + x.realizedNet + x.dividends, 0);
     const unsettled = enriched.reduce((a, x) => a + x.unsettledProceeds, 0);
+    const nextSd = enriched.map((x) => x.nextSettleDate).filter(Boolean).sort()[0] || null;
     const wins = closed.filter((x) => x.totalNet > 0).length;
 
     document.getElementById("journal-kpis").innerHTML = `
       <div class="kpi-box"><div class="k-l">${isAr()?"مراكز مفتوحة":"Open"}</div><div class="k-v ltr">${open.length}</div></div>
       <div class="kpi-box"><div class="k-l">${isAr()?"غير محقق":"Unrealized"}</div><div class="k-v ltr ${unreal>=0?"up-txt":"dn-txt"}">${unreal>=0?"+":""}${fmtInt(unreal)}</div></div>
       <div class="kpi-box"><div class="k-l">${isAr()?"محقق + توزيعات":"Realized + Div"}</div><div class="k-v ltr ${real>=0?"up-txt":"dn-txt"}">${real>=0?"+":""}${fmtInt(real)}</div></div>
-      <div class="kpi-box"><div class="k-l">${isAr()?"تحت التسوية (T+2)":"Unsettled (T+2)"}</div><div class="k-v ltr" style="color:var(--blue)">${fmtInt(unsettled)}</div></div>
+      <div class="kpi-box"><div class="k-l">${isAr()?"تحت التسوية (T+2 تداول)":"Unsettled (T+2 EGX)"}</div><div class="k-v ltr" style="color:var(--blue)">${fmtInt(unsettled)}</div>${nextSd?`<div class="k-s font-mono">${isAr()?"يتسوّى:":"Settles:"} ${nextSd}</div>`:""}</div>
       <div class="kpi-box"><div class="k-l">${isAr()?"نسبة النجاح":"Win Rate"}</div><div class="k-v ltr">${closed.length?Math.round((wins/closed.length)*100)+"%":"—"}</div></div>
     `;
+
+    // Sector concentration & real 120-day pairwise correlation warnings
+    const secMap = Object.fromEntries(lastResult.all.map((s) => [s.ticker, s.sectorKey]));
+    const pWarns = C.analyzePortfolioRisk(open, secMap, (backtestData && backtestData.highCorrPairs) || {});
+    document.getElementById("journal-risk-warnings").innerHTML = pWarns.length
+      ? pWarns.map((w) => `<div class="alert-item ${w.type==="sector"?"warn":"dn"}" style="margin-bottom:8px">⚠️ ${isAr()?w.ar:w.en}</div>`).join("")
+      : "";
 
     const wrap = document.getElementById("journal-table-wrap");
     if (!enriched.length) {
@@ -1473,6 +1594,21 @@
     return false;
   }
 
+  function checkPortfolioPriceAlerts() {
+    if (!journal.length) return [];
+    const hits = [];
+    journal.forEach((it) => {
+      const s = lastResult.allMap[it.ticker];
+      if (!s) return;
+      const p = C.computePortfolioItem(it, s.close, fees, todayIso());
+      if (p.status !== "open") return;
+      if (it.sl && s.close <= it.sl) hits.push(isAr() ? `🛑 ${it.ticker} كسر الوقف (${fmt(s.close)})` : `🛑 ${it.ticker} hit SL (${fmt(s.close)})`);
+      else if (it.tp1 && s.close >= it.tp1) hits.push(isAr() ? `🎯 ${it.ticker} وصل TP1 (${fmt(s.close)})` : `🎯 ${it.ticker} hit TP1 (${fmt(s.close)})`);
+      else if (s.close >= s.entryLow && s.close <= s.entryHigh) hits.push(isAr() ? `🟢 ${it.ticker} داخل منطقة الدخول` : `🟢 ${it.ticker} in entry zone`);
+    });
+    return hits;
+  }
+
   async function syncLiveData(manual = false) {
     const btn = document.getElementById("btn-sync-now");
     const icon = document.getElementById("sync-icon");
@@ -1484,18 +1620,23 @@
     const base = getRemoteBase(), bust = `?t=${Date.now()}`;
     const repP = base ? fetch(`${base}data/latest_report.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
     const trkP = base ? fetch(`${base}data/track_record.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
+    const nwsP = base ? fetch(`${base}data/news.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
 
     let done = false;
     if (manual) {
       try {
-        const [live, rep, trk] = await Promise.all([fetchLiveMarket(), repP, trkP]);
+        const [live, rep, trk, nws] = await Promise.all([fetchLiveMarket(), repP, trkP, nwsP]);
         snapshot = live; save(LS.customSnap, snapshot);
         if (rep && rep.top5) { dailyReport = rep; save(LS.report, rep); }
         if (trk && trk.sessionsRecorded) { trackRecord = trk; save(LS.track, trk); }
+        if (nws && Array.isArray(nws.items) && nws.items.length) { newsData = nws; save(LS.news, nws); }
         renderAll();
         const egx = snapshot.benchmark ? `EGX30: ${fmt(snapshot.benchmark.close, 1)}` : "";
         if (statusEl) statusEl.textContent = `✅ ${snapshot.generatedAt} • ${egx}`;
-        showToast(isAr() ? `✅ تحديث مباشر (${snapshot.count} سهم) • ${egx}` : `✅ Live (${snapshot.count}) • ${egx}`);
+        const pAlerts = checkPortfolioPriceAlerts();
+        showToast(pAlerts.length
+          ? `${pAlerts[0]}${pAlerts.length > 1 ? ` (+${pAlerts.length - 1})` : ""}`
+          : (isAr() ? `✅ تحديث مباشر (${snapshot.count} سهم) • ${egx}` : `✅ Live (${snapshot.count}) • ${egx}`));
         done = true;
       } catch {
         showToast(isAr() ? "تعذر الاتصال بـ TradingView — جاري تحميل آخر لقطة" : "TradingView unavailable — loading saved snapshot");
@@ -1503,7 +1644,7 @@
     }
     if (!done && base) {
       try {
-        const [sr, rep, trk] = await Promise.all([fetch(`${base}data/latest.json${bust}`, { cache: "no-store" }), repP, trkP]);
+        const [sr, rep, trk, nws] = await Promise.all([fetch(`${base}data/latest.json${bust}`, { cache: "no-store" }), repP, trkP, nwsP]);
         if (sr && sr.ok) {
           const fresh = C.sanitize(await sr.json());
           if (fresh && Array.isArray(fresh.stocks) && fresh.stocks.length > 0 && (manual || snapTimeMs(fresh) > snapTimeMs(snapshot))) {
@@ -1512,8 +1653,11 @@
         }
         if (rep && rep.top5) { dailyReport = rep; save(LS.report, rep); }
         if (trk && trk.sessionsRecorded) { trackRecord = trk; save(LS.track, trk); }
+        if (nws && Array.isArray(nws.items) && nws.items.length) { newsData = nws; save(LS.news, nws); }
         renderAll();
         if (statusEl) statusEl.textContent = `✅ ${snapshot.generatedAt}`;
+        const pAlerts = checkPortfolioPriceAlerts();
+        if (pAlerts.length) showToast(`${pAlerts[0]}${pAlerts.length > 1 ? ` (+${pAlerts.length - 1})` : ""}`);
       } catch {
         if (statusEl) statusEl.textContent = isAr() ? "وضع عدم الاتصال (النسخة المحفوظة)" : "Offline mode";
       }
@@ -1526,7 +1670,10 @@
         renderAll();
         const egx = snapshot.benchmark ? `EGX30: ${fmt(snapshot.benchmark.close, 1)}` : "";
         if (statusEl) statusEl.textContent = `✅ ${isAr()?"تحديث تلقائي مباشر":"Auto-live"} • ${snapshot.generatedAt} • ${egx}`;
-        showToast(isAr() ? `🔄 تم تحديث أسعار اليوم تلقائياً • ${egx}` : `🔄 Auto-synced live prices • ${egx}`);
+        const pAlerts = checkPortfolioPriceAlerts();
+        showToast(pAlerts.length
+          ? `${pAlerts[0]}${pAlerts.length > 1 ? ` (+${pAlerts.length - 1})` : ""}`
+          : (isAr() ? `🔄 تم تحديث أسعار اليوم تلقائياً • ${egx}` : `🔄 Auto-synced live prices • ${egx}`));
       } catch {}
     }
     restore();
@@ -1610,6 +1757,9 @@
 
     const showB = e.target.closest("#show-tabs .show-tab");
     if (showB) { renderShowcase(showB.dataset.show); return; }
+
+    const nc = e.target.closest("[data-news-cat]");
+    if (nc) { newsCat = nc.dataset.newsCat; renderBacktestAndNews(); return; }
 
     const oc = e.target.closest("[data-open-chart]");
     if (oc) { document.getElementById("modal-detail").classList.add("hidden"); state.chartSym = oc.dataset.openChart; switchTab("charts"); return; }

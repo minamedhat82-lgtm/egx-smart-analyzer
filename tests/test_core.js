@@ -125,7 +125,7 @@ test("layoutLadderMarkers prevents horizontal overlap among close labels", () =>
   }
 });
 
-test("computePortfolioItem handles DCA weighted avg, partial exit, T+2 settlement, and dividends", () => {
+test("computePortfolioItem handles DCA weighted avg, partial exit, REAL EGX T+2 settlement, and dividends", () => {
   const item = {
     ticker: "COMI",
     lots: [
@@ -133,29 +133,95 @@ test("computePortfolioItem handles DCA weighted avg, partial exit, T+2 settlemen
       { shares: 100, price: 100, date: "2026-12-22" },
     ],
     sells: [
-      { shares: 50, price: 110, date: "2026-12-26" }, // 1 day before 2026-12-27 -> unsettled under T+2
-      { shares: 50, price: 120, date: "2026-12-24" }, // 3 days before 2026-12-27 -> settled under T+2
+      { shares: 50, price: 110, date: "2026-12-24" }, // Thu sell -> Sat=0, Sun=1 (NOT settled), Mon 2026-12-28=2 (SETTLED)
+      { shares: 50, price: 120, date: "2026-12-22" }, // Tue sell -> Wed=1, Thu=2 (SETTLED by Thu/Sun)
     ],
     dividends: 250,
   };
-  const res = EGXCore.computePortfolioItem(item, 130, EGXCore.DEFAULT_FEES, "2026-12-27");
-  assert.strictEqual(res.totalBoughtShares, 200);
-  assert.strictEqual(res.totalSoldShares, 100);
-  assert.strictEqual(res.remainShares, 100);
-  approx(res.avgEntry, 90, 0.001);
-  assert.strictEqual(res.status, "open");
-  assert.ok(res.unsettledProceeds > 0, "Recent sell should be unsettled under T+2");
-  assert.ok(res.settledProceeds > 0, "Older sell should be settled under T+2");
-  approx(res.unsettledProceeds, 5500 - EGXCore.calcThndrFee(5500).total, 0.01);
-  approx(res.settledProceeds, 6000 - EGXCore.calcThndrFee(6000).total, 0.01);
-  assert.ok(res.realizedNet > 0);
-  assert.ok(res.unrealizedNet > 0);
-  approx(res.totalNet, res.realizedNet + res.unrealizedNet + 250, 0.01);
+  // On Saturday 2026-12-26, Thursday 2026-12-24 sell MUST STILL BE UNSETTLED (0 trading days elapsed!)
+  const satRes = EGXCore.computePortfolioItem(item, 130, EGXCore.DEFAULT_FEES, "2026-12-26");
+  assert.strictEqual(satRes.totalBoughtShares, 200);
+  assert.strictEqual(satRes.totalSoldShares, 100);
+  assert.strictEqual(satRes.remainShares, 100);
+  approx(satRes.avgEntry, 90, 0.001);
+  assert.strictEqual(satRes.status, "open");
+  approx(satRes.unsettledProceeds, 5500 - EGXCore.calcThndrFee(5500).total, 0.01, "Thu sell unsettled on Sat");
+  approx(satRes.settledProceeds, 6000 - EGXCore.calcThndrFee(6000).total, 0.01, "Tue sell settled on Sat");
+  assert.strictEqual(satRes.nextSettleDate, "2026-12-28");
+
+  // On Sunday 2026-12-27, Thursday sell has only 1 trading day elapsed -> still unsettled
+  const sunRes = EGXCore.computePortfolioItem(item, 130, EGXCore.DEFAULT_FEES, "2026-12-27");
+  approx(sunRes.unsettledProceeds, 5500 - EGXCore.calcThndrFee(5500).total, 0.01, "Thu sell unsettled on Sun");
+
+  // On Monday 2026-12-28, Thursday sell hits T+2 trading days -> SETTLED
+  const monRes = EGXCore.computePortfolioItem(item, 130, EGXCore.DEFAULT_FEES, "2026-12-28");
+  assert.strictEqual(monRes.unsettledProceeds, 0, "Thu sell must settle on Monday");
+  assert.ok(monRes.realizedNet > 0);
+  assert.ok(monRes.unrealizedNet > 0);
+  approx(monRes.totalNet, monRes.realizedNet + monRes.unrealizedNet + 250, 0.01);
 
   // Under T0 mode, all proceeds are settled immediately
-  const resT0 = EGXCore.computePortfolioItem(item, 130, { ...EGXCore.DEFAULT_FEES, isT0: true }, "2026-12-27");
+  const resT0 = EGXCore.computePortfolioItem(item, 130, { ...EGXCore.DEFAULT_FEES, isT0: true }, "2026-12-26");
   assert.strictEqual(resT0.unsettledProceeds, 0);
-  assert.ok(resT0.settledProceeds > res.settledProceeds);
+  assert.ok(resT0.settledProceeds > satRes.settledProceeds);
+});
+
+test("EGX trading-day calendar skips weekends AND official holidays", () => {
+  // 2027-01-06 is Wednesday; 2027-01-07 (Thu) is Coptic Christmas holiday; Fri/Sat weekend; Sun=1, Mon=2
+  assert.strictEqual(EGXCore.addTradingDays("2027-01-06", 2), "2027-01-11");
+  assert.strictEqual(EGXCore.countTradingDaysBetween("2026-12-24", "2026-12-26"), 0);
+  assert.strictEqual(EGXCore.countTradingDaysBetween("2026-12-24", "2026-12-27"), 1);
+  assert.strictEqual(EGXCore.countTradingDaysBetween("2026-12-24", "2026-12-28"), 2);
+});
+
+test("corpActionFlag (e.g. ELEC -33.33%) triggers warning, invalidated status, and 0 shares", () => {
+  const s = {
+    ticker: "ELEC",
+    close: 1.04,
+    change: -33.33,
+    currency: "EGP",
+    avgVal30: 25e6,
+    atr: 0.08,
+    sma20: 1.4,
+    sma50: 1.35,
+    corpActionFlag: true,
+  };
+  const a = EGXCore.analyzeStock(s, { capital: 100000 });
+  assert.ok(a.anomalies.some((x) => x.code === "corp_action"), "Must flag corp_action");
+  assert.strictEqual(a.tradeStatus.code, "invalidated", "Trade status must be invalidated");
+  assert.strictEqual(a.shares, 0, "Position sizing must be 0 during unadjusted corp action");
+});
+
+test("TP1 uses real overhead chart resistance instead of synthetic 1.8x risk", () => {
+  const s = {
+    ticker: "TESTR",
+    close: 100,
+    currency: "EGP",
+    avgVal30: 30e6,
+    atr: 3.0,
+    pivotS1: 96,
+    pivotR1: 107,
+    pivotR2: 118,
+    sma50: 98,
+    sma200: 90,
+  };
+  const a = EGXCore.analyzeStock(s, { capital: 100000 });
+  assert.strictEqual(a.tp1Source, "resistance", "TP1 should come from real resistance");
+  assert.strictEqual(a.tp1, 107, "TP1 should pick real R1 resistance (107)");
+  assert.notStrictEqual(Number(a.rr1.toFixed(2)), 1.8, "R:R should reflect real chart resistance, not fixed 1.8");
+});
+
+test("analyzePortfolioRisk flags sector concentration >= 40% and high pairwise correlation", () => {
+  const open = [
+    { ticker: "COMI", remainShares: 500, curPrice: 120 }, // 60k banking
+    { ticker: "HDBK", remainShares: 200, curPrice: 100 }, // 20k banking (80% total)
+    { ticker: "EFID", remainShares: 1000, curPrice: 20 }, // 20k food
+  ];
+  const secMap = { COMI: "banking", HDBK: "banking", EFID: "food_bev" };
+  const corrPairs = { "COMI:HDBK": 0.74 };
+  const warns = EGXCore.analyzePortfolioRisk(open, secMap, corrPairs);
+  assert.ok(warns.some((w) => w.type === "sector" && w.pct >= 40), "Should warn on 80% banking concentration");
+  assert.ok(warns.some((w) => w.type === "corr" && w.r >= 0.74), "Should warn on COMI:HDBK r=0.74 correlation");
 });
 
 if (!process.exitCode) {

@@ -55,6 +55,10 @@ COLUMNS = [
     "Recommend.All", "Recommend.MA", "Recommend.Other",
     "beta_1_year", "Volatility.D", "relative_volume_10d_calc",
     "price_sales_current", "free_cash_flow_ttm",
+    "net_income", "net_income_fy", "total_revenue", "total_revenue_fy",
+    "net_margin_fy", "return_on_equity_fy",
+    "earnings_release_date", "earnings_release_next_date",
+    "total_assets", "total_debt", "dps_common_stock_prim_issue_fy",
 ]
 
 
@@ -108,6 +112,12 @@ def fetch_usdegp():
 
 def detect_anomalies(s):
     flags = []
+    if s.get("corpActionFlag"):
+        flags.append({
+            "code": "corp_action",
+            "ar": f"تحرك يتجاوز الحد السعري ({s.get('change')}%) — غالباً إجراء رأسمالي (حق اكتتاب/أسهم مجانية/تجزئة). المؤشرات الفنية القديمة غير معدّلة وتُستبعد من الترشيح",
+            "en": f"Move exceeds EGX ±20% limit ({s.get('change')}%) — likely corporate action (rights/bonus/split). Old technicals unadjusted & excluded",
+        })
     if s.get("divYield") is not None and s["divYield"] > 12:
         flags.append({"code": "high_div", "ar": f"توزيع استثنائي مرتفع ({s['divYield']}%) — تحقق من استدامته", "en": f"High div yield ({s['divYield']}%) — verify if one-off"})
     if s.get("pe") is not None and s["pe"] < 0:
@@ -121,6 +131,15 @@ def detect_anomalies(s):
     if s.get("sectorKey") not in ("banks", "nbfs", "distribution", "real_estate") and s.get("de") is not None and s["de"] > 3.0:
         flags.append({"code": "high_de", "ar": f"مديونية مرتفعة جداً (D/E = {s['de']})", "en": f"Very high leverage (D/E = {s['de']})"})
     return flags
+
+
+def unix_to_date(val):
+    if not val or isinstance(val, bool):
+        return None
+    try:
+        return datetime.datetime.fromtimestamp(float(val), datetime.UTC).strftime("%Y-%m-%d")
+    except Exception:
+        return None
 
 
 def normalize_sector_key(sym, sector_en, industry_en):
@@ -235,6 +254,42 @@ def build_snapshot():
         industry_en = d.get("industry") or "Other"
         sec_key = normalize_sector_key(sym, sector_en, industry_en)
 
+        # Transparent FY fundamental recovery when TTM/FQ fields are missing in TradingView
+        mcap = safe_round(d.get("market_cap_basic"), 0)
+        pe_val = safe_round(d.get("price_earnings_ttm"), 2)
+        pe_src = "TTM" if pe_val is not None else None
+        ni_fy = safe_round(d.get("net_income_fy"), 0) or safe_round(d.get("net_income"), 0)
+        if pe_val is None and mcap and ni_fy and ni_fy != 0:
+            calc_pe = mcap / ni_fy
+            if -200 < calc_pe < 300:
+                pe_val = safe_round(calc_pe, 2)
+                pe_src = "FY"
+
+        pb_val = safe_round(d.get("price_book_fq"), 2)
+        roe_val = safe_round(d.get("return_on_equity_fq"), 2)
+        roe_src = "FQ" if roe_val is not None else None
+        if roe_val is None:
+            roe_fy = safe_round(d.get("return_on_equity_fy"), 2)
+            if roe_fy is not None:
+                roe_val = roe_fy
+                roe_src = "FY"
+            elif pb_val and pe_val and pe_val > 0 and pb_val > 0:
+                calc_roe = (pb_val / pe_val) * 100.0
+                if -150 < calc_roe < 250:
+                    roe_val = safe_round(calc_roe, 2)
+                    roe_src = "derived"
+
+        nm_val = safe_round(d.get("net_margin_ttm"), 2)
+        nm_src = "TTM" if nm_val is not None else None
+        if nm_val is None:
+            nm_fy = safe_round(d.get("net_margin_fy"), 2)
+            if nm_fy is not None:
+                nm_val = nm_fy
+                nm_src = "FY"
+
+        chg_val = safe_round(d.get("change"), 2)
+        corp_action = bool(chg_val is not None and abs(chg_val) > 20.5)
+
         stock = {
             "ticker": sym,
             "nameEn": d.get("description") or sym,
@@ -247,25 +302,29 @@ def build_snapshot():
             "sector": sector_en,
             "industry": industry_en,
             "sectorKey": sec_key,
+            "corpActionFlag": corp_action,
             "close": close,
             "open": safe_round(d.get("open"), 3),
             "high": safe_round(d.get("high"), 3),
             "low": safe_round(d.get("low"), 3),
-            "change": safe_round(d.get("change"), 2),
+            "change": chg_val,
             "volume": safe_round(d.get("volume"), 0),
             "valueTraded": safe_round(d.get("Value.Traded"), 0),
             "avgVol30": safe_round(avg_vol_30, 0),
             "avgVal30": avg_val_30,
             "relVol": safe_round(d.get("relative_volume_10d_calc"), 2),
-            "marketCap": safe_round(d.get("market_cap_basic"), 0),
-            "pe": safe_round(d.get("price_earnings_ttm"), 2),
-            "pb": safe_round(d.get("price_book_fq"), 2),
+            "marketCap": mcap,
+            "pe": pe_val,
+            "peSource": pe_src,
+            "pb": pb_val,
             "ps": safe_round(d.get("price_sales_current"), 2),
-            "roe": safe_round(d.get("return_on_equity_fq"), 2),
+            "roe": roe_val,
+            "roeSource": roe_src,
             "roa": safe_round(d.get("return_on_assets_fq"), 2),
             "de": safe_round(d.get("debt_to_equity_fq"), 2),
             "currentRatio": safe_round(d.get("current_ratio_fq"), 2),
-            "netMargin": safe_round(d.get("net_margin_ttm"), 2),
+            "netMargin": nm_val,
+            "nmSource": nm_src,
             "grossMargin": safe_round(d.get("gross_margin_ttm"), 2),
             "divYield": safe_round(d.get("dividends_yield_current"), 2),
             "eps": safe_round(d.get("earnings_per_share_basic_ttm"), 3),
@@ -273,6 +332,8 @@ def build_snapshot():
             "revGrowth": safe_round(d.get("total_revenue_yoy_growth_ttm"), 2),
             "epsGrowth": safe_round(d.get("earnings_per_share_diluted_yoy_growth_ttm"), 2),
             "fcf": safe_round(d.get("free_cash_flow_ttm"), 0),
+            "earningsLastDate": unix_to_date(d.get("earnings_release_date")),
+            "earningsNextDate": unix_to_date(d.get("earnings_release_next_date")),
             "high52": safe_round(d.get("price_52_week_high"), 3),
             "low52": safe_round(d.get("price_52_week_low"), 3),
             "perfW": safe_round(d.get("Perf.W"), 2),
@@ -369,6 +430,11 @@ def archive_compact_history(snapshot, data_dir):
         "egx30Change": b.get("change"),
         "regime": b.get("regime"),
         "prices": {s["ticker"]: s["close"] for s in snapshot.get("stocks", []) if s.get("currency") == "EGP"},
+        "ohlc": {
+            s["ticker"]: [s.get("open"), s.get("high"), s.get("low"), s["close"]]
+            for s in snapshot.get("stocks", [])
+            if s.get("currency") == "EGP"
+        },
     }
     # Attach top5 snapshot computed by daily_report.py later (or preserve if exists)
     out_path = os.path.join(hist_dir, f"{date_str}.json")

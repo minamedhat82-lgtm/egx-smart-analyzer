@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-30 17:06 القاهرة",
-  "cairoTime": "2026-12-30 17:06",
-  "dateCairo": "2026-12-30",
-  "prevGeneratedAt": "2026-12-29 17:05 القاهرة",
+  "generatedAt": "2026-12-31 13:40 القاهرة",
+  "cairoTime": "2026-12-31 13:40",
+  "dateCairo": "2026-12-31",
+  "prevGeneratedAt": "2026-12-30 17:06 القاهرة",
   "hasPrevious": true,
-  "appUrl": "https://minamedhat82-lgtm.github.io/egx-smart-analyzer/",
+  "appUrl": "",
   "profile": {
     "horizon": "medium",
     "wFund": 50,
@@ -16,22 +16,22 @@
   "macro": {
     "usdEgp": {
       "pair": "USD/EGP",
-      "rate": 53.33,
-      "change": -0.76,
-      "perf1M": -2.63,
-      "perf3M": 2.78,
-      "perfYTD": 11.92
+      "rate": 53.41,
+      "change": 0.15,
+      "perf1M": -1.69,
+      "perf3M": 2.18,
+      "perfYTD": 12.09
     },
     "tbill12mPct": 26.26,
     "tbillSource": "CBE 364D T-Bill Secondary Market (Dec 23, 2026)"
   },
   "benchmark": {
-    "close": 51034.9,
-    "change": 0.43,
-    "rsi": 54.45,
-    "sma20": 50527.57,
-    "sma50": 50632.66,
-    "sma200": 51853.25,
+    "close": 51197.2,
+    "change": 0.32,
+    "rsi": 56.28,
+    "sma20": 50541.93,
+    "sma50": 50635.56,
+    "sma200": 51871.66,
     "regime": "sideways",
     "regimeAr": "عرضي / تعافي حذر",
     "regimeScore": 4,
@@ -39,7 +39,7 @@
     "prevRegimeAr": "عرضي / تعافي حذر",
     "regimeChanged": false
   },
-  "eligibleCount": 46,
+  "eligibleCount": 54,
   "totalCount": 101,
   "top5": [
     {
@@ -53,64 +53,29 @@
       "sectorKey": "telecom_tech",
       "sectorAr": "اتصالات وتكنولوجيا",
       "shariah": true,
-      "close": 147.99,
-      "change": 2.76,
-      "avgVal30": 402526792.0,
-      "fundScore": 80.2,
-      "techScore": 86.3,
-      "totalScore": 83.3,
+      "close": 150.2,
+      "change": 1.49,
+      "avgVal30": 405116356.0,
+      "fundScore": 80.0,
+      "techScore": 85.3,
+      "totalScore": 82.6,
       "fundCoverage": 1.0,
-      "rs1M": 7.6,
-      "rs3M": 12.1,
-      "entryLow": 145.13,
-      "entryHigh": 147.63,
+      "rs1M": 12.0,
+      "rs3M": 13.4,
+      "entryLow": 147.35,
+      "entryHigh": 149.84,
       "entryMode": "pullback",
-      "sl": 136.09,
-      "tp1": 164.9,
-      "tp2": 177.25,
+      "sl": 137.37,
+      "tp1": 168.81,
+      "tp2": 182.28,
       "rr1": 1.8,
       "anomalies": [],
       "rank": 1,
       "prevRank": 1,
       "rankDelta": 0,
       "isNew": false,
-      "scoreDelta": -0.2,
-      "priceDeltaPct": 2.76
-    },
-    {
-      "ticker": "EFID",
-      "nameAr": "إيديتا للصناعات الغذائية",
-      "nameEn": "Edita Food Industries SAE",
-      "currency": "EGP",
-      "indices": [
-        "EGX30"
-      ],
-      "sectorKey": "food_consumer",
-      "sectorAr": "أغذية واستهلاكي",
-      "shariah": true,
-      "close": 22.85,
-      "change": 1.24,
-      "avgVal30": 34103160.0,
-      "fundScore": 74.3,
-      "techScore": 87.2,
-      "totalScore": 80.7,
-      "fundCoverage": 1.0,
-      "rs1M": 8.4,
-      "rs3M": 25.9,
-      "entryLow": 22.37,
-      "entryHigh": 22.79,
-      "entryMode": "pullback",
-      "sl": 20.72,
-      "tp1": 25.91,
-      "tp2": 28.14,
-      "rr1": 1.8,
-      "anomalies": [],
-      "rank": 2,
-      "prevRank": 2,
-      "rankDelta": 0,
-      "isNew": false,
-      "scoreDelta": 0.0,
-      "priceDeltaPct": 1.24
+      "scoreDelta": -0.7,
+      "priceDeltaPct": 1.49
     },
     {
       "ticker": "HDBK",
@@ -123,29 +88,64 @@
       "sectorKey": "banks",
       "sectorAr": "البنوك",
       "shariah": false,
-      "close": 98.24,
-      "change": 1.26,
-      "avgVal30": 34907043.0,
-      "fundScore": 85.0,
-      "techScore": 67.5,
-      "totalScore": 76.3,
+      "close": 101.1,
+      "change": 2.91,
+      "avgVal30": 36207863.0,
+      "fundScore": 84.8,
+      "techScore": 77.0,
+      "totalScore": 80.9,
       "fundCoverage": 1.0,
-      "rs1M": -1.4,
-      "rs3M": -4.2,
-      "entryLow": 96.99,
-      "entryHigh": 98.66,
+      "rs1M": -3.8,
+      "rs3M": -1.8,
+      "entryLow": 99.79,
+      "entryHigh": 101.54,
       "entryMode": "balanced",
-      "sl": 92.68,
-      "tp1": 107.08,
-      "tp2": 113.25,
+      "sl": 93.95,
+      "tp1": 113.59,
+      "tp2": 122.23,
+      "rr1": 1.9,
+      "anomalies": [],
+      "rank": 2,
+      "prevRank": 3,
+      "rankDelta": 1,
+      "isNew": false,
+      "scoreDelta": 4.6,
+      "priceDeltaPct": 2.91
+    },
+    {
+      "ticker": "EFID",
+      "nameAr": "إيديتا للصناعات الغذائية",
+      "nameEn": "Edita Food Industries SAE",
+      "currency": "EGP",
+      "indices": [
+        "EGX30"
+      ],
+      "sectorKey": "food_consumer",
+      "sectorAr": "أغذية واستهلاكي",
+      "shariah": true,
+      "close": 23.15,
+      "change": 1.31,
+      "avgVal30": 32600873.0,
+      "fundScore": 74.0,
+      "techScore": 85.4,
+      "totalScore": 79.7,
+      "fundCoverage": 1.0,
+      "rs1M": 7.6,
+      "rs3M": 27.2,
+      "entryLow": 22.66,
+      "entryHigh": 23.09,
+      "entryMode": "pullback",
+      "sl": 20.91,
+      "tp1": 26.42,
+      "tp2": 28.78,
       "rr1": 1.8,
       "anomalies": [],
       "rank": 3,
-      "prevRank": null,
-      "rankDelta": null,
-      "isNew": true,
-      "scoreDelta": 4.8,
-      "priceDeltaPct": 1.26
+      "prevRank": 2,
+      "rankDelta": -1,
+      "isNew": false,
+      "scoreDelta": -1.0,
+      "priceDeltaPct": 1.31
     },
     {
       "ticker": "AMOC",
@@ -158,112 +158,110 @@
       "sectorKey": "energy_util",
       "sectorAr": "طاقة ومرافق",
       "shariah": true,
-      "close": 11.25,
+      "close": 11.28,
       "change": 0.27,
-      "avgVal30": 61077147.0,
+      "avgVal30": 59734566.0,
       "fundScore": 88.9,
-      "techScore": 63.2,
-      "totalScore": 76.1,
+      "techScore": 63.9,
+      "totalScore": 76.4,
       "fundCoverage": 1.0,
-      "rs1M": -6.3,
-      "rs3M": -13.7,
-      "entryLow": 11.11,
-      "entryHigh": 11.3,
+      "rs1M": -6.2,
+      "rs3M": -13.8,
+      "entryLow": 11.15,
+      "entryHigh": 11.32,
       "entryMode": "balanced",
-      "sl": 10.53,
-      "tp1": 12.42,
-      "tp2": 13.23,
+      "sl": 10.56,
+      "tp1": 12.45,
+      "tp2": 13.26,
       "rr1": 1.8,
       "anomalies": [],
       "rank": 4,
-      "prevRank": 3,
-      "rankDelta": -1,
+      "prevRank": 4,
+      "rankDelta": 0,
       "isNew": false,
       "scoreDelta": 0.3,
       "priceDeltaPct": 0.27
     },
     {
-      "ticker": "ORAS",
-      "nameAr": "أوراسكوم كونستراكشون",
-      "nameEn": "Orascom Construction Plc",
+      "ticker": "COMI",
+      "nameAr": "البنك التجاري الدولي (CIB)",
+      "nameEn": "Commercial International Bank - Egypt (CIB) S.A.E.",
       "currency": "EGP",
       "indices": [
         "EGX30"
       ],
-      "sectorKey": "construction",
-      "sectorAr": "مقاولات ومواد بناء",
-      "shariah": true,
-      "close": 730.0,
-      "change": 0.34,
-      "avgVal30": 264464619.0,
-      "fundScore": 82.3,
-      "techScore": 63.7,
-      "totalScore": 73.0,
+      "sectorKey": "banks",
+      "sectorAr": "البنوك",
+      "shariah": false,
+      "close": 128.11,
+      "change": 0.71,
+      "avgVal30": 273753523.0,
+      "fundScore": 75.1,
+      "techScore": 72.3,
+      "totalScore": 73.7,
       "fundCoverage": 1.0,
-      "rs1M": -6.8,
-      "rs3M": -5.9,
-      "entryLow": 721.8,
-      "entryHigh": 732.73,
+      "rs1M": 3.2,
+      "rs3M": 2.8,
+      "entryLow": 127.22,
+      "entryHigh": 128.41,
       "entryMode": "balanced",
-      "sl": 688.43,
-      "tp1": 797.17,
-      "tp2": 843.77,
+      "sl": 122.06,
+      "tp1": 138.16,
+      "tp2": 145.07,
       "rr1": 1.8,
       "anomalies": [],
       "rank": 5,
       "prevRank": null,
       "rankDelta": null,
       "isNew": true,
-      "scoreDelta": -0.1,
-      "priceDeltaPct": 0.34
+      "scoreDelta": 1.0,
+      "priceDeltaPct": 0.71
     }
   ],
   "entered": [
-    "HDBK",
-    "ORAS"
+    "COMI"
   ],
   "exited": [
-    "ETRS",
-    "COMI"
+    "ORAS"
   ],
   "gainers": [
     {
-      "ticker": "EGTS",
-      "nameAr": "المصرية للمنتجعات السياحية",
-      "close": 12.83,
-      "change": 3.72
+      "ticker": "HDBK",
+      "nameAr": "بنك التعمير والإسكان",
+      "close": 101.1,
+      "change": 2.91
     },
     {
-      "ticker": "MPRC",
-      "nameAr": "مدينة الإنتاج الإعلامي",
-      "close": 31.0,
-      "change": 3.02
-    },
-    {
-      "ticker": "ETEL",
-      "nameAr": "المصرية للاتصالات",
-      "close": 147.99,
-      "change": 2.76
-    }
-  ],
-  "losers": [
-    {
-      "ticker": "ELEC",
-      "nameAr": "الكابلات الكهربائية المصرية",
-      "close": 1.04,
-      "change": -33.33
-    },
-    {
-      "ticker": "NCCW",
-      "nameAr": "النصر للأعمال المدنية",
-      "close": 5.48,
-      "change": -1.97
+      "ticker": "NIPH",
+      "nameAr": "النيل للأدوية",
+      "close": 222.3,
+      "change": 2.24
     },
     {
       "ticker": "MPCO",
       "nameAr": "المنصورة للدواجن",
-      "close": 2.16,
-      "change": -1.82
+      "close": 2.2,
+      "change": 1.85
+    }
+  ],
+  "losers": [
+    {
+      "ticker": "KABO",
+      "nameAr": "كابو للملابس والمنسوجات",
+      "close": 8.79,
+      "change": -5.99
+    },
+    {
+      "ticker": "ARAB",
+      "nameAr": "المطورون العرب القابضة",
+      "close": 0.28,
+      "change": -4.15
+    },
+    {
+      "ticker": "ELEC",
+      "nameAr": "الكابلات الكهربائية المصرية",
+      "close": 1.01,
+      "change": -2.88
     }
   ],
   "alerts": [
@@ -271,44 +269,40 @@
       "ticker": "ETEL",
       "nameAr": "المصرية للاتصالات",
       "type": "entry",
-      "msgAr": "قرب/داخل منطقة الدخول (145.13–147.63)"
-    },
-    {
-      "ticker": "EFID",
-      "nameAr": "إيديتا للصناعات الغذائية",
-      "type": "entry",
-      "msgAr": "قرب/داخل منطقة الدخول (22.37–22.79)"
+      "msgAr": "قرب/داخل منطقة الدخول (147.35–149.84)"
     },
     {
       "ticker": "HDBK",
       "nameAr": "بنك التعمير والإسكان",
       "type": "entry",
-      "msgAr": "قرب/داخل منطقة الدخول (96.99–98.66)"
+      "msgAr": "قرب/داخل منطقة الدخول (99.79–101.54)"
+    },
+    {
+      "ticker": "EFID",
+      "nameAr": "إيديتا للصناعات الغذائية",
+      "type": "entry",
+      "msgAr": "قرب/داخل منطقة الدخول (22.66–23.09)"
     },
     {
       "ticker": "AMOC",
       "nameAr": "الإسكندرية للزيوت المعدنية (أموك)",
       "type": "entry",
-      "msgAr": "قرب/داخل منطقة الدخول (11.11–11.3)"
+      "msgAr": "قرب/داخل منطقة الدخول (11.15–11.32)"
+    },
+    {
+      "ticker": "COMI",
+      "nameAr": "البنك التجاري الدولي (CIB)",
+      "type": "entry",
+      "msgAr": "قرب/داخل منطقة الدخول (127.22–128.41)"
     },
     {
       "ticker": "ORAS",
       "nameAr": "أوراسكوم كونستراكشون",
       "type": "entry",
       "msgAr": "قرب/داخل منطقة الدخول (721.8–732.73)"
-    },
-    {
-      "ticker": "ETRS",
-      "nameAr": "إيجيترانس",
-      "type": "entry",
-      "msgAr": "قرب/داخل منطقة الدخول (11.34–11.51)"
-    },
-    {
-      "ticker": "COMI",
-      "nameAr": "البنك التجاري الدولي (CIB)",
-      "type": "entry",
-      "msgAr": "قرب/داخل منطقة الدخول (127.05–128.32)"
     }
   ],
-  "sectorWarnings": []
+  "sectorWarnings": [
+    "البنوك: 2 أسهم"
+  ]
 }
