@@ -1,849 +1,1359 @@
-(() => {
+/* EGX Phoenix Screener — UI Controller (v3)
+ * Exact phoenixscreener.com visual experience adapted for EGX30 + EGX70 in Arabic RTL.
+ * Keeps 100% of EGXCore scoring, Thndr fees, DCA/T+2 portfolio, TradingView live sync & auto-refresh.
+ */
+(function () {
   const C = window.EGXCore;
-  if (!C) throw new Error("EGXCore not loaded");
-
-  // Dynamic standalone CSS variable fallback (only if host viewer didn't inject tokens)
-  if (!getComputedStyle(document.documentElement).getPropertyValue("--background").trim()) {
-    const st = document.createElement("style");
-    const dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    st.textContent = dark
-      ? `:root{--background:#0b1220;--content:#111c30;--card:#16233a;--border:#293b5c;--card-border:#293b5c;--foreground:#f1f5f9;--muted-foreground:#94a3b8;--primary:#38bdf8;--primary-foreground:#062033;--accent:#0ea5e9;--link:#7dd3fc;--success:#22c55e;--warning:#f59e0b;--error:#ef4444;--chart-1:#38bdf8;--chart-2:#22c55e;--chart-3:#f59e0b;--chart-4:#f43f5e;--chart-5:#a855f7;--chart-6:#14b8a6;}`
-      : `:root{--background:#f4f6f9;--content:#f8fafc;--card:#ffffff;--border:#e2e8f0;--card-border:#e2e8f0;--foreground:#0f172a;--muted-foreground:#64748b;--primary:#0f4c81;--primary-foreground:#ffffff;--accent:#0284c7;--link:#0369a1;--success:#15803d;--warning:#b45309;--error:#b91c1c;--chart-1:#0f4c81;--chart-2:#16a34a;--chart-3:#d97706;--chart-4:#dc2626;--chart-5:#7c3aed;--chart-6:#0d9488;}`;
-    document.head.appendChild(st);
-  }
-
-  // Storage keys
   const LS = {
-    state: "egx_v2_state",
-    fees: "egx_analyzer_fees_v1",
-    overrides: "egx_analyzer_overrides_v1",
-    journal: "egx_analyzer_journal_v1",
-    customSnap: "egx_analyzer_custom_snapshot_v1",
-    report: "egx_analyzer_latest_report_v1",
-    track: "egx_v2_track_record",
-    remote: "egx_analyzer_remote_base_v1",
-    watchlist: "egx_v2_tg_watchlist",
+    state: "egx_v1_state",
+    fees: "egx_v1_fees",
+    overrides: "egx_v1_overrides",
+    journal: "egx_v1_journal",
+    customSnap: "egx_v1_custom_snap",
+    report: "egx_v1_report",
+    track: "egx_v1_track",
+    remote: "egx_v1_remote_base",
+    watchlist: "egx_v1_tg_watchlist",
   };
 
   const DEFAULT_STATE = {
     lang: "ar",
-    tab: "top5",
+    tab: "home",
+    showTab: "top5",
+    flowPaused: false,
+    hmFilter: "ALL",
+    hmBySector: true,
+    hmSearch: "",
+    scrPreset: "ALL",
+    chartSym: "EGX30",
+    chartTf: "D",
     capital: 100000,
     riskPct: 1.5,
     maxPosPct: 25,
     horizon: "medium",
     wFund: 50,
+    minLiqM: 10,
+    tbillRate: C.DEFAULT_TBILL_PCT,
     universe: "ALL",
     sector: "ALL",
     fx: "ALL",
-    minLiqM: 10,
-    tbillRate: C.DEFAULT_TBILL_PCT,
-    onePerSector: false,
     shariahOnly: false,
     minCov50: true,
     egpOnly: true,
     applyRegime: true,
-    showFiltered: false,
+    onePerSector: false,
+    showOnlyEligible: true,
     search: "",
-    sortCol: "totalScore",
+    sortKey: "totalScore",
     sortDir: "desc",
   };
 
+  const I18N = {
+    ar: {
+      brandName: "فينيكس البورصة", navHome: "نبض السوق", navTop5: "أفضل 5 أسهم", navHeatmap: "الخريطة",
+      navScreener: "الفاحص", navCharts: "الشارتات", navReport: "التقرير", navJournal: "محفظتي", navData: "الأدوات",
+      btnFees: "رسوم Thndr", btnSync: "تحديث", pauseMotion: "إيقاف الحركة", resumeMotion: "تشغيل الحركة",
+      openHeatmap: "الخريطة الحرارية", openCharts: "افتح الشارتات", openScreener: "افتح الفاحص ←", allReports: "التقرير الكامل ←",
+      settingsLink: "الإعدادات والنسخ الاحتياطي ←",
+      dataNote: "أرقام حقيقية من ماسح TradingView لأسهم EGX30 + EGX70. المحتوى تعليمي وتحليلي وليس توصية مالية مرخصة.",
+      flowHint: "تقدير السيولة الداخلة/الخارجة بناءً على قيمة التداول × اتجاه الحركة اليومية",
+      darkCtaTitle: "شوف الفرص لحظة بلحظة. <span>ابدأ بخطة واضحة.</span>",
+      darkCtaSub: "اضبط رأس مالك ونسبة المخاطرة، واحسب الكمية المناسبة وعمولة Thndr الرسمية تلقائياً.",
+      ft0T: "فاحص الأسهم", ft0D: "تقييم أساسي وفني + بحث عربي ذكي وفلاتر جاهزة لكل أسهم المؤشرين.",
+      ft1T: "الخريطة الحرارية", ft1D: "السوق المصري كله في شاشة واحدة مع تجميع حسب القطاع وحجم السيولة.",
+      ft2T: "أفضل 5 أسهم", ft2D: "نقاط دخول، وقف خسارة، أهداف، وحجم صفقة محسوب بعمولات Thndr.",
+      ft3T: "محفظتي و T+2", ft3D: "تعزيز شراء DCA، بيع جزئي، توزيعات أرباح، وتسوية فعلية/ورقية.",
+      ft4T: "التقرير والأداء", ft4D: "تقرير ما بعد الجلسة + سجل أداء أمامي حقيقي ضد EGX30.",
+      ft5T: "الشارتات المباشرة", ft5D: "رسوم TradingView الكاملة لكل سهم مصري بالمتوسطات والمؤشرات.",
+      showTitle: "شاهد ما بداخل المنصة", showSub: "معاينة تفاعلية حية بأرقام الجلسة الأخيرة — اختر أي أداة للتجربة الفورية.",
+      topScreensT: "أشهر فلاتر السوق", latestInsT: "أحدث إشارات التقرير", allToolsT: "كل أدوات البورصة المصرية في مكان واحد",
+      top5PageTitle: "أفضل 5 أسهم في البورصة المصرية",
+      top5PageSub: "مرشحة تلقائياً بناءً على التحليل الأساسي (مقارنة بأذون الخزانة) والتحليل الفني والقوة النسبية ضد EGX30، مع حجم الصفقة بعد عمولات Thndr الرسمية.",
+      controlsTitle: "إعدادات رأس المال والمخاطرة والفلترة", resetFilters: "إعادة الافتراضي",
+      lblCapital: "رأس المال (ج.م)", lblRisk: "المخاطرة/صفقة", lblMaxPos: "حد أقصى/سهم", lblHorizon: "الأفق الزمني",
+      hShort: "قصير", hMed: "متوسط", hLong: "طويل", lblUniverse: "نطاق الأسهم", lblSector: "القطاع",
+      lblFx: "التعرض الدولاري", lblLiq: "أدنى سيولة", lblTbill: "عائد الأذون (%)",
+      fShariah: "شرعي فقط (EGX33)", fMinCov: "تغطية أساسية ≥ 50%", fEgpOnly: "بالجنيه فقط", fRegime: "تعديل مخاطرة السوق", onePerSec: "سهم/قطاع فقط",
+      hmTitle: "الخريطة الحرارية للبورصة المصرية (EGX)", hmSub: "كل أسهم EGX30 + EGX70 ملونة حسب حركة اليوم — اضغط على أي سهم لعرض الشارت المباشر وخطة الدخول.",
+      scrTitle: "فاحص كل الأسهم المصرية", scrSub: "ابحث بالعربي أو الإنجليزي (ايديتا / EFID / المصرية) ورتّب حسب أي عمود أو اختر فلتر جاهز.",
+      showOnlyEligible: "المؤهلة فقط", chTitle: "الشارتات المباشرة للبورصة المصرية", chSub: "شموع TradingView التفاعلية لكل أسهم EGX30 + EGX70 مع المتوسطات المتحركة والمؤشرات.",
+      scatterT: "مصفوفة الأساسي مقابل الفني", sectorBarT: "متوسط التقييم حسب القطاع",
+      repTitle: "التقرير اليومي وسجل الأداء الأمامي", repSub: "ملخص التغييرات بعد كل جلسة وتقييم حقيقي لأداء أفضل 5 أسهم مقارنة بـ EGX30 بعد عمولات Thndr.",
+      jTitle: "محفظتي وصفقاتي", jSub: "متابعة الصفقات الفعلية والورقية، التعزيز (DCA)، البيع الجزئي، التوزيعات، والتسوية بنظام T+2.",
+      addTop5: "إضافة أفضل 5", clearJournal: "مسح الكل",
+      dataTitle: "البيانات والنسخ الاحتياطي وتليجرام", dataSub: "إدارة مصدر الأسعار المباشرة، النسخ الاحتياطي لمحفظتك، استيراد CSV/JSON، وإعداد تقرير تليجرام اليومي.",
+    },
+    en: {
+      brandName: "EGX Phoenix", navHome: "Pulse", navTop5: "Top 5", navHeatmap: "Heatmap",
+      navScreener: "Screener", navCharts: "Charts", navReport: "Report", navJournal: "Portfolio", navData: "Tools",
+      btnFees: "Thndr Fees", btnSync: "Refresh", pauseMotion: "Pause motion", resumeMotion: "Resume motion",
+      openHeatmap: "Heatmap", openCharts: "Open charts", openScreener: "Open screener →", allReports: "Full report →",
+      settingsLink: "Settings & backup →",
+      dataNote: "Live figures from TradingView Scanner for EGX30 + EGX70. Educational analytics only, not licensed financial advice.",
+      flowHint: "Estimated session inflow/outflow derived from turnover value × daily price direction",
+      darkCtaTitle: "See opportunities move. <span>Trade with a clear plan.</span>",
+      darkCtaSub: "Set your capital and risk per trade, and auto-calculate shares with official Thndr fees.",
+      ft0T: "Stock Screener", ft0D: "Fundamental & technical scoring with smart Arabic/English search & presets.",
+      ft1T: "Market Heatmap", ft1D: "Entire EGX market in one glance, grouped by sector.",
+      ft2T: "Top 5 Picks", ft2D: "Entry zone, stop loss, targets & exact Thndr position sizing.",
+      ft3T: "Portfolio & T+2", ft3D: "DCA lots, partial exits, dividends & T+2 settlement tracking.",
+      ft4T: "Report & Track", ft4D: "Post-session report + real forward Track Record vs EGX30.",
+      ft5T: "Live Charts", ft5D: "Full TradingView charts with moving averages & indicators.",
+      showTitle: "See what is inside", showSub: "Interactive live preview using the latest EGX session — click any tab.",
+      topScreensT: "Top EGX screens", latestInsT: "Latest report signals", allToolsT: "All EGX tools in one place",
+      top5PageTitle: "Top 5 EGX Picks",
+      top5PageSub: "Ranked automatically by fundamental score (vs T-bills), technical trend & relative strength vs EGX30 with Thndr sizing.",
+      controlsTitle: "Capital, Risk & Filter Settings", resetFilters: "Reset defaults",
+      lblCapital: "Capital (EGP)", lblRisk: "Risk / trade", lblMaxPos: "Max / stock", lblHorizon: "Horizon",
+      hShort: "Short", hMed: "Medium", hLong: "Long", lblUniverse: "Universe", lblSector: "Sector",
+      lblFx: "FX Exposure", lblLiq: "Min Liquidity", lblTbill: "T-Bill Yield (%)",
+      fShariah: "Shariah Only (EGX33)", fMinCov: "Fund Cov ≥ 50%", fEgpOnly: "EGP Only", fRegime: "Regime Risk Scaling", onePerSec: "1 / Sector Only",
+      hmTitle: "EGX Market Heatmap", hmSub: "All EGX30 + EGX70 stocks colored by daily move — click any tile for chart & entry plan.",
+      scrTitle: "Full EGX Stock Screener", scrSub: "Search in Arabic or English and sort any column or apply quick preset screens.",
+      showOnlyEligible: "Eligible only", chTitle: "Live EGX Charts", chSub: "Interactive TradingView candles for EGX30 + all 101 stocks.",
+      scatterT: "Fundamental vs Technical Matrix", sectorBarT: "Average Score by Sector",
+      repTitle: "Daily Report & Forward Track Record", repSub: "Post-session diff and real equal-weight Top 5 tracking vs EGX30 after Thndr fees.",
+      jTitle: "Portfolio & Trades", jSub: "Real & paper trades, DCA, partial exits, dividends & T+2 settlement.",
+      addTop5: "Add Top 5", clearJournal: "Clear all",
+      dataTitle: "Data, Backup & Telegram", dataSub: "Live sync endpoint, JSON backup/restore, CSV/JSON import & Telegram profile.",
+    },
+  };
+
+  const AV_PALETTE = [
+    ["#e8f1fe", "#1d62c6"], ["#fff1e6", "#c2410c"], ["#f2edfe", "#6d3bd6"],
+    ["#e5f8f0", "#047857"], ["#fdecf4", "#be185d"], ["#e3f7fb", "#0e7490"],
+  ];
+
+  // Safe JSON helpers
   const safeParse = (t) => C.sanitize(JSON.parse(t));
+  const load = (k, fb) => {
+    try { const r = localStorage.getItem(k); return r ? { ...fb, ...safeParse(r) } : fb; } catch { return fb; }
+  };
+  const loadRaw = (k, fb) => {
+    try { const r = localStorage.getItem(k); return r ? safeParse(r) : fb; } catch { return fb; }
+  };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
   const snapTimeMs = (obj) => {
     if (!obj) return 0;
     const iso = Date.parse(obj.generatedAtIso || "");
     if (Number.isFinite(iso)) return iso;
-    const raw = String(obj.generatedAt || "").replace(/\s*(القاهرة|Cairo).*$/i, "").trim();
-    const m = raw.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/);
+    const m = String(obj.generatedAt || "").match(/(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/);
     if (m) {
-      const parsed = Date.parse(`${m[1]}T${m[2]}:00+02:00`);
-      if (Number.isFinite(parsed)) return parsed;
+      const p = Date.parse(`${m[1]}T${m[2]}:00+02:00`);
+      if (Number.isFinite(p)) return p;
     }
     return 0;
   };
-  const loadObj = (k, fb) => { try { const r = localStorage.getItem(k); return r ? { ...fb, ...safeParse(r) } : { ...fb }; } catch { return { ...fb }; } };
-  const loadArr = (k) => { try { return safeParse(localStorage.getItem(k) || "[]"); } catch { return []; } };
-  const readEmbedded = (id, fb) => { try { return safeParse(document.getElementById(id).textContent || "null") || fb; } catch { return fb; } };
 
-  let state = loadObj(LS.state, DEFAULT_STATE);
-  let fees = loadObj(LS.fees, C.DEFAULT_FEES);
-  let overrides = (() => { try { return safeParse(localStorage.getItem(LS.overrides) || "{}"); } catch { return {}; } })();
-  let journal = loadArr(LS.journal);
-  let snapshot = (() => {
-    const emb = readEmbedded("egx-snapshot-data", { stocks: [], benchmark: null });
+  function readEmbedded(id, fb) {
     try {
-      const custom = safeParse(localStorage.getItem(LS.customSnap) || "null");
-      if (custom && Array.isArray(custom.stocks) && custom.stocks.length > 0) {
-        if (snapTimeMs(custom) >= snapTimeMs(emb)) return custom;
-      }
-    } catch {}
-    return emb;
-  })();
-  let dailyReport = (() => {
-    const emb = readEmbedded("egx-report-data", null);
-    try {
-      const saved = safeParse(localStorage.getItem(LS.report) || "null");
-      if (saved && saved.top5 && (!emb || (saved.cairoTime || "") >= (emb.cairoTime || ""))) return saved;
-    } catch {}
-    return emb && emb.top5 ? emb : null;
-  })();
-  let trackRecord = (() => {
-    const emb = readEmbedded("egx-track-data", null);
-    try {
-      const saved = safeParse(localStorage.getItem(LS.track) || "null");
-      if (saved && saved.sessionsRecorded >= ((emb && emb.sessionsRecorded) || 0)) return saved;
-    } catch {}
-    return emb;
-  })();
+      const el = document.getElementById(id);
+      return el && el.textContent.trim() ? safeParse(el.textContent) : fb;
+    } catch { return fb; }
+  }
 
-  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  let state = load(LS.state, DEFAULT_STATE);
+  if (!["home","top5","heatmap","screener","charts","report","journal","data"].includes(state.tab)) state.tab = "home";
+  let fees = load(LS.fees, C.DEFAULT_FEES);
+  let overrides = loadRaw(LS.overrides, {});
+  let journal = loadRaw(LS.journal, []);
+  if (!Array.isArray(journal)) journal = [];
+
+  let snapshot = readEmbedded("egx-snapshot-data", { stocks: [], benchmark: null });
+  try {
+    const custom = loadRaw(LS.customSnap, null);
+    if (custom && Array.isArray(custom.stocks) && custom.stocks.length > 0 && snapTimeMs(custom) >= snapTimeMs(snapshot)) {
+      snapshot = custom;
+    }
+  } catch {}
+  let dailyReport = readEmbedded("egx-report-data", {});
+  const savedRep = loadRaw(LS.report, null);
+  if (savedRep && savedRep.top5 && snapTimeMs(savedRep) >= snapTimeMs(dailyReport)) dailyReport = savedRep;
+
+  let trackRecord = readEmbedded("egx-track-data", { sessionsRecorded: 0, cohorts: [], summary: {} });
+  const savedTrk = loadRaw(LS.track, null);
+  if (savedTrk && (savedTrk.sessionsRecorded || 0) >= (trackRecord.sessionsRecorded || 0)) trackRecord = savedTrk;
+
+  let lastResult = { all: [], eligible: [], top5: [], allMap: {} };
+  let lastSession = null;
+  let toastTimer = null;
+  let editingTicker = null;
+  let managingId = null;
 
   // Helpers
   const isAr = () => state.lang === "ar";
-  const fmt = (n, d = 2) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const fmt = (n, d = 2) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : Number(n).toFixed(d);
   const fmtInt = (n) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : Math.round(Number(n)).toLocaleString("en-US");
-  const fmtM = (n) => (!n && n !== 0) ? "—" : (n / 1e6 >= 1000 ? `${(n / 1e9).toFixed(2)}B` : `${(n / 1e6).toFixed(1)}M`);
-  const fmtSignedPct = (n, d = 1) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : `${Number(n) > 0 ? "+" : ""}${Number(n).toFixed(d)}%`;
+  const fmtM = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? "—" : `${(Number(v) / 1e6).toFixed(1)}M`;
+  const fmtSignedPct = (v, d = 2) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "—" : `${Number(v) > 0 ? "+" : ""}${Number(v).toFixed(d)}%`;
+  const fmtSignedM = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? "—" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(0)}M`;
   const stockName = (s) => isAr() ? (s.nameAr || s.nameEn || s.ticker) : (s.nameEn || s.nameAr || s.ticker);
   const sectorLabel = (k) => (C.SECTOR_LABELS[k] || { ar: k, en: k })[state.lang];
   const fxLabel = (k) => (C.FX_LABELS[k] || { ar: k, en: k })[state.lang];
   const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+  const avColors = (tk) => AV_PALETTE[(String(tk || "A").charCodeAt(0) + (String(tk || "A").charCodeAt(1) || 0)) % AV_PALETTE.length];
 
   function showToast(msg) {
     const el = document.getElementById("toast");
     el.textContent = msg;
     el.classList.remove("hidden");
-    clearTimeout(window.__toastTimer);
-    window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 3400);
   }
 
   function formatCairoNow() {
     try {
       return new Date().toLocaleString("en-CA", {
-        timeZone: "Africa/Cairo", hour12: false,
-        year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+        timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hour12: false,
       }).replace(",", "") + " القاهرة";
     } catch {
-      return new Date(Date.now() + 2 * 3600000).toISOString().slice(0, 16).replace("T", " ") + " Cairo";
+      return new Date().toISOString().slice(0, 16).replace("T", " ");
     }
   }
 
   function getRemoteBase() {
-    const s = (localStorage.getItem(LS.remote) || "").trim();
-    if (s) return s.replace(/\/$/, "") + "/";
-    if (window.EGX_DEFAULT_REMOTE_BASE) return String(window.EGX_DEFAULT_REMOTE_BASE).replace(/\/$/, "") + "/";
-    if (location.protocol === "http:" || location.protocol === "https:") return "./";
+    const raw = (localStorage.getItem(LS.remote) || window.EGX_DEFAULT_REMOTE_BASE || "").trim();
+    if (raw) return raw.endsWith("/") ? raw : raw + "/";
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      return location.origin + location.pathname.replace(/[^/]*$/, "");
+    }
     return "";
   }
 
-  function isDarkTheme() {
-    const bg = getComputedStyle(document.documentElement).getPropertyValue("--background").trim();
-    if (!bg) return true;
-    const m = bg.match(/^#([0-9a-f]{6})$/i);
-    if (m) {
-      const n = parseInt(m[1], 16);
-      const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-      return lum < 0.5;
-    }
-    return !document.documentElement.classList.contains("light");
+  function ringSvg(score, size = 48) {
+    const r = size / 2 - 5;
+    const c = 2 * Math.PI * r;
+    const p = C.clamp(score, 0, 100) / 100;
+    const col = score >= 70 ? "#16a34a" : score >= 55 ? "#1e6fd9" : "#d97706";
+    return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="flex-shrink:0">
+      <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#eef1f7" stroke-width="5"/>
+      <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-dasharray="${(c*p).toFixed(1)} ${c.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 ${size/2} ${size/2})"/>
+      <text x="${size/2}" y="${size/2 + 4}" text-anchor="middle" fill="#0a1f44" font-size="13" font-weight="800" font-family="IBM Plex Mono, monospace">${Math.round(score)}</text>
+    </svg>`;
   }
 
-  // Pipeline
+  function miniSparkSvg(chg, width = 56, height = 22) {
+    const up = Number(chg || 0) >= 0;
+    const col = up ? "#15803d" : "#c81e1e";
+    const amp = Math.min(1, Math.abs(Number(chg || 0)) / 5);
+    const pts = up
+      ? [16, 15, 17 - amp*2, 13, 14, 11 - amp*3, 10, 7 - amp*3, 5]
+      : [6, 7, 5 + amp*2, 9, 8, 12 + amp*2, 13, 16 + amp*2, 18];
+    const step = width / (pts.length - 1);
+    const d = pts.map((y, i) => `${i === 0 ? "M" : "L"}${(i*step).toFixed(1)},${C.clamp(y, 2, height-2).toFixed(1)}`).join(" ");
+    return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="flex-shrink:0"><path d="${d}" fill="none" stroke="${col}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+
+  function applyI18n() {
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = isAr() ? "rtl" : "ltr";
+    document.getElementById("btn-lang").textContent = isAr() ? "EN" : "عربي";
+    const dict = I18N[state.lang];
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const k = el.getAttribute("data-i18n");
+      if (dict[k] !== undefined) el.innerHTML = dict[k];
+    });
+  }
+
+  function populateSectorDropdown() {
+    const sel = document.getElementById("sel-sector");
+    const cur = state.sector;
+    const keys = Object.keys(C.SECTOR_LABELS);
+    sel.innerHTML = `<option value="ALL">${isAr() ? "كل القطاعات" : "All sectors"}</option>` +
+      keys.map((k) => `<option value="${k}">${sectorLabel(k)}</option>`).join("");
+    sel.value = keys.includes(cur) ? cur : "ALL";
+  }
+
   function computeAll() {
     const ctx = {
-      horizon: state.horizon,
-      wFund: state.wFund,
-      tbillRate: state.tbillRate,
-      benchmark: snapshot.benchmark,
-      fees,
-      capital: state.capital,
-      riskPct: state.riskPct,
-      maxPosPct: state.maxPosPct,
-      applyRegime: state.applyRegime,
+      capital: state.capital, riskPct: state.riskPct, maxPosPct: state.maxPosPct,
+      horizon: state.horizon, wFund: state.wFund, tbillRate: state.tbillRate,
+      benchmark: snapshot.benchmark, fees, applyRegime: state.applyRegime,
     };
     const all = (snapshot.stocks || []).map((raw) => {
-      const ov = overrides[raw.ticker] || {};
-      return { ...C.analyzeStock({ ...raw, ...ov }, ctx), _hasOverride: Object.keys(ov).length > 0 };
-    });
+      const ov = overrides[raw.ticker];
+      const merged = ov ? { ...raw, ...ov, _hasOverride: true } : raw;
+      return C.analyzeStock(merged, ctx);
+    }).sort((a, b) => b.totalScore - a.totalScore);
+
     const eligible = all.filter((s) => {
+      if (state.egpOnly && s.currency !== "EGP") return false;
       if (state.universe !== "ALL" && !(s.indices || []).includes(state.universe)) return false;
       if (state.sector !== "ALL" && s.sectorKey !== state.sector) return false;
       if (state.fx !== "ALL" && s.fxExposure !== state.fx) return false;
       if (state.shariahOnly && !s.shariah) return false;
-      if (state.egpOnly && s.currency !== "EGP") return false;
       if (state.minCov50 && s.fundCoverage < 0.5) return false;
-      if (s.currency === "EGP" && (s.avgVal30 || 0) / 1e6 < state.minLiqM) return false;
+      if (state.minLiqM > 0 && ((s.avgVal30 || 0) / 1e6) < state.minLiqM) return false;
       return true;
-    }).sort((a, b) => b.totalScore - a.totalScore);
+    });
 
     const top5 = C.selectTop5(eligible, state.onePerSector ? 1 : 0);
-    return { all, eligible, top5 };
+    const allMap = Object.fromEntries(all.map((s) => [s.ticker, s]));
+    lastResult = { all, eligible, top5, allMap };
+    lastSession = C.computeSessionStats(all, snapshot.benchmark);
   }
 
-  // UI Sync
-  function applyLang() {
-    document.documentElement.lang = state.lang;
-    document.documentElement.dir = isAr() ? "rtl" : "ltr";
-    document.getElementById("btn-lang").textContent = isAr() ? "EN" : "عربي";
-    document.getElementById("inp-search").placeholder = isAr()
-      ? "ابحث (مثلاً: ايديتا أو المصرية أو ETEL)..."
-      : "Search ticker, Arabic/English name, or sector...";
-  }
-
-  function syncControls(all) {
-    const selSec = document.getElementById("sel-sector");
-    const keys = [...new Set(all.map((s) => s.sectorKey))].sort();
-    selSec.innerHTML = `<option value="ALL">${isAr() ? "كل القطاعات" : "All Sectors"}</option>` +
-      keys.map((k) => `<option value="${k}">${sectorLabel(k)}</option>`).join("");
-    if (!keys.includes(state.sector)) state.sector = "ALL";
-    selSec.value = state.sector;
+  function syncControlsUI() {
+    const panels = ["home","top5","heatmap","screener","charts","report","journal","data"];
+    panels.forEach((p) => document.getElementById(`panel-${p}`).classList.toggle("hidden", state.tab !== p));
+    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
+    document.querySelectorAll(".btab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
 
     document.getElementById("inp-capital").value = state.capital;
     document.getElementById("inp-risk").value = state.riskPct;
-    document.getElementById("lbl-risk").textContent = `${Number(state.riskPct).toFixed(2).replace(/\.00$/, "")}%`;
     document.getElementById("inp-maxpos").value = state.maxPosPct;
-    document.getElementById("lbl-maxpos").textContent = `${state.maxPosPct}%`;
     document.getElementById("inp-w-fund").value = state.wFund;
-    document.getElementById("lbl-w-fund").textContent = `${isAr() ? "أساسي" : "Fund"} ${state.wFund}%`;
-    document.getElementById("lbl-w-tech").textContent = `${isAr() ? "فني" : "Tech"} ${100 - state.wFund}%`;
+    document.getElementById("inp-liq").value = state.minLiqM;
+    document.getElementById("inp-tbill").value = state.tbillRate;
     document.getElementById("sel-universe").value = state.universe;
     document.getElementById("sel-fx").value = state.fx;
-    document.getElementById("inp-liq").value = state.minLiqM;
-    document.getElementById("lbl-liq").textContent = state.minLiqM === 0 ? (isAr() ? "الكل" : "Any") : `${state.minLiqM}M`;
-    document.getElementById("inp-tbill").value = state.tbillRate;
-    document.getElementById("chk-show-filtered").checked = state.showFiltered;
-    document.getElementById("inp-search").value = state.search;
+    document.getElementById("lbl-risk").textContent = `${Number(state.riskPct).toFixed(2)}%`;
+    document.getElementById("lbl-maxpos").textContent = `${state.maxPosPct}%`;
+    document.getElementById("lbl-w-fund").textContent = `${isAr() ? "أساسي" : "Fund"} ${state.wFund}%`;
+    document.getElementById("lbl-w-tech").textContent = `${isAr() ? "فني" : "Tech"} ${100 - state.wFund}%`;
+    document.getElementById("lbl-liq").textContent = `${state.minLiqM}M`;
 
-    document.getElementById("mobile-ctrl-summary").textContent =
-      `${fmtInt(state.capital / 1000)}k • ${state.riskPct}% • ${state.horizon === "short" ? "Swing" : state.horizon === "long" ? "Long" : "Med"} ${state.wFund}/${100 - state.wFund}${state.shariahOnly ? " • ☪" : ""}${state.onePerSector ? " • 1/sec" : ""}`;
+    document.querySelectorAll("[data-horizon]").forEach((b) => b.classList.toggle("active", b.dataset.horizon === state.horizon));
+    document.getElementById("tog-shariah").classList.toggle("active", state.shariahOnly);
+    document.getElementById("tog-mincov").classList.toggle("active", state.minCov50);
+    document.getElementById("tog-egponly").classList.toggle("active", state.egpOnly);
+    document.getElementById("tog-regime").classList.toggle("active", state.applyRegime);
+    document.getElementById("tog-one-per-sec").classList.toggle("active", state.onePerSector);
 
-    document.querySelectorAll(".horizon-btn").forEach((b) => {
-      const a = b.dataset.horizon === state.horizon;
-      b.className = `horizon-btn py-1.5 px-1 rounded-md text-xs font-medium transition truncate ${a ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--muted-foreground)]"}`;
-    });
-    const setChip = (id, active) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.toggle("chip-active", active);
-      el.classList.toggle("chip-inactive", !active);
-    };
-    setChip("tog-shariah", state.shariahOnly);
-    setChip("tog-mincov", state.minCov50);
-    setChip("tog-egponly", state.egpOnly);
-    setChip("tog-regime", state.applyRegime);
-    setChip("tog-one-per-sec", state.onePerSector);
-
-    document.querySelectorAll(".tab-btn").forEach((b) => {
-      const a = b.dataset.tab === state.tab;
-      b.className = `tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5 ${a ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"}`;
-    });
-    document.querySelectorAll(".btab-btn").forEach((b) => {
-      const a = b.dataset.tab === state.tab;
-      b.className = `btab-btn py-2 flex flex-col items-center gap-0.5 text-xs ${a ? "text-[var(--primary)] font-bold" : "text-[var(--muted-foreground)]"}`;
-    });
-    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== `panel-${state.tab}`));
+    const hShort = state.horizon === "short" ? "Short" : state.horizon === "long" ? "Long" : "Med";
+    document.getElementById("mobile-ctrl-summary").textContent = `${Math.round(state.capital/1000)}k • ${state.riskPct}% • ${hShort} ${state.wFund}/${100-state.wFund}`;
+    document.getElementById("data-timestamp").textContent = snapshot.generatedAt ? `${isAr() ? "تحديث:" : "Updated:"} ${snapshot.generatedAt}` : "—";
     document.getElementById("journal-count-badge").textContent = journal.length;
+    document.getElementById("override-badge").textContent = `${Object.keys(overrides).length} ${isAr() ? "تعديل يدوي" : "overrides"}`;
 
-    updateTelegramProfilePreview();
+    const reg = C.getRegimeInfo(snapshot.benchmark);
+    const effPct = state.riskPct * (state.applyRegime ? reg.riskMult : 1);
+    document.getElementById("filter-stats").textContent = `${isAr() ? "المؤهل:" : "Eligible:"} ${lastResult.eligible.length}/${lastResult.all.length}`;
+    document.getElementById("effective-risk-note").textContent = `${isAr() ? "المخاطرة الفعلية:" : "Eff Risk:"} ${effPct.toFixed(2)}% (${fmtInt(state.capital * effPct / 100)} ${isAr() ? "ج.م" : "EGP"})`;
   }
 
-  function renderHeaderMeta() {
-    document.getElementById("data-timestamp").textContent = `${isAr() ? "تحديث:" : "Updated:"} ${snapshot.generatedAt || "—"}`;
-    document.getElementById("data-source-badge").textContent = `• ${snapshot.source || "EGX"} (${(snapshot.stocks || []).length})`;
-    const ovCnt = Object.keys(overrides).length;
-    const ovEl = document.getElementById("override-badge");
-    if (ovCnt > 0) { ovEl.textContent = `• ${ovCnt} ${isAr() ? "تعديل يدوي" : "edits"}`; ovEl.classList.remove("hidden"); }
-    else ovEl.classList.add("hidden");
+  // ================= 1. HOME / PHOENIX EDITORIAL PULSE =================
+  function buildHeroSparkSvg(b) {
+    const up = (b?.change || 0) >= 0;
+    const stroke = up ? "#15803d" : "#c81e1e";
+    const fill = up ? "rgba(21,128,61,0.12)" : "rgba(200,30,30,0.10)";
+    const series = (trackRecord && Array.isArray(trackRecord.egx30Series) && trackRecord.egx30Series.length >= 3)
+      ? trackRecord.egx30Series.map((x) => Number(x.close)).filter((n) => n > 0)
+      : [b?.sma200, b?.sma50, b?.sma20, b?.close].filter((n) => n && n > 0);
+    const isRealSeries = (trackRecord?.egx30Series?.length || 0) >= 3;
+    const vals = series.length >= 2 ? series : [50000, 50200, b?.close || 50500];
+    const min = Math.min(...vals), max = Math.max(...vals), span = Math.max(1, max - min);
+    const W = 520, H = 148, padX = 16, padY = 18;
+    const xOf = (i) => padX + (i / (vals.length - 1)) * (W - padX * 2);
+    const yOf = (v) => H - padY - ((v - min) / span) * (H - padY * 2);
+    const linePts = vals.map((v, i) => `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+    const areaPts = `${linePts} L${xOf(vals.length - 1).toFixed(1)},${H - padY + 10} L${xOf(0).toFixed(1)},${H - padY + 10} Z`;
+    const lx = xOf(vals.length - 1).toFixed(1), ly = yOf(vals[vals.length - 1]).toFixed(1);
+    const labels = isRealSeries ? `${trackRecord.egx30Series.length} ${isAr() ? "جلسات مسجلة" : "recorded sessions"}` : (isAr() ? "المسار النسبي: SMA200 ← SMA50 ← SMA20 ← الإغلاق" : "Relative path: SMA200 → SMA50 → SMA20 → Close");
+    return {
+      svg: `<svg class="hero-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <path d="${areaPts}" fill="${fill}"/>
+        <path d="${linePts}" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${lx}" cy="${ly}" r="5.5" fill="${stroke}" stroke="#fff" stroke-width="2"/>
+      </svg>`,
+      caption: labels,
+    };
   }
 
-  function renderRegimeAndMacro() {
-    const b = snapshot.benchmark;
-    const r = C.getRegimeInfo(b);
+  function renderHome() {
+    const b = snapshot.benchmark || {};
     const fx = ((snapshot.macro || {}).usdEgp) || {};
-    const el = document.getElementById("regime-banner");
-    if (!b) { el.innerHTML = `<div class="text-xs text-[var(--muted-foreground)]">—</div>`; return; }
-    const label = r.regime === "bullish" ? (isAr() ? "صاعد" : "Bullish") : r.regime === "bearish" ? (isAr() ? "هابط" : "Bearish") : (isAr() ? "عرضي حذر" : "Sideways");
-    const chgCol = (b.change || 0) >= 0 ? "var(--success)" : "var(--error)";
-    el.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span class="font-bold text-sm">EGX30</span>
-          <span class="font-mono font-bold text-sm sm:text-base tabular-nums" dir="ltr">${fmt(b.close, 1)}</span>
-          <span class="font-mono font-semibold tabular-nums" dir="ltr" style="color:${chgCol}">${fmtSignedPct(b.change, 2)}</span>
-          <span class="px-2 py-0.5 rounded-full font-semibold border" style="color:${r.color}; border-color:${r.color}; background:color-mix(in srgb, ${r.color} 12%, transparent);">${label} ${r.score}/6</span>
+    const s = lastSession;
+    const reg = C.getRegimeInfo(b);
+    const mood = s.mood;
+    const up = (b.change || 0) >= 0;
+    const sp = buildHeroSparkSvg(b);
+    const moodWord = isAr() ? mood.ar : mood.en;
+    const dateStr = snapshot.dateCairo || todayIso();
+
+    const headline = isAr()
+      ? (mood.score >= 58
+          ? `المزاج يميل إلى <span class="indigo">${moodWord}</span>. ${s.up} سهم صاعد وسيولة تتحرك للقياديات.`
+          : mood.score < 45
+            ? `المزاج يعكس <span class="indigo">${moodWord}</span>. ${s.down} سهم متراجع وانتقائية مطلوبة.`
+            : `المزاج <span class="indigo">${moodWord}</span>. تباين بين القطاعات و${s.up} سهم باللون الأخضر.`)
+      : `Mood shows <span class="indigo">${moodWord}</span>. ${s.up} up vs ${s.down} down across EGX.`;
+
+    document.getElementById("home-hero").innerHTML = `
+      <div class="glc hero-card">
+        <div>
+          <div class="hero-top-row">
+            <span class="eyebrow ltr">${isAr() ? "MARKET PULSE" : "MARKET PULSE"} · ${dateStr}</span>
+            <span class="pill pill-amber">● ${isAr() ? "آخر جلسة" : "Last session"}</span>
+          </div>
+          <div style="margin-top:10px"><span class="pill pill-indigo">${isAr() ? "فاحص البورصة المصرية · EGX30 + EGX70" : "EGX STOCK SCREENER · EGX30 + EGX70"}</span></div>
+          <h1 class="hero-title">${headline}</h1>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          ${fx.rate ? `<span class="px-2 py-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono">💵 USD/EGP <strong>${fmt(fx.rate, 2)}</strong></span>` : ""}
-          <span class="px-2 py-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono">🏦 ${isAr() ? "أذون" : "T-Bill"} <strong>${fmt(state.tbillRate, 1)}%</strong></span>
-          <span class="hidden sm:inline px-2 py-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">${isAr() ? "كاش مقترح:" : "Cash:"} <strong>${r.cashRange}</strong></span>
-          <span class="hidden sm:inline px-2 py-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">${isAr() ? "المخاطرة:" : "Risk:"} <strong>${state.applyRegime ? r.riskMult + "x" : "1.0x"}</strong></span>
+        <div class="hero-sub-strip">
+          <div class="gst-item">
+            <div class="gst-lbl">${isAr() ? "مزاج السوق" : "MOOD"}</div>
+            <div class="gst-val ltr">${mood.score}<small>/100</small></div>
+            <div class="gst-foot" style="color:${mood.color}">${moodWord}</div>
+          </div>
+          <div class="gst-item">
+            <div class="gst-lbl">USD/EGP</div>
+            <div class="gst-val ltr">${fx.rate ? fmt(fx.rate, 2) : "—"}</div>
+            <div class="gst-foot ltr ${Number(fx.perf1M || 0) >= 0 ? "dn-txt" : "up-txt"}">${fx.perf1M != null ? fmtSignedPct(fx.perf1M, 1) + " 1M" : (isAr() ? "سعر الصرف" : "FX Rate")}</div>
+          </div>
+          <div class="gst-item">
+            <div class="gst-lbl">${isAr() ? "أذون 12 شهر" : "T-BILL 12M"}</div>
+            <div class="gst-val ltr">${fmt(state.tbillRate, 1)}%</div>
+            <div class="gst-foot muted">${isAr() ? "الحد المرجعي" : "Hurdle"}</div>
+          </div>
+        </div>
+        <div>
+          <div class="hero-ctas">
+            <button class="btn-blue" data-tab="top5">🏆 ${isAr() ? "افتح أفضل 5 أسهم" : "Open Top 5 Picks"}</button>
+            <button class="btn-ghost" data-tab="heatmap">🔥 ${isAr() ? "الخريطة الحرارية" : "Market Heatmap"}</button>
+          </div>
+          <div class="hero-check" style="margin-top:10px">
+            <span style="color:var(--up)">✓</span> ${isAr() ? "مجاني بالكامل · تحديث تلقائي + عمولات Thndr الرسمية" : "Free · Auto live sync + official Thndr fees"}
+          </div>
         </div>
       </div>
-      <div class="hidden sm:grid grid-cols-6 gap-2 mt-2.5 pt-2 border-t border-[var(--border)] text-xs">
-        ${pill("SMA20", fmt(b.sma20, 0), b.close > b.sma20)}
-        ${pill("SMA50", fmt(b.sma50, 0), b.close > b.sma50)}
-        ${pill("SMA200", fmt(b.sma200, 0), b.close > b.sma200)}
-        ${pill("RSI", fmt(b.rsi, 1), b.rsi >= 50)}
-        ${pill("MACD", b.macd > b.macdSignal ? (isAr() ? "إيجابي" : "Bull") : (isAr() ? "سلبي" : "Bear"), b.macd > b.macdSignal)}
-        ${pill("ADX", fmt(b.adx, 1), b.adx >= 20)}
+
+      <div class="glc hero-card">
+        <div>
+          <div class="hero-top-row">
+            <span class="eyebrow ltr" style="font-size:13px;color:var(--navy)">EGX30</span>
+            <span class="pill pill-amber">● ${isAr() ? "إغلاق" : "Close"}</span>
+          </div>
+          <div class="egx-num ltr" style="margin-top:6px">${b.close ? Number(b.close).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "—"}</div>
+          <div class="egx-chg ${up ? "up-txt" : "dn-txt"}"><span class="ltr">${fmtSignedPct(b.change, 2)}</span> ${isAr() ? "على اليوم" : "on the day"}</div>
+        </div>
+        ${sp.svg}
+        <div class="hero-idx-foot">
+          <span><strong>${isAr() ? "الاتجاه:" : "Regime:"}</strong> <span style="color:${reg.color};font-weight:700">${reg.score}/6 ${reg.regime === "bullish" ? (isAr() ? "صاعد" : "Bullish") : reg.regime === "bearish" ? (isAr() ? "هابط" : "Bearish") : (isAr() ? "عرضي حذر" : "Sideways")}</span> • RSI <span class="font-mono ltr">${fmt(b.rsi, 1)}</span></span>
+          <span class="font-mono">${sp.caption}</span>
+        </div>
+      </div>
+    `;
+
+    // 7-Card Session Carousel
+    const bestSec = s.bestSector, worstSec = s.worstSector;
+    const topG = s.gainers[0], topL = s.losers[0], topV = s.topValue;
+    const upPct = s.total ? (s.up / s.total) * 100 : 50;
+    const hlPct = (mood.nearHigh + mood.nearLow) ? (mood.nearHigh / (mood.nearHigh + mood.nearLow)) * 100 : 50;
+    const cards7 = [
+      { n: "01 · " + (isAr() ? "القطاع المتصدر" : "SECTOR LEADER"), v: bestSec ? sectorLabel(bestSec.key) : "—", c: (bestSec?.avgChg || 0) >= 0 ? "#15803d" : "#c81e1e", bar: null, d: bestSec ? (isAr() ? `متوسط <span class="ltr">${fmtSignedPct(bestSec.avgChg, 2)}</span>، بينما الأضعف ${worstSec ? sectorLabel(worstSec.key) + ` (<span class="ltr">${fmtSignedPct(worstSec.avgChg, 2)}</span>)` : "—"}.` : `Led at ${fmtSignedPct(bestSec.avgChg, 2)}.`) : "—" },
+      { n: "02 · " + (isAr() ? "اتساع السوق" : "BREADTH"), v: `${s.up} : ${s.down}`, c: "#0b0b10", bar: [upPct, "#16a34a", "#dc2626"], d: isAr() ? `صعد ${s.up} سهماً مقابل هبوط ${s.down} وثبات ${s.flat}.` : `${s.up} stocks rose and ${s.down} fell.` },
+      { n: "03 · " + (isAr() ? "أعلى سيولة" : "TOP TURNOVER"), v: topV ? topV.ticker : "—", c: "#1e6fd9", bar: null, d: topV ? `${stockName(topV)} • <span class="ltr">${fmtM(topV.valueTraded || topV.avgVal30)}</span> ${isAr() ? "ج.م" : "EGP"}` : "—" },
+      { n: "04 · " + (isAr() ? "أكبر صاعد" : "TOP GAINER"), v: topG ? fmtSignedPct(topG.change, 2) : "—", c: "#15803d", bar: null, d: topG ? `${topG.ticker} (${stockName(topG)}) • ${isAr() ? "الأكبر هبوطاً" : "Lag"}: ${topL ? topL.ticker + ` <span class="ltr">${fmtSignedPct(topL.change, 2)}</span>` : "—"}` : "—" },
+      { n: "05 · " + (isAr() ? "قمم وقيعان 52 أسبوع" : "52-WEEK HI/LO"), v: `${mood.nearHigh} : ${mood.nearLow}`, c: "#0b0b10", bar: [hlPct, "#16a34a", "#dc2626"], d: isAr() ? `${mood.nearHigh} سهم قرب أعلى قمة سنوية و${mood.nearLow} قرب القاع.` : `${mood.nearHigh} near 52W highs vs ${mood.nearLow} near lows.` },
+      { n: "06 · " + (isAr() ? "أسهم متحركة ±3%" : "MOVES ≥ 3%"), v: `${s.bigMoves} ${isAr() ? "سهم" : ""}`, c: "#4f46e5", bar: null, d: isAr() ? `متوسط حجم الحركة اليومية <span class="ltr">${fmt(s.avgMove, 2)}%</span> عبر ${s.total} سهم.` : `Average absolute move ${fmt(s.avgMove, 2)}%.` },
+      { n: "07 · " + (isAr() ? "مؤشر القوة EGX30" : "EGX30 MOMENTUM"), v: `RSI ${fmt(b.rsi, 1)}`, c: (b.rsi || 50) >= 50 ? "#15803d" : "#b45309", bar: [C.clamp(b.rsi || 50, 0, 100), "#1e6fd9", "#eef1f7"], d: isAr() ? `كاش مقترح حسب النظام الحالي: <span class="ltr">${reg.cashRange}</span>.` : `Suggested cash buffer: ${reg.cashRange}.` },
+    ];
+    document.getElementById("home-c7").innerHTML = cards7.map((c) => `
+      <div class="c7-card">
+        <div class="c7-num">${c.n}</div>
+        <div class="c7-val ltr" style="color:${c.c}">${c.v}</div>
+        ${c.bar ? `<div class="c7-bar"><span style="width:${c.bar[0].toFixed(1)}%;background:${c.bar[1]}"></span><span style="flex:1;background:${c.bar[2]}"></span></div>` : ""}
+        <div class="c7-desc">${c.d}</div>
+      </div>
+    `).join("");
+
+    // Money Flow Sankey SVG
+    renderMoneyFlow(s.flow);
+
+    // Market Tree SVG
+    renderMarketTree(s.flow);
+
+    // Proof Bar
+    const exFee = C.calcThndrFee(5000).total.toFixed(2);
+    document.getElementById("home-proof").innerHTML = [
+      [snapshot.stocks?.length || 100, isAr() ? "سهم EGX30 + EGX70" : "EGX Stocks Tracked"],
+      [s.shariahCount, isAr() ? "سهم متوافق شرعياً" : "Shariah Stocks"],
+      [s.flow.sectors.length, isAr() ? "قطاع مصحح رسمياً" : "Official Sectors"],
+      [`${exFee} ج.م`, isAr() ? "عمولة Thndr لـ5,000" : "Thndr fee on 5k"],
+      [isAr() ? "0 ج.م" : "Free", isAr() ? "مجاني بدون اشتراك" : "Zero subscription"],
+    ].map(([v, l]) => `<div class="pf-item"><div class="pf-val ltr">${v}</div><div class="pf-lbl">${l}</div></div>`).join("");
+
+    // Showcase tab
+    renderShowcase(state.showTab);
+
+    // 3-Column Overview Cards
+    renderThreeOverview(s, fx);
+
+    // Top Screens & Latest Insights
+    renderTopScreensAndInsights();
+
+    // All Tools Directory
+    renderToolsDirectory();
+  }
+
+  function renderMoneyFlow(flow) {
+    document.getElementById("home-flow-pill").textContent = `${isAr() ? "جلسة" : "Session"} ${snapshot.dateCairo || todayIso()}`;
+    const secs = flow.sectors.slice(0, 10);
+    const ins = flow.inflows.slice(0, 6);
+    const outs = flow.outflows.slice(0, 6);
+    const maxSec = Math.max(1, ...secs.map((x) => Math.max(x.inflowM, x.outflowM)));
+    const W = 1060, H = 404;
+    const midX = 528, barX = 180;
+    const rowH = 31;
+    const inY0 = 46, inGap = 27;
+    const outY0 = 236, outGap = 26;
+
+    const secPaths = [];
+    const secNodes = secs.map((sec, idx) => {
+      const y = 40 + idx * rowH;
+      const inW = Math.max(3, (sec.inflowM / maxSec) * 62);
+      const outW = Math.max(3, (sec.outflowM / maxSec) * 62);
+      if (sec.inflowM > 0.5) {
+        const ty = inY0 + (idx % Math.max(1, ins.length)) * inGap + 6;
+        const d = `M${barX + 108},${y} C${barX + 215},${y} ${midX - 105},${ty} ${midX},${ty}`;
+        secPaths.push(`<path d="${d}" fill="none" stroke="rgba(22,163,74,0.22)" stroke-width="${C.clamp(sec.inflowM/maxSec*6+1.2, 1.2, 6)}"/><path class="flow-anim" d="${d}" fill="none" stroke="#16a34a" stroke-width="2"/>`);
+      }
+      if (sec.outflowM > 0.5) {
+        const ty = outY0 + (idx % Math.max(1, outs.length)) * outGap + 6;
+        const d = `M${barX + 108},${y+10} C${barX + 225},${y+10} ${midX - 115},${ty} ${midX},${ty}`;
+        secPaths.push(`<path d="${d}" fill="none" stroke="rgba(220,38,38,0.18)" stroke-width="${C.clamp(sec.outflowM/maxSec*5+1, 1, 5)}"/><path class="flow-anim" d="${d}" fill="none" stroke="#dc2626" stroke-width="1.8"/>`);
+      }
+      return `<g style="cursor:pointer" data-jump-sector="${sec.key}">
+        <text x="166" y="${y+3}" text-anchor="end" font-size="11.5" font-weight="700" fill="#0a1f44" font-family="Cairo,sans-serif">${sectorLabel(sec.key).slice(0,18)}</text>
+        <text x="166" y="${y+15}" text-anchor="end" font-size="10" font-weight="700" fill="${sec.avgChg >= 0 ? "#15803d" : "#c81e1e"}" font-family="IBM Plex Mono,monospace">${fmtSignedPct(sec.avgChg, 1)}</text>
+        <rect x="${barX}" y="${y-4}" width="${inW.toFixed(1)}" height="5.5" rx="3" fill="#16a34a"/>
+        <rect x="${barX}" y="${y+4}" width="${outW.toFixed(1)}" height="5.5" rx="3" fill="#dc2626" opacity="0.85"/>
+        <text x="${barX+68}" y="${y+2}" text-anchor="start" font-size="9.5" fill="#15803d" font-family="IBM Plex Mono,monospace">${sec.inflowM.toFixed(0)}M</text>
+        <text x="${barX+68}" y="${y+12}" text-anchor="start" font-size="9.5" fill="#c81e1e" font-family="IBM Plex Mono,monospace">${sec.outflowM.toFixed(0)}M</text>
+      </g>`;
+    }).join("");
+
+    const inNodes = ins.map((st, i) => {
+      const y = inY0 + i * inGap;
+      const d = `M${midX+12},${y+6} C${midX+46},${y+6} ${midX+46},${y+6} ${midX+72},${y+6}`;
+      return `<path d="${d}" fill="none" stroke="rgba(22,163,74,0.35)" stroke-width="1.5"/>
+        <g style="cursor:pointer" data-act="detail" data-ticker="${st.ticker}">
+          <circle cx="${midX+76}" cy="${y+6}" r="3.5" fill="#16a34a"/>
+          <text x="${midX+88}" y="${y+10}" text-anchor="start" font-size="11.5" font-weight="800" fill="#0a1f44" font-family="IBM Plex Mono,monospace">${st.ticker}</text>
+          <text x="${midX+150}" y="${y+10}" text-anchor="start" font-size="11" fill="#5b6478" font-family="Cairo,sans-serif">${stockName(st).slice(0,22)}</text>
+          <text x="1044" y="${y+10}" text-anchor="end" font-size="11" font-weight="700" fill="#15803d" font-family="IBM Plex Mono,monospace">${st.flowM.toFixed(0)}M (${fmtSignedPct(st.change,1)})</text>
+        </g>`;
+    }).join("");
+
+    const outNodes = outs.map((st, i) => {
+      const y = outY0 + i * outGap;
+      const d = `M${midX+12},${y+6} C${midX+46},${y+6} ${midX+46},${y+6} ${midX+72},${y+6}`;
+      return `<path d="${d}" fill="none" stroke="rgba(220,38,38,0.32)" stroke-width="1.5"/>
+        <g style="cursor:pointer" data-act="detail" data-ticker="${st.ticker}">
+          <circle cx="${midX+76}" cy="${y+6}" r="3.5" fill="#dc2626"/>
+          <text x="${midX+88}" y="${y+10}" text-anchor="start" font-size="11.5" font-weight="800" fill="#0a1f44" font-family="IBM Plex Mono,monospace">${st.ticker}</text>
+          <text x="${midX+150}" y="${y+10}" text-anchor="start" font-size="11" fill="#5b6478" font-family="Cairo,sans-serif">${stockName(st).slice(0,22)}</text>
+          <text x="1044" y="${y+10}" text-anchor="end" font-size="11" font-weight="700" fill="#c81e1e" font-family="IBM Plex Mono,monospace">${st.flowM.toFixed(0)}M (${fmtSignedPct(st.change,1)})</text>
+        </g>`;
+    }).join("");
+
+    const pauseBtn = document.getElementById("btn-flow-toggle");
+    pauseBtn.innerHTML = `${state.flowPaused ? "▶️" : "⏸️"} <span>${state.flowPaused ? I18N[state.lang].resumeMotion : I18N[state.lang].pauseMotion}</span>`;
+
+    document.getElementById("home-flow").className = `flow-card ${state.flowPaused ? "flow-paused" : ""}`;
+    document.getElementById("home-flow").innerHTML = `
+      <div class="sankey-wrap">
+        <svg class="sankey-svg" viewBox="0 0 ${W} ${H}" style="direction:ltr;unicode-bidi:isolate">
+          <text x="166" y="18" text-anchor="end" font-size="10.5" font-weight="700" fill="#7a8299" font-family="IBM Plex Mono,monospace">EGX SECTORS</text>
+          <text x="${midX+88}" y="28" text-anchor="start" font-size="11" font-weight="800" fill="#15803d" font-family="IBM Plex Mono,monospace">● INFLOW est. ${flow.totalInM.toFixed(0)}M EGP</text>
+          <text x="${midX+88}" y="218" text-anchor="start" font-size="11" font-weight="800" fill="#c81e1e" font-family="IBM Plex Mono,monospace">● OUTFLOW est. ${flow.totalOutM.toFixed(0)}M EGP</text>
+          ${secPaths.join("")}
+          <rect x="${midX}" y="38" width="12" height="148" rx="6" fill="#16a34a"/>
+          <rect x="${midX}" y="228" width="12" height="148" rx="6" fill="#dc2626"/>
+          ${secNodes}
+          ${inNodes}
+          ${outNodes}
+        </svg>
+      </div>
+      <div class="flow-kpis">
+        <div class="fkpi"><div class="fkpi-l">${isAr() ? "سيولة داخلة تقديرية" : "Inflow est."}</div><div class="fkpi-v ltr up-txt">${fmtInt(flow.totalInM)}M</div></div>
+        <div class="fkpi"><div class="fkpi-l">${isAr() ? "سيولة خارجة تقديرية" : "Outflow est."}</div><div class="fkpi-v ltr dn-txt">${fmtInt(flow.totalOutM)}M</div></div>
+        <div class="fkpi"><div class="fkpi-l">${isAr() ? "صافي التدفق" : "Net Flow"}</div><div class="fkpi-v ltr ${flow.netM >= 0 ? "up-txt" : "dn-txt"}">${fmtSignedM(flow.netM)}</div></div>
+        <div class="fkpi"><div class="fkpi-l">${isAr() ? "اتساع الجلسة" : "Breadth"}</div><div class="fkpi-v ltr">${flow.upCount} <span style="color:#9aa0b4;font-size:13px">/ ${flow.downCount}</span></div></div>
       </div>
     `;
   }
-  const pill = (k, v, ok) => `<div class="px-2 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] flex justify-between"><span class="text-[var(--muted-foreground)]">${k}</span><span class="font-mono font-semibold" style="color:${ok ? "var(--success)" : "var(--warning)"}">${v}</span></div>`;
 
-  function ringSvg(score) {
-    const r = 22, c = 2 * Math.PI * r, off = c * (1 - C.clamp(score, 0, 100) / 100);
-    const col = score >= 72 ? "var(--success)" : score >= 56 ? "var(--primary)" : score >= 42 ? "var(--warning)" : "var(--error)";
-    return `<svg width="52" height="52" viewBox="0 0 52 52" class="shrink-0">
-      <circle cx="26" cy="26" r="${r}" fill="none" stroke="var(--border)" stroke-width="4.5"/>
-      <circle cx="26" cy="26" r="${r}" fill="none" stroke="${col}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 26 26)"/>
-      <text x="26" y="30" text-anchor="middle" fill="var(--foreground)" font-size="13" font-weight="700">${Math.round(score)}</text>
-    </svg>`;
-  }
-
-  function renderTop5(all, eligible, top5) {
-    const reg = C.getRegimeInfo(snapshot.benchmark);
-    const effRisk = state.riskPct * (state.applyRegime ? reg.riskMult : 1);
-    document.getElementById("filter-stats").textContent = isAr()
-      ? `المؤهل: ${eligible.length} من ${all.length} سهم ${state.onePerSector ? "• (سهم واحد/قطاع)" : ""}`
-      : `Eligible: ${eligible.length}/${all.length} stocks ${state.onePerSector ? "• (max 1/sector)" : ""}`;
-    document.getElementById("effective-risk-note").textContent = isAr()
-      ? `المخاطرة الفعلية: ${effRisk.toFixed(2)}% (${fmtInt(state.capital * effRisk / 100)} ج.م)`
-      : `Effective risk: ${effRisk.toFixed(2)}% (EGP ${fmtInt(state.capital * effRisk / 100)})`;
-
-    const warnEl = document.getElementById("top5-warnings");
-    const kpiEl = document.getElementById("top5-portfolio-kpi");
-    const cardsEl = document.getElementById("top5-cards");
-    const visEl = document.getElementById("top5-visuals");
-
-    if (top5.length === 0) {
-      warnEl.innerHTML = ""; kpiEl.innerHTML = ""; visEl.innerHTML = "";
-      cardsEl.innerHTML = `<div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-8 text-center text-xs text-[var(--muted-foreground)]">${isAr() ? "لا توجد أسهم تطابق الفلاتر الحالية." : "No stocks match current filters."}</div>`;
-      return;
-    }
-
-    const warnings = [];
-    const sc = {};
-    top5.forEach((s) => { sc[s.sectorKey] = (sc[s.sectorKey] || 0) + 1; });
-    Object.entries(sc).forEach(([k, n]) => {
-      if (n >= 2) {
-        warnings.push({ level: n >= 3 ? "error" : "warning", msg: isAr()
-          ? `⚠️ ${n} أسهم في قطاع «${sectorLabel(k)}» — فعّل زر «سهم/قطاع فقط» لتنويع تلقائي.`
-          : `⚠️ ${n} picks in "${sectorLabel(k)}" — toggle "Max 1/Sector" for auto diversification.` });
-      }
-    });
-    const deployed = top5.reduce((a, s) => a + s.orderVal + s.buyFee, 0);
-    const maxLoss = top5.reduce((a, s) => a + s.netLossSL, 0);
-    const roundFees = top5.reduce((a, s) => a + s.roundTripFeeEst, 0);
-    const remCash = state.capital - deployed;
-    if (deployed > state.capital) {
-      warnings.push({ level: "error", msg: isAr() ? `⚠️ الإجمالي (${fmtInt(deployed)} ج.م) يتجاوز رأس مالك!` : `⚠️ Total deployed (${fmtInt(deployed)} EGP) exceeds capital!` });
-    }
-    warnEl.innerHTML = warnings.map((w) => {
-      const col = w.level === "error" ? "var(--error)" : "var(--warning)";
-      return `<div class="px-3 py-2 rounded-xl border text-xs font-medium" style="border-color:${col}; color:${col}; background:color-mix(in srgb, ${col} 10%, transparent);">${w.msg}</div>`;
+  function renderMarketTree(flow) {
+    const top4 = flow.sectors.slice(0, 4);
+    const W = 1000, H = 304;
+    const cx = 135, cy = 152;
+    const rows = top4.map((sec, i) => {
+      const y = 44 + i * 68;
+      const st = sec.topStock;
+      const pos = sec.netM >= 0;
+      const scol = pos ? "#16a34a" : "#dc2626";
+      const pctBar = C.clamp(Math.abs(st?.valM || 0) / Math.max(1, top4[0]?.topStock?.valM || 1) * 100, 14, 100);
+      return `
+        <path d="M${cx+76},${cy} C${cx+160},${cy} 255,${y+24} 315,${y+24}" fill="none" stroke="${pos ? "rgba(22,163,74,0.28)" : "rgba(220,38,38,0.25)"}" stroke-width="5" stroke-linecap="round"/>
+        <path class="flow-anim" d="M${cx+76},${cy} C${cx+160},${cy} 255,${y+24} 315,${y+24}" fill="none" stroke="${scol}" stroke-width="2"/>
+        <path d="M585,${y+24} L640,${y+24}" fill="none" stroke="${pos ? "rgba(22,163,74,0.35)" : "rgba(220,38,38,0.3)"}" stroke-width="3" stroke-dasharray="3 6"/>
+        <g style="cursor:pointer" data-jump-sector="${sec.key}">
+          <rect x="315" y="${y}" width="270" height="48" rx="12" fill="#fff" stroke="#e2e0ef" stroke-width="1.2"/>
+          <text x="331" y="${y+20}" text-anchor="start" font-size="12.5" font-weight="800" fill="#0a1f44" font-family="Cairo,sans-serif">${sectorLabel(sec.key)}</text>
+          <text x="331" y="${y+37}" text-anchor="start" font-size="10.5" fill="#5b6478" font-family="IBM Plex Mono,monospace">${sec.count} stocks • ${fmtSignedM(sec.netM)}</text>
+          <text x="570" y="${y+20}" text-anchor="end" font-size="11.5" font-weight="700" fill="${sec.avgChg>=0?"#15803d":"#c81e1e"}" font-family="IBM Plex Mono,monospace">${fmtSignedPct(sec.avgChg, 2)}</text>
+        </g>
+        ${st ? `<g style="cursor:pointer" data-act="detail" data-ticker="${st.ticker}">
+          <rect x="640" y="${y}" width="335" height="48" rx="12" fill="#fff" stroke="#e2e0ef" stroke-width="1.2"/>
+          <text x="656" y="${y+20}" text-anchor="start" font-size="12.5" font-weight="800" fill="#0a1f44" font-family="IBM Plex Mono,monospace">${st.ticker}</text>
+          <text x="716" y="${y+20}" text-anchor="start" font-size="11" fill="#5b6478" font-family="Cairo,sans-serif">${stockName(st).slice(0,22)}</text>
+          <text x="960" y="${y+20}" text-anchor="end" font-size="11.5" font-weight="700" fill="${(st.change||0)>=0?"#15803d":"#c81e1e"}" font-family="IBM Plex Mono,monospace">${fmtSignedPct(st.change, 2)}</text>
+          <rect x="656" y="${y+32}" width="304" height="5" rx="3" fill="#eef1f7"/>
+          <rect x="656" y="${y+32}" width="${(pctBar*3.04).toFixed(1)}" height="5" rx="3" fill="${(st.change||0)>=0?"#16a34a":"#dc2626"}"/>
+        </g>` : ""}
+      `;
     }).join("");
 
-    const kCard = (l, v, s, c = "var(--foreground)") => `<div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3"><div class="text-xs text-[var(--muted-foreground)]">${l}</div><div class="text-sm sm:text-base font-bold font-mono tabular-nums mt-0.5" style="color:${c}">${v}</div><div class="text-xs text-[var(--muted-foreground)]">${s}</div></div>`;
-    kpiEl.innerHTML =
-      kCard(isAr() ? "المخصص (5 أسهم)" : "Allocated", `${fmtInt(deployed)}`, `${((deployed / Math.max(1, state.capital)) * 100).toFixed(0)}%`) +
-      kCard(isAr() ? "الكاش المتبقي" : "Cash Left", `${fmtInt(remCash)}`, `${((remCash / Math.max(1, state.capital)) * 100).toFixed(0)}%`, remCash < 0 ? "var(--error)" : "var(--success)") +
-      kCard(isAr() ? "أقصى خسارة (SL)" : "Worst-Case SL", `-${fmtInt(maxLoss)}`, `${((maxLoss / Math.max(1, state.capital)) * 100).toFixed(2)}%`, "var(--error)") +
-      kCard(isAr() ? "عمولات Thndr" : "Thndr Fees", `${fmtInt(roundFees)}`, isAr() ? "بيع وشراء" : "Round-trip", "var(--primary)");
+    document.getElementById("home-tree").innerHTML = `
+      <svg class="tree-svg" viewBox="0 0 ${W} ${H}" style="direction:ltr;unicode-bidi:isolate">
+        <circle cx="${cx}" cy="${cy}" r="82" fill="rgba(79,70,229,0.06)" stroke="rgba(79,70,229,0.28)" stroke-width="1.5"/>
+        <circle cx="${cx}" cy="${cy}" r="68" fill="#ffffff" stroke="#c7d2fe" stroke-width="2"/>
+        <text x="${cx}" y="${cy-8}" text-anchor="middle" font-size="24" font-weight="800" fill="#0a1f44" font-family="IBM Plex Mono,monospace">EGX</text>
+        <text x="${cx}" y="${cy+11}" text-anchor="middle" font-size="10" font-weight="700" fill="#4f46e5" font-family="IBM Plex Mono,monospace">MARKET</text>
+        <text x="${cx}" y="${cy+28}" text-anchor="middle" font-size="11" fill="#5b6478" font-family="IBM Plex Mono,monospace">${flow.totalStocks} EGP stocks</text>
+        <text x="${cx}" y="${cy+106}" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d" font-family="IBM Plex Mono,monospace">▲ ${flow.upCount} buy pressure</text>
+        <text x="${cx}" y="${cy+124}" text-anchor="middle" font-size="11" font-weight="700" fill="#c81e1e" font-family="IBM Plex Mono,monospace">▼ ${flow.downCount} sell pressure</text>
+        ${rows}
+      </svg>
+    `;
+  }
 
-    cardsEl.innerHTML = top5.map((s, idx) => {
-      const chgCol = (s.change || 0) >= 0 ? "var(--success)" : "var(--error)";
-      const hasAnom = s.anomalies && s.anomalies.length > 0;
-      return `
-      <article class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 sm:p-4 space-y-3 print-card hover:border-[var(--primary)] transition">
-        <div class="flex flex-wrap items-start justify-between gap-2.5">
-          <div class="flex items-start gap-2.5 min-w-0">
-            <div class="w-7 h-7 rounded-lg bg-[var(--content)] border border-[var(--border)] flex items-center justify-center font-bold text-xs shrink-0">#${idx + 1}</div>
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="font-bold text-base font-mono">${s.ticker}</span>
-                <span class="text-sm font-semibold truncate max-w-[200px] sm:max-w-none">${stockName(s)}</span>
-                ${hasAnom ? `<span title="${s.anomalies.map(a => a[state.lang]).join(' | ')}" class="px-1.5 py-0.5 rounded text-xs font-medium" style="color:var(--warning); background:color-mix(in srgb, var(--warning) 14%, transparent);">⚠️ ${isAr() ? "تحقق" : "Check"}</span>` : ""}
-                ${s._hasOverride ? `<span class="px-1.5 py-0.5 rounded text-xs border border-[var(--warning)] text-[var(--warning)]">✎</span>` : ""}
+  function renderShowcase(tab) {
+    state.showTab = tab;
+    document.querySelectorAll("#show-tabs .show-tab").forEach((b) => {
+      const active = b.dataset.show === tab;
+      b.classList.toggle("active", active);
+      b.style.background = active ? b.dataset.col : "#ffffff";
+      b.style.color = active ? "#ffffff" : "var(--navy)";
+    });
+    const body = document.getElementById("show-body");
+    const s = lastSession;
+    if (tab === "top5") {
+      body.innerHTML = `<div class="show-copy">
+        <h3>${isAr() ? "أفضل 5 أسهم محسوبة آلياً" : "Automated Top 5 Picks"}</h3>
+        <p>${isAr() ? "كل سهم يظهر بتقييم أساسي وفني مع منطقة الدخول ووقف الخسارة والهدف الأول والكمية المناسبة لرأس مالك بعد خصم عمولات Thndr." : "Every pick comes with fundamental/technical scores, entry zone, stop loss, targets, and Thndr-adjusted share sizing."}</p>
+        <button class="btn-blue" data-tab="top5">${isAr() ? "افتح القائمة الكاملة ←" : "Open Top 5 →"}</button>
+      </div>
+      <div class="show-preview">
+        ${lastResult.top5.slice(0, 5).map((x, i) => `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 6px;border-bottom:1px solid #f1f4f9;cursor:pointer" data-act="detail" data-ticker="${x.ticker}">
+          <div style="display:flex;align-items:center;gap:8px"><span class="rank-badge" style="width:26px;height:26px;font-size:12px">#${i+1}</span><div><div class="font-mono" style="font-weight:800;font-size:13px">${x.ticker}</div><div style="font-size:11px;color:#5b6478">${stockName(x)}</div></div></div>
+          <div class="font-mono ltr" style="font-size:12px;font-weight:700">${fmt(x.close)} • <span style="color:#15803d">${Math.round(x.totalScore)}</span></div>
+        </div>`).join("")}
+      </div>`;
+    } else if (tab === "heatmap") {
+      const sample = lastResult.all.filter((x) => x.currency === "EGP").sort((a,b) => (b.avgVal30||0)-(a.avgVal30||0)).slice(0, 20);
+      body.innerHTML = `<div class="show-copy">
+        <h3>${isAr() ? "خريطة البورصة المصرية في نظرة واحدة" : "EGX Market Heatmap"}</h3>
+        <p>${isAr() ? "لون كل سهم يعكس حركته اليومية فوراً. اجمع الأسهم حسب القطاع، ابحث بسرعة، أو اضغط لفتح الشارت." : "Every EGX stock colored by daily move, grouped by sector, clickable for live chart."}</p>
+        <button class="btn-blue" style="background:#be185d" data-tab="heatmap">${isAr() ? "افتح الخريطة الحرارية ←" : "Open Heatmap →"}</button>
+      </div>
+      <div class="show-preview"><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px">
+        ${sample.map((x) => `<button data-act="detail" data-ticker="${x.ticker}" style="border-radius:8px;padding:8px 4px;background:${heatBg(x.change)};color:${Math.abs(x.change||0)<0.4?"#0a1f44":"#fff"};text-align:center"><div class="font-mono" style="font-weight:800;font-size:11px">${x.ticker}</div><div class="font-mono ltr" style="font-size:10px">${fmtSignedPct(x.change,1)}</div></button>`).join("")}
+      </div></div>`;
+    } else if (tab === "screener") {
+      const rows = lastResult.eligible.slice(0, 6);
+      body.innerHTML = `<div class="show-copy">
+        <h3>${isAr() ? "فاحص متقدم لكل أسهم EGX" : "Advanced EGX Screener"}</h3>
+        <p>${isAr() ? "رتّب حسب P/E أو ROE أو التوزيعات أو RSI أو القوة النسبية ضد EGX30 مع بحث عربي يتفهم اختلاف الهمزات." : "Sort by P/E, ROE, dividend yield, RSI, or RS vs EGX30 with forgiving Arabic search."}</p>
+        <button class="btn-blue" style="background:#c2410c" data-tab="screener">${isAr() ? "افتح الفاحص ←" : "Open Screener →"}</button>
+      </div>
+      <div class="show-preview"><table class="egx-tbl"><thead><tr><th>السهم</th><th class="num">السعر</th><th class="num">التغير</th><th class="num">التقييم</th></tr></thead><tbody>
+        ${rows.map((x) => `<tr style="cursor:pointer" data-act="detail" data-ticker="${x.ticker}"><td class="font-mono" style="font-weight:800">${x.ticker}</td><td class="num font-mono ltr">${fmt(x.close)}</td><td class="num font-mono ltr ${(x.change||0)>=0?"up-txt":"dn-txt"}">${fmtSignedPct(x.change,2)}</td><td class="num font-mono" style="font-weight:800">${x.totalScore.toFixed(1)}</td></tr>`).join("")}
+      </tbody></table></div>`;
+    } else if (tab === "report") {
+      const trk = trackRecord.summary || {};
+      body.innerHTML = `<div class="show-copy">
+        <h3>${isAr() ? "تقرير يومي وسجل أداء حقيقي" : "Daily Report & Track Record"}</h3>
+        <p>${isAr() ? "توثيق حقيقي لكل جلسة بدون أي بيانات وهمية — شاهد الأسهم الداخلة والخارجة والعائد بعد عمولات Thndr مقارنة بـ EGX30." : "Real archived daily snapshots comparing equal-weight Top 5 vs EGX30 net of Thndr fees."}</p>
+        <button class="btn-blue" style="background:#6d3bd6" data-tab="report">${isAr() ? "افتح التقرير والأداء ←" : "Open Report →"}</button>
+      </div>
+      <div class="show-preview" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="fkpi"><div class="fkpi-l">${isAr() ? "الجلسات المسجلة" : "Sessions"}</div><div class="fkpi-v ltr">${trackRecord.sessionsRecorded || 0}</div></div>
+        <div class="fkpi"><div class="fkpi-l">${isAr() ? "متوسط Alpha ضد EGX30" : "Avg Alpha"}</div><div class="fkpi-v ltr">${trk.avgAlphaPct != null ? fmtSignedPct(trk.avgAlphaPct, 2) : "—"}</div></div>
+        <div class="fkpi"><div class="fkpi-l">${isAr() ? "دخل القائمة" : "Entered"}</div><div class="fkpi-v ltr up-txt" style="font-size:14px">${(dailyReport.entered || []).join(", ") || "—"}</div></div>
+        <div class="fkpi"><div class="fkpi-l">${isAr() ? "خرج من القائمة" : "Exited"}</div><div class="fkpi-v ltr dn-txt" style="font-size:14px">${(dailyReport.exited || []).join(", ") || "—"}</div></div>
+      </div>`;
+    } else if (tab === "portfolio") {
+      body.innerHTML = `<div class="show-copy">
+        <h3>${isAr() ? "إدارة المحفظة بنظام Thndr و T+2" : "Portfolio Manager & T+2"}</h3>
+        <p>${isAr() ? "سجّل صفقاتك الفعلية أو الورقية، اعمل تعزيز شراء DCA، بيع جزئي، توزيعات أرباح، وتابع السيولة تحت التسوية." : "Track real/paper trades, DCA lots, partial exits, dividends & T+2 unsettled proceeds."}</p>
+        <button class="btn-blue" style="background:#047857" data-tab="journal">${isAr() ? "افتح محفظتي ←" : "Open Portfolio →"}</button>
+      </div>
+      <div class="show-preview" style="text-align:center;padding:24px">
+        <div class="font-mono" style="font-size:32px;font-weight:800;color:#047857">${journal.length}</div>
+        <div style="font-size:13px;color:#5b6478;font-weight:700">${isAr() ? "صفقات محفوظة محلياً في محفظتك" : "trades saved locally"}</div>
+        <button class="btn-soft" style="margin-top:12px" data-tab="journal">+ ${isAr() ? "إدارة الصفقات والنسخ الاحتياطي" : "Manage trades"}</button>
+      </div>`;
+    } else {
+      body.innerHTML = `<div class="show-copy">
+        <h3>${isAr() ? "شارتات TradingView مباشرة لكل سهم" : "Full TradingView Charts"}</h3>
+        <p>${isAr() ? "بدّل بين EGX30 وأي سهم مصري بضغطة واحدة مع الأطر الزمنية اليومي والأسبوعي والشهري والساعة." : "Switch between EGX30 and all 101 stocks across D/W/M/1H timeframes."}</p>
+        <button class="btn-blue" style="background:#0e7490" data-tab="charts">${isAr() ? "افتح شاشة الشارتات ←" : "Open Charts →"}</button>
+      </div>
+      <div class="show-preview" style="padding:18px;background:#f8fafd">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong class="font-mono">EGX:EGX30 • 1D</strong><span class="pill pill-up">Live TradingView</span></div>
+        ${buildHeroSparkSvg(snapshot.benchmark).svg}
+      </div>`;
+    }
+  }
+
+  function renderThreeOverview(s, fx) {
+    const flow = s.flow;
+    const mood = s.mood;
+    const maxTot = Math.max(1, flow.totalInM + flow.totalOutM);
+    const inShare = (flow.totalInM / maxTot) * 100;
+    const outShare = (flow.totalOutM / maxTot) * 100;
+
+    // Semicircle gauge math (180 deg)
+    const ang = -90 + (mood.score / 100) * 180;
+    const rad = ((180 - (mood.score / 100) * 180) * Math.PI) / 180;
+    const nx = 110 + 62 * Math.cos(rad);
+    const ny = 110 - 62 * Math.sin(rad);
+
+    document.getElementById("home-three").innerHTML = `
+      <div class="ov-card">
+        <div class="ov-head ov-head-blue"><h3>${isAr() ? "ملخص السيولة والماكرو" : "Flow & Macro"}</h3><button data-tab="heatmap">${isAr() ? "عرض الكل ←" : "View full →"}</button></div>
+        <div class="ov-body">
+          <div class="flow-mini-pair">
+            <div class="fmp-box">
+              <div class="fmp-lbl">${isAr() ? "دخول سيولة" : "Inflow est."}</div>
+              <div class="fmp-val ltr up-txt">${fmtInt(flow.totalInM)}M</div>
+              <div class="prog-bar"><div class="prog-fill" style="width:${inShare.toFixed(1)}%;background:#16a34a"></div></div>
+            </div>
+            <div class="fmp-box">
+              <div class="fmp-lbl">${isAr() ? "خروج سيولة" : "Outflow est."}</div>
+              <div class="fmp-val ltr dn-txt">${fmtInt(flow.totalOutM)}M</div>
+              <div class="prog-bar"><div class="prog-fill" style="width:${outShare.toFixed(1)}%;background:#dc2626"></div></div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px">
+            <div style="display:flex;justify-content:space-between"><strong>USD/EGP</strong><span class="font-mono ltr">${fx.rate ? fmt(fx.rate, 2) : "—"} ${fx.perfYTD != null ? `(${fmtSignedPct(fx.perfYTD, 1)} YTD)` : ""}</span></div>
+            <div class="prog-bar"><div class="prog-fill" style="width:${C.clamp((fx.rate || 50)/70*100, 10, 100)}%;background:#1e6fd9"></div></div>
+            <div style="display:flex;justify-content:space-between;margin-top:4px"><strong>${isAr() ? "أذون الخزانة 12M" : "12M T-Bill"}</strong><span class="font-mono ltr">${fmt(state.tbillRate, 2)}%</span></div>
+            <div class="prog-bar"><div class="prog-fill" style="width:${C.clamp(state.tbillRate/40*100, 10, 100)}%;background:#4f46e5"></div></div>
+          </div>
+        </div>
+        <div class="ov-foot">${isAr() ? "إجمالي تقديري مبني على قيمة تداول EGX30 + EGX70" : "Turnover-weighted flow estimate, EGX snapshot"}</div>
+      </div>
+
+      <div class="ov-card">
+        <div class="ov-head ov-head-teal"><h3>${isAr() ? "أكبر الصاعدين والهابطين" : "Top Gainers & Losers"}</h3><button data-tab="screener">${isAr() ? "الكل ←" : "View all →"}</button></div>
+        <div class="ov-body">
+          <div class="gl-split">
+            <div>
+              <div class="gl-col-h up-txt">${isAr() ? "الصاعدون" : "Gainers"}</div>
+              ${s.gainers.map((g) => `<button class="gl-row" data-act="detail" data-ticker="${g.ticker}">
+                <div style="min-width:0"><div class="gl-tk">${g.ticker}</div><div class="gl-nm">${stockName(g)}</div></div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="pill pill-up font-mono ltr" style="padding:2px 6px;font-size:10.5px">${fmtSignedPct(g.change, 2)}</span>${miniSparkSvg(g.change, 46, 16)}</div>
+              </button>`).join("")}
+            </div>
+            <div>
+              <div class="gl-col-h dn-txt">${isAr() ? "الهابطون" : "Losers"}</div>
+              ${s.losers.map((l) => `<button class="gl-row" data-act="detail" data-ticker="${l.ticker}">
+                <div style="min-width:0"><div class="gl-tk">${l.ticker}</div><div class="gl-nm">${stockName(l)}</div></div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="pill pill-dn font-mono ltr" style="padding:2px 6px;font-size:10.5px">${fmtSignedPct(l.change, 2)}</span>${miniSparkSvg(l.change, 46, 16)}</div>
+              </button>`).join("")}
+            </div>
+          </div>
+        </div>
+        <div class="ov-foot">${isAr() ? "أسهم ذات سيولة ≥ 5M ج.م يومياً" : "Liquid stocks ≥ 5M EGP daily turnover"}</div>
+      </div>
+
+      <div class="ov-card">
+        <div class="ov-head ov-head-warm"><h3>${isAr() ? "مؤشر المزاج (خوف وجشع)" : "Fear & Greed"}</h3><button data-tab="top5">${isAr() ? "الفرص ←" : "Top 5 →"}</button></div>
+        <div class="ov-body">
+          <div class="gauge-wrap">
+            <svg width="220" height="122" viewBox="0 0 220 122">
+              <path d="M22,110 A88,88 0 0,1 55,41" fill="none" stroke="#dc2626" stroke-width="14" stroke-linecap="round"/>
+              <path d="M62,36 A88,88 0 0,1 106,22" fill="none" stroke="#f97316" stroke-width="14"/>
+              <path d="M114,22 A88,88 0 0,1 158,36" fill="none" stroke="#eab308" stroke-width="14"/>
+              <path d="M165,41 A88,88 0 0,1 198,110" fill="none" stroke="#16a34a" stroke-width="14" stroke-linecap="round"/>
+              <line x1="110" y1="110" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#0a1f44" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="110" cy="110" r="6" fill="#0a1f44"/>
+            </svg>
+            <div style="display:flex;align-items:baseline;gap:8px">
+              <span class="gauge-score ltr">${mood.score}</span>
+              <span style="font-size:14px;font-weight:800;color:${mood.color}">${isAr() ? mood.ar : mood.en}</span>
+            </div>
+          </div>
+          <div class="gauge-sub">
+            ${mood.sub.map((x) => `<div class="gsub-row">
+              <span style="color:var(--muted);font-weight:700">${isAr() ? x.ar : x.en}</span>
+              <div class="prog-bar"><div class="prog-fill" style="width:${x.val}%;background:${x.val>=55?"#16a34a":x.val>=40?"#eab308":"#dc2626"}"></div></div>
+              <span class="font-mono ltr">${x.val}</span>
+            </div>`).join("")}
+          </div>
+        </div>
+        <div class="ov-foot">${isAr() ? "مقياس محسوب من EGX30 وRSI واتساع السوق وقمم/قيعان 52 أسبوع" : "Composite of EGX30 SMAs, RSI, breadth & 52W highs/lows"}</div>
+      </div>
+    `;
+  }
+
+  function renderTopScreensAndInsights() {
+    const all = lastResult.all;
+    const screens = [
+      { k: "STAGE2", c: "c0", ico: "📈", t: isAr() ? "اتجاه صاعد (Stage 2)" : "Stage 2 Uptrend", d: isAr() ? "أعلى SMA50 و SMA200 مع زخم." : "Above SMA50 & SMA200.", cnt: all.filter((x) => x.sma50 && x.sma200 && x.close > x.sma50 && x.close > x.sma200).length },
+      { k: "VALUE", c: "c1", ico: "💎", t: isAr() ? "تقييم جذاب (P/E ≤ 10)" : "Value P/E ≤ 10", d: isAr() ? "أسهم ربحية بمضاعف منخفض." : "Profitable low-P/E stocks.", cnt: all.filter((x) => x.pe && x.pe > 0 && x.pe <= 10).length },
+      { k: "SHARIAH", c: "c3", ico: "☪", t: isAr() ? "متوافق شرعياً (EGX33)" : "EGX33 Shariah", d: isAr() ? "أسهم مؤشر الشريعة الرسمي." : "Official Shariah index.", cnt: all.filter((x) => x.shariah).length },
+      { k: "DIV", c: "c2", ico: "💰", t: isAr() ? "توزيعات نقدية ≥ 4%" : "Dividend Yield ≥ 4%", d: isAr() ? "عائد توزيعات نقدي جذاب." : "Sustainable yield leaders.", cnt: all.filter((x) => x.divYield && x.divYield >= 4 && x.divYield <= 15).length },
+      { k: "USD", c: "c5", ico: "💵", t: isAr() ? "تحوط دولاري وتصدير" : "USD / Export Hedge", d: isAr() ? "إيرادات دولارية أو سلع عالمية." : "Exporters & FX hedges.", cnt: all.filter((x) => x.fxExposure === "usd_exporter" || x.fxExposure === "commodity").length },
+      { k: "ALL", c: "c4", ico: "🔥", t: isAr() ? "الكل — أفضل التقييمات" : "All Scored Stocks", d: isAr() ? "مرتبة بالدرجة الكلية." : "Ranked by total score.", cnt: all.length },
+    ];
+    document.getElementById("home-screens").innerHTML = screens.map((sc) => `
+      <button class="scr-card ${sc.c}" data-jump-preset="${sc.k}">
+        <div class="scr-top"><span class="scr-ico" style="background:var(--${sc.c}-g)">${sc.ico}</span><span class="scr-cnt ltr">${sc.cnt}</span></div>
+        <h4>${sc.t}</h4>
+        <p>${sc.d}</p>
+      </button>
+    `).join("");
+
+    const ins = [];
+    if (dailyReport.generatedAt) {
+      ins.push({ t: `${isAr() ? "تقرير الجلسة:" : "Daily Brief:"} EGX30 ${dailyReport.benchmark?.close || ""} (${fmtSignedPct(dailyReport.benchmark?.change, 2)})`, d: dailyReport.generatedAt, pill: "pill-blue", pl: isAr() ? "تقرير" : "Report" });
+    }
+    if ((dailyReport.entered || []).length) {
+      ins.push({ t: `${isAr() ? "دخول جديد للتوب 5:" : "New Top 5 entry:"} ${dailyReport.entered.join(", ")}`, d: dailyReport.dateCairo || todayIso(), pill: "pill-up", pl: isAr() ? "دخول" : "In" });
+    }
+    if ((dailyReport.exited || []).length) {
+      ins.push({ t: `${isAr() ? "خروج من التوب 5:" : "Exited Top 5:"} ${dailyReport.exited.join(", ")}`, d: dailyReport.dateCairo || todayIso(), pill: "pill-dn", pl: isAr() ? "خروج" : "Out" });
+    }
+    (dailyReport.alerts || []).slice(0, 2).forEach((a) => {
+      ins.push({ t: `${a.ticker}: ${a.msgAr}`, d: dailyReport.dateCairo || todayIso(), pill: a.type === "sl_hit" ? "pill-dn" : "pill-amber", pl: isAr() ? "تنبيه" : "Alert" });
+    });
+    if (!ins.length) ins.push({ t: isAr() ? "اضغط تحديث لسحب آخر تقرير يومي." : "Refresh to load latest daily report.", d: todayIso(), pill: "pill-slate", pl: "EGX" });
+    document.getElementById("home-insights").innerHTML = ins.slice(0, 5).map((x) => `
+      <button class="ins-item" data-tab="report">
+        <div style="min-width:0"><div class="ins-title">${x.t}</div><div class="ins-date">${x.d}</div></div>
+        <span class="pill ${x.pill}">${x.pl}</span>
+      </button>
+    `).join("");
+  }
+
+  function renderToolsDirectory() {
+    const groups = [
+      { c: "c0", ico: "📊", t: isAr() ? "الأسواق والسيولة" : "Markets & Flow", items: [[isAr()?"نبض السوق":"Market Pulse","home"],[isAr()?"الخريطة الحرارية":"Heatmap","heatmap"],[isAr()?"الصاعدون والهابطون":"Gainers & Losers","screener"],[isAr()?"الشارتات المباشرة":"Live Charts","charts"]] },
+      { c: "c2", ico: "🏆", t: isAr() ? "أفضل الفرص والفاحص" : "Picks & Screener", items: [[isAr()?"أفضل 5 أسهم":"Top 5 Picks","top5"],[isAr()?"فاحص كل الأسهم":"All Stocks Screener","screener"],[isAr()?"سهم/قطاع فقط":"Sector Diversified","top5"],[isAr()?"فلتر الشريعة EGX33":"Shariah EGX33","screener"]] },
+      { c: "c3", ico: "💼", t: isAr() ? "المحفظة والعمولات" : "Portfolio & Fees", items: [[isAr()?"محفظتي وصفقاتي":"My Portfolio","journal"],[isAr()?"تتبع T+2 و DCA":"T+2 & DCA","journal"],[isAr()?"تقرير ما بعد الجلسة":"Daily Report","report"],[isAr()?"سجل الأداء الحقيقي":"Track Record","report"]] },
+    ];
+    document.getElementById("home-tools-dir").innerHTML = groups.map((g) => `
+      <div class="td-card">
+        <div class="td-head ${g.c}"><span class="ct-t">${g.ico} ${g.t}</span></div>
+        <div class="td-links">${g.items.map(([lbl, tab]) => `<button class="td-link" data-tab="${tab}">← ${lbl}</button>`).join("")}</div>
+      </div>
+    `).join("");
+  }
+
+  // ================= 2. TOP 5 PICKS =================
+  function renderTop5() {
+    const top5 = lastResult.top5;
+    const totalAlloc = top5.reduce((s, x) => s + x.orderVal + x.buyFee, 0);
+    const totalFees = top5.reduce((s, x) => s + x.roundTripFeeEst, 0);
+    const totalRisk = top5.reduce((s, x) => s + x.netLossSL, 0);
+    const remCash = Math.max(0, state.capital - totalAlloc);
+
+    document.getElementById("top5-portfolio-kpi").innerHTML = `
+      <div class="kpi-box"><div class="k-l">${isAr() ? "المخصص (5 أسهم)" : "Allocated (5)"}</div><div class="k-v ltr">${fmtInt(totalAlloc)}</div><div class="k-s ltr">${((totalAlloc/state.capital)*100).toFixed(0)}%</div></div>
+      <div class="kpi-box"><div class="k-l">${isAr() ? "الكاش المتبقي" : "Cash Remaining"}</div><div class="k-v ltr up-txt">${fmtInt(remCash)}</div><div class="k-s ltr">${((remCash/state.capital)*100).toFixed(0)}%</div></div>
+      <div class="kpi-box"><div class="k-l">${isAr() ? "أقصى خسارة (SL)" : "Max SL Loss"}</div><div class="k-v ltr dn-txt">-${fmtInt(totalRisk)}</div><div class="k-s ltr">${((totalRisk/state.capital)*100).toFixed(2)}%</div></div>
+      <div class="kpi-box"><div class="k-l">${isAr() ? "عمولات Thndr" : "Thndr Fees"}</div><div class="k-v ltr" style="color:var(--blue)">${fmtInt(totalFees)}</div><div class="k-s">${isAr() ? "بيع وشراء" : "Round-trip"}</div></div>
+    `;
+
+    const secCnt = {};
+    top5.forEach((s) => { secCnt[sectorLabel(s.sectorKey)] = (secCnt[sectorLabel(s.sectorKey)] || 0) + 1; });
+    const warns = Object.entries(secCnt).filter(([, c]) => c >= 2).map(([k, c]) => `${k} (${c})`);
+    document.getElementById("top5-warnings").innerHTML = warns.length
+      ? `<div class="alert-item warn" style="margin-bottom:12px">⚠️ <strong>${isAr() ? "تنبيه تركّز قطاعي:" : "Sector concentration:"}</strong> ${warns.join(" • ")} — ${isAr() ? "يمكنك تفعيل زر «سهم/قطاع فقط» أعلاه." : "Enable '1 / Sector Only' above."}</div>`
+      : "";
+
+    document.getElementById("top5-cards").innerHTML = top5.map((s, idx) => {
+      const [abg, afg] = avColors(s.ticker);
+      return `<article class="t5-card fade-in">
+        <div class="t5-top">
+          <div class="t5-ident">
+            <span class="rank-badge">#${idx+1}</span>
+            <span class="av" style="background:${abg};color:${afg}">${s.ticker.slice(0,2)}</span>
+            <div style="min-width:0">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span class="font-mono" style="font-size:16px;font-weight:800;color:var(--navy)">${s.ticker}</span>
+                <strong style="font-size:14.5px">${stockName(s)}</strong>
+                ${s.shariah ? `<span class="pill pill-up">☪ ${isAr()?"شرعي":"Shariah"}</span>` : ""}
+                ${s.anomalies?.length ? `<span class="pill pill-warn" title="${s.anomalies.map(a=>a[state.lang]).join(' | ')}">⚠️ ${isAr()?"تحقق":"Check"}</span>` : ""}
               </div>
-              <div class="flex flex-wrap items-center gap-1 mt-1 text-xs">
-                <span class="px-2 py-0.5 rounded-full bg-[var(--content)] border border-[var(--border)]">${sectorLabel(s.sectorKey)}</span>
-                ${s.shariah ? `<span class="px-2 py-0.5 rounded-full" style="color:var(--success); background:color-mix(in srgb, var(--success) 12%, transparent);">☪ ${isAr() ? "شرعي" : "Shariah"}</span>` : ""}
-                <span class="px-2 py-0.5 rounded-full bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]">${fxLabel(s.fxExposure)}</span>
-                ${s.rs1M !== null ? `<span class="px-2 py-0.5 rounded-full font-mono" style="color:${s.rs1M >= 0 ? "var(--success)" : "var(--warning)"}; background:var(--content);">RS1M ${fmtSignedPct(s.rs1M, 1)}</span>` : ""}
+              <div class="chip-row" style="margin-top:5px">
+                <span class="pill pill-slate">${sectorLabel(s.sectorKey)}</span>
+                <span class="pill pill-slate">${fxLabel(s.fxExposure)}</span>
+                ${s.rs1M != null ? `<span class="pill ${s.rs1M>=0?"pill-up":"pill-warn"} font-mono ltr">RS1M ${fmtSignedPct(s.rs1M,1)}</span>` : ""}
               </div>
             </div>
           </div>
-          <div class="flex items-center gap-2.5 shrink-0">
-            <div class="text-end">
-              <div class="font-mono font-bold text-base sm:text-lg tabular-nums">${fmt(s.close)} <span class="text-xs font-normal text-[var(--muted-foreground)]">${s.currency}</span></div>
-              <div class="text-xs font-mono tabular-nums" dir="ltr" style="color:${chgCol}">${fmtSignedPct(s.change, 2)} • ${fmtM(s.avgVal30)}/d</div>
+          <div class="t5-price-grp">
+            <div style="text-align:end">
+              <div class="font-mono ltr" style="font-size:19px;font-weight:800;color:var(--navy)">${fmt(s.close)} <span style="font-size:11px;color:var(--muted)">${s.currency}</span></div>
+              <div class="font-mono ltr ${(s.change||0)>=0?"up-txt":"dn-txt"}" style="font-size:12px;font-weight:700">${fmtSignedPct(s.change,2)} • ${fmtM(s.avgVal30)}/d</div>
             </div>
             ${ringSvg(s.totalScore)}
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-[var(--border)]">
-          <div class="md:col-span-5 space-y-2 text-xs">
-            <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">${isAr() ? "أساسي" : "Fund"} (${s.fAvailCount}/8)</span><span class="font-mono font-semibold">${s.fundScore.toFixed(1)}</span></div>
-            <div class="h-1.5 rounded-full bg-[var(--content)] overflow-hidden"><div class="h-full" style="width:${C.clamp(s.fundScore, 0, 100)}%; background:var(--chart-1)"></div></div>
-            <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">${isAr() ? "فني + RS" : "Tech + RS"}</span><span class="font-mono font-semibold">${s.techScore.toFixed(1)}</span></div>
-            <div class="h-1.5 rounded-full bg-[var(--content)] overflow-hidden"><div class="h-full" style="width:${C.clamp(s.techScore, 0, 100)}%; background:var(--chart-2)"></div></div>
-            <div class="grid grid-cols-4 gap-1 font-mono text-center pt-1">
-              <div class="p-1 rounded bg-[var(--content)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">P/E</div><div class="font-semibold">${s.pe !== null ? fmt(s.pe, 1) : "—"}</div></div>
-              <div class="p-1 rounded bg-[var(--content)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">ROE</div><div class="font-semibold" style="color:${s.roeExcess !== null && s.roeExcess >= 0 ? "var(--success)" : "var(--foreground)"}">${s.roe !== null ? `${fmt(s.roe, 0)}%` : "—"}</div></div>
-              <div class="p-1 rounded bg-[var(--content)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">Div</div><div class="font-semibold">${s.divYield !== null ? `${fmt(s.divYield, 1)}%` : "—"}</div></div>
-              <div class="p-1 rounded bg-[var(--content)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">RSI</div><div class="font-semibold">${s.rsi !== null ? fmt(s.rsi, 0) : "—"}</div></div>
+        <div class="t5-mid">
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:12px">
+            <div style="display:flex;justify-content:space-between"><span class="muted">${isAr()?"أساسي":"Fund"} (${s.fAvailCount}/8)</span><span class="font-mono" style="font-weight:800">${s.fundScore.toFixed(1)}</span></div>
+            <div class="prog-bar"><div class="prog-fill" style="width:${C.clamp(s.fundScore,0,100)}%;background:#1e6fd9"></div></div>
+            <div style="display:flex;justify-content:space-between"><span class="muted">${isAr()?"فني + RS":"Tech + RS"}</span><span class="font-mono" style="font-weight:800">${s.techScore.toFixed(1)}</span></div>
+            <div class="prog-bar"><div class="prog-fill" style="width:${C.clamp(s.techScore,0,100)}%;background:#16a34a"></div></div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px;text-align:center">
+              <div style="background:var(--surface-soft);border:1px solid var(--line2);border-radius:9px;padding:5px"><div style="font-size:10.5px" class="muted">P/E</div><div class="font-mono ltr" style="font-weight:800">${s.pe!=null?fmt(s.pe,1):"—"}</div></div>
+              <div style="background:var(--surface-soft);border:1px solid var(--line2);border-radius:9px;padding:5px"><div style="font-size:10.5px" class="muted">ROE</div><div class="font-mono ltr ${s.roeExcess>=0?"up-txt":""}" style="font-weight:800">${s.roe!=null?fmt(s.roe,0)+"%":"—"}</div></div>
+              <div style="background:var(--surface-soft);border:1px solid var(--line2);border-radius:9px;padding:5px"><div style="font-size:10.5px" class="muted">Div</div><div class="font-mono ltr" style="font-weight:800">${s.divYield!=null?fmt(s.divYield,1)+"%":"—"}</div></div>
+              <div style="background:var(--surface-soft);border:1px solid var(--line2);border-radius:9px;padding:5px"><div style="font-size:10.5px" class="muted">RSI</div><div class="font-mono ltr" style="font-weight:800">${s.rsi!=null?fmt(s.rsi,0):"—"}</div></div>
             </div>
           </div>
 
-          <div class="md:col-span-7 bg-[var(--content)] border border-[var(--border)] rounded-xl p-3 space-y-2 text-xs">
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
-              <div><div class="text-[var(--muted-foreground)]">${isAr() ? "منطقة الدخول" : "Entry"}</div><div class="font-mono font-bold" dir="ltr">${fmt(s.entryLow)}–${fmt(s.entryHigh)}</div></div>
-              <div><div class="text-[var(--muted-foreground)]">SL</div><div class="font-mono font-bold" dir="ltr" style="color:var(--error)">${fmt(s.stopLoss)} (-${s.stopPct.toFixed(1)}%)</div></div>
-              <div><div class="text-[var(--muted-foreground)]">TP1 / TP2</div><div class="font-mono font-bold" dir="ltr" style="color:var(--success)">${fmt(s.tp1)} / ${fmt(s.tp2)}</div></div>
-              <div><div class="text-[var(--muted-foreground)]">R:R</div><div class="font-mono font-bold" dir="ltr">1:${s.rr1.toFixed(1)}</div></div>
+          <div class="t5-levels">
+            <div class="t5-lrow">
+              <div><div class="muted">${isAr()?"منطقة الدخول":"Entry"}</div><div class="font-mono ltr" style="font-weight:800">${fmt(s.entryLow)}–${fmt(s.entryHigh)}</div></div>
+              <div><div class="muted">SL</div><div class="font-mono ltr dn-txt" style="font-weight:800">${fmt(s.stopLoss)} (-${s.stopPct.toFixed(1)}%)</div></div>
+              <div><div class="muted">TP1 / TP2</div><div class="font-mono ltr up-txt" style="font-weight:800">${fmt(s.tp1)} / ${fmt(s.tp2)}</div></div>
+              <div><div class="muted">R:R</div><div class="font-mono ltr" style="font-weight:800">1:${s.rr1.toFixed(1)}</div></div>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--border)] tabular-nums">
-              <div><div class="text-[var(--muted-foreground)]">${isAr() ? "الكمية" : "Qty"}</div><div class="font-mono font-bold text-[var(--primary)]">${fmtInt(s.shares)} ${isAr() ? "سهم" : "sh"}</div></div>
-              <div><div class="text-[var(--muted-foreground)]">${isAr() ? "القيمة" : "Value"}</div><div class="font-mono font-semibold" dir="ltr">${fmtInt(s.orderVal)} (${s.allocPct.toFixed(0)}%)</div></div>
-              <div><div class="text-[var(--muted-foreground)]">${isAr() ? "شراء/خسارة" : "Fee/Loss"}</div><div class="font-mono" dir="ltr">${fmt(s.buyFee, 0)} / <span style="color:var(--error)">-${fmtInt(s.netLossSL)}</span></div></div>
-              <div><div class="text-[var(--muted-foreground)]">${isAr() ? "صافي TP1" : "Net TP1"}</div><div class="font-mono font-semibold" dir="ltr" style="color:var(--success)">+${fmtInt(s.netProfitTP1)}</div></div>
+            <div class="t5-lrow t5-lrow-b">
+              <div><div class="muted">${isAr()?"الكمية":"Qty"}</div><div class="font-mono" style="font-weight:800;color:var(--blue)">${fmtInt(s.shares)} ${isAr()?"سهم":"sh"}</div></div>
+              <div><div class="muted">${isAr()?"القيمة":"Value"}</div><div class="font-mono ltr" style="font-weight:700">${fmtInt(s.orderVal)} (${s.allocPct.toFixed(0)}%)</div></div>
+              <div><div class="muted">${isAr()?"عمولة / خسارة":"Fee / Loss"}</div><div class="font-mono ltr">${fmt(s.buyFee,0)} / <span class="dn-txt">-${fmtInt(s.netLossSL)}</span></div></div>
+              <div><div class="muted">${isAr()?"صافي TP1":"Net TP1"}</div><div class="font-mono ltr up-txt" style="font-weight:800">+${fmtInt(s.netProfitTP1)}</div></div>
             </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-          <div>
-            <div class="font-semibold mb-1" style="color:var(--success)">✅ ${isAr() ? "لماذا؟" : "Why Selected"}</div>
-            <ul class="space-y-0.5 text-[var(--muted-foreground)] list-disc list-inside">${s.reasons[state.lang].map((r) => `<li>${r}</li>`).join("")}</ul>
-          </div>
-          <div>
-            <div class="font-semibold mb-1" style="color:var(--warning)">⚠️ ${isAr() ? "المخاطر والإلغاء" : "Risks & Invalidation"}</div>
-            <ul class="space-y-0.5 text-[var(--muted-foreground)] list-disc list-inside">${s.risks[state.lang].map((r) => `<li>${r}</li>`).join("")}</ul>
-          </div>
+        <div class="t5-why">
+          <div><strong class="up-txt">✅ ${isAr()?"لماذا؟":"Why Selected"}</strong><ul>${s.reasons[state.lang].map(r=>`<li>${r}</li>`).join("")}</ul></div>
+          <div><strong style="color:var(--amber)">⚠️ ${isAr()?"المخاطر والإلغاء":"Risks & Invalidation"}</strong><ul>${s.risks[state.lang].map(r=>`<li>${r}</li>`).join("")}</ul></div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border)] no-print text-xs">
-          <button data-act="detail" data-ticker="${s.ticker}" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">📊 ${isAr() ? "الشارت والتفاصيل" : "Chart & Details"}</button>
-          <button data-act="paper" data-ticker="${s.ticker}" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)]">+ ${isAr() ? "أضف لمحفظتي" : "Add to Portfolio"}</button>
-          <button data-act="edit" data-ticker="${s.ticker}" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)]">✏️</button>
-          <a href="https://www.tradingview.com/chart/?symbol=EGX:${s.ticker}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-[var(--link)] hover:underline">TradingView ↗</a>
+        <div class="t5-acts">
+          <button class="btn-blue btn-sm" data-act="detail" data-ticker="${s.ticker}">📊 ${isAr()?"الشارت والتفاصيل":"Chart & Details"}</button>
+          <button class="btn-soft btn-sm" data-act="paper" data-ticker="${s.ticker}">+ ${isAr()?"أضف لمحفظتي":"Add to Portfolio"}</button>
+          <button class="btn-ghost btn-sm" data-act="edit" data-ticker="${s.ticker}">✏️ ${isAr()?"تعديل البيانات":"Edit"}</button>
         </div>
       </article>`;
-    }).join("");
-
-    // Visual summary bars
-    const wf = state.wFund / 100;
-    const scoreBars = top5.map((s) => `<div class="space-y-1 text-xs">
-      <div class="flex justify-between"><span class="font-semibold">${s.ticker} <span class="text-[var(--muted-foreground)] font-normal">${stockName(s).slice(0, 20)}</span></span><span class="font-mono font-bold">${s.totalScore.toFixed(1)}</span></div>
-      <div class="h-3.5 rounded-lg bg-[var(--content)] overflow-hidden flex border border-[var(--border)]">
-        <div style="width:${C.clamp(s.fundScore * wf, 0, 100)}%; background:var(--chart-1)"></div>
-        <div style="width:${C.clamp(s.techScore * (1 - wf), 0, 100)}%; background:var(--chart-2)"></div>
-      </div></div>`).join("");
-
-    const secMap = {};
-    top5.forEach((s) => { secMap[s.sectorKey] = (secMap[s.sectorKey] || 0) + s.orderVal + s.buyFee; });
-    if (remCash > 0) secMap.__cash__ = remCash;
-    const cols = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)"];
-    const den = Math.max(state.capital, deployed);
-    const allocBars = Object.entries(secMap).sort((a, b) => b[1] - a[1]).map(([k, v], i) => {
-      const pct = (v / den) * 100;
-      const lbl = k === "__cash__" ? (isAr() ? "كاش احتياطي" : "Cash") : sectorLabel(k);
-      const col = k === "__cash__" ? "var(--muted-foreground)" : cols[i % cols.length];
-      return `<div class="space-y-1 text-xs"><div class="flex justify-between"><span>${lbl}</span><span class="font-mono">${fmtInt(v)} (${pct.toFixed(0)}%)</span></div><div class="h-2.5 rounded-full bg-[var(--content)] overflow-hidden"><div class="h-full" style="width:${C.clamp(pct, 0, 100)}%; background:${col}"></div></div></div>`;
-    }).join("");
-
-    visEl.innerHTML = `
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5 print-card"><h3 class="font-bold text-sm">${isAr() ? "مساهمة الأساسي والفني" : "Score Breakdown"}</h3>${scoreBars}</div>
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5 print-card"><h3 class="font-bold text-sm">${isAr() ? "توزيع القطاعات والكاش" : "Sector Allocation"}</h3>${allocBars}</div>
-    `;
+    }).join("") || `<div class="card" style="padding:32px;text-align:center;color:var(--muted)">${isAr()?"لا توجد أسهم تطابق الفلاتر الحالية.":"No stocks match current filters."}</div>`;
   }
 
+  // ================= 3. INTERACTIVE HEATMAP =================
+  function heatBg(chg) {
+    const v = Number(chg || 0);
+    if (v >= 3.5) return "#15803d";
+    if (v >= 2) return "#16a34a";
+    if (v >= 0.8) return "#22c55e";
+    if (v >= 0.25) return "#4ade80";
+    if (v > -0.25) return "#e2e8f0";
+    if (v > -0.8) return "#f87171";
+    if (v > -2) return "#ef4444";
+    if (v > -3.5) return "#dc2626";
+    return "#991b1b";
+  }
+
+  function renderHeatmap() {
+    const q = C.normAr(state.hmSearch);
+    const list = lastResult.all.filter((s) => {
+      if (state.hmFilter === "EGX30" && !(s.indices || []).includes("EGX30")) return false;
+      if (state.hmFilter === "EGX70" && !(s.indices || []).includes("EGX70")) return false;
+      if (state.hmFilter === "SHARIAH" && !s.shariah) return false;
+      if (state.hmFilter === "UP" && (s.change || 0) <= 0) return false;
+      if (state.hmFilter === "DOWN" && (s.change || 0) >= 0) return false;
+      if (q && !C.normAr(s.ticker + " " + s.nameAr + " " + s.nameEn).includes(q)) return false;
+      return true;
+    }).sort((a, b) => (b.change || 0) - (a.change || 0));
+
+    const up = list.filter((x) => (x.change || 0) > 0).length;
+    const dn = list.filter((x) => (x.change || 0) < 0).length;
+    document.getElementById("hm-stats").textContent = `${list.length} ${isAr()?"سهم":"stocks"} • ▲ ${up} ${isAr()?"صاعد":"up"} • ▼ ${dn} ${isAr()?"هابط":"down"}`;
+
+    const tile = (s) => `<button class="hm-tile ${Math.abs(s.change||0)<0.25?"neutral":""}" style="background:${heatBg(s.change)}" data-act="detail" data-ticker="${s.ticker}">
+      <span class="hm-tk">${s.ticker}</span>
+      <span class="hm-nm">${stockName(s)}</span>
+      <span class="hm-chg ltr">${fmtSignedPct(s.change, 2)}</span>
+    </button>`;
+
+    const box = document.getElementById("heatmap-container");
+    if (!state.hmBySector) {
+      box.innerHTML = `<div class="hm-grid">${list.map(tile).join("")}</div>`;
+      return;
+    }
+    const groups = {};
+    list.forEach((s) => { (groups[s.sectorKey] = groups[s.sectorKey] || []).push(s); });
+    const sorted = Object.entries(groups).sort((a, b) => b[1].length - a[1].length);
+    box.innerHTML = sorted.map(([k, arr]) => {
+      const avg = arr.reduce((a, x) => a + (x.change || 0), 0) / arr.length;
+      return `<div class="hm-sec-grp">
+        <div class="hm-sec-h"><span>${sectorLabel(k)} <span class="muted">(${arr.length})</span></span><span class="font-mono ltr ${avg>=0?"up-txt":"dn-txt"}">${fmtSignedPct(avg, 2)}</span></div>
+        <div class="hm-grid">${arr.map(tile).join("")}</div>
+      </div>`;
+    }).join("");
+  }
+
+  // ================= 4. SCREENER TABLE =================
+  function renderScreener() {
+    const q = C.normAr(state.search);
+    let rows = (state.showOnlyEligible ? lastResult.eligible : lastResult.all).filter((s) => {
+      if (state.scrPreset === "STAGE2" && !(s.sma50 && s.sma200 && s.close > s.sma50 && s.close > s.sma200)) return false;
+      if (state.scrPreset === "SHARIAH" && !s.shariah) return false;
+      if (state.scrPreset === "DIV" && !(s.divYield && s.divYield >= 4 && s.divYield <= 15)) return false;
+      if (state.scrPreset === "USD" && !(s.fxExposure === "usd_exporter" || s.fxExposure === "commodity")) return false;
+      if (state.scrPreset === "VALUE" && !(s.pe && s.pe > 0 && s.pe <= 10)) return false;
+      if (q && !C.normAr(`${s.ticker} ${s.nameAr} ${s.nameEn} ${sectorLabel(s.sectorKey)}`).includes(q)) return false;
+      return true;
+    });
+
+    const sk = state.sortKey, dir = state.sortDir === "asc" ? 1 : -1;
+    rows.sort((a, b) => {
+      const va = a[sk], vb = b[sk];
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * dir;
+    });
+
+    document.getElementById("screener-count").textContent = `${rows.length}`;
+    const cols = [
+      ["ticker", isAr()?"السهم":"Stock", false],
+      ["close", isAr()?"السعر":"Price", true],
+      ["change", isAr()?"التغير":"Chg %", true],
+      ["avgVal30", isAr()?"السيولة":"Turnover", true],
+      ["pe", "P/E", true],
+      ["roe", "ROE", true],
+      ["divYield", "Div %", true],
+      ["rsi", "RSI", true],
+      ["rs1M", "RS 1M", true],
+      ["totalScore", isAr()?"التقييم":"Score", true],
+      ["", isAr()?"إجراء":"Act", false],
+    ];
+    document.getElementById("screener-thead").innerHTML = `<tr>${cols.map(([k, l, num]) => `<th class="${num?"num":""}" ${k?`style="cursor:pointer" data-sort="${k}"`:""}>${l}${sk===k?(state.sortDir==="asc"?" ↑":" ↓"):""}</th>`).join("")}</tr>`;
+    document.getElementById("screener-tbody").innerHTML = rows.map((s) => {
+      const [abg, afg] = avColors(s.ticker);
+      return `<tr>
+        <td><button style="display:flex;align-items:center;gap:8px;text-align:start" data-act="detail" data-ticker="${s.ticker}">
+          <span class="av" style="background:${abg};color:${afg}">${s.ticker.slice(0,2)}</span>
+          <span><strong class="font-mono">${s.ticker}</strong>${s.shariah?" ☪":""}<div style="font-size:11px;color:var(--muted)">${stockName(s)}</div></span>
+        </button></td>
+        <td class="num font-mono ltr"><strong>${fmt(s.close)}</strong></td>
+        <td class="num font-mono ltr ${(s.change||0)>=0?"up-txt":"dn-txt"}"><strong>${fmtSignedPct(s.change,2)}</strong></td>
+        <td class="num font-mono ltr">${fmtM(s.avgVal30)}</td>
+        <td class="num font-mono ltr">${s.pe!=null?fmt(s.pe,1):"—"}</td>
+        <td class="num font-mono ltr">${s.roe!=null?fmt(s.roe,0)+"%":"—"}</td>
+        <td class="num font-mono ltr">${s.divYield!=null?fmt(s.divYield,1)+"%":"—"}</td>
+        <td class="num font-mono ltr">${s.rsi!=null?fmt(s.rsi,0):"—"}</td>
+        <td class="num font-mono ltr ${(s.rs1M||0)>=0?"up-txt":"dn-txt"}">${fmtSignedPct(s.rs1M,1)}</td>
+        <td class="num font-mono ltr"><strong>${s.totalScore.toFixed(1)}</strong><span class="inline-bar"><span class="prog-fill" style="display:block;width:${C.clamp(s.totalScore,0,100)}%;background:${s.totalScore>=65?"#16a34a":s.totalScore>=50?"#1e6fd9":"#d97706"}"></span></span></td>
+        <td><div class="chip-row" style="flex-wrap:nowrap"><button class="btn-soft btn-sm" data-act="detail" data-ticker="${s.ticker}">🔍</button><button class="btn-soft btn-sm" data-act="paper" data-ticker="${s.ticker}">＋</button></div></td>
+      </tr>`;
+    }).join("");
+  }
+
+  // ================= 5. FULL-PAGE CHARTS WORKSPACE =================
+  function renderChartsWorkspace() {
+    const sel = document.getElementById("chart-sym-select");
+    const opts = [{ ticker: "EGX30", nameAr: "المؤشر الرئيسي EGX30", nameEn: "EGX30 Index" }, ...lastResult.all];
+    if (sel.options.length !== opts.length) {
+      sel.innerHTML = opts.map((x) => `<option value="${x.ticker}">${x.ticker} — ${isAr()?x.nameAr:x.nameEn}</option>`).join("");
+    }
+    sel.value = state.chartSym;
+    document.querySelectorAll("#chart-quick-chips [data-csym]").forEach((b) => b.classList.toggle("active", b.dataset.csym === state.chartSym));
+    document.querySelectorAll("#chart-tf-btns [data-tf]").forEach((b) => b.classList.toggle("active", b.dataset.tf === state.chartTf));
+
+    const iframe = document.getElementById("main-chart-iframe");
+    const wantSrc = `https://s.tradingview.com/widgetembed/?symbol=EGX:${encodeURIComponent(state.chartSym)}&interval=${encodeURIComponent(state.chartTf)}&theme=light&style=1&locale=${isAr()?"ar_AE":"en"}&allow_symbol_change=1&studies=MASimple%40tv-basicstudies&toolbar_bg=f8fafd`;
+    if (iframe.getAttribute("src") !== wantSrc) iframe.setAttribute("src", wantSrc);
+
+    const st = state.chartSym === "EGX30" ? snapshot.benchmark : lastResult.allMap[state.chartSym];
+    document.getElementById("chart-meta-bar").innerHTML = st ? `
+      <div class="chip-row">
+        <strong class="font-mono">${state.chartSym}</strong>
+        <span class="font-mono ltr" style="font-weight:800">${fmt(st.close)}</span>
+        <span class="pill ${(st.change||0)>=0?"pill-up":"pill-dn"} font-mono ltr">${fmtSignedPct(st.change,2)}</span>
+        <span class="pill pill-slate font-mono ltr">RSI ${fmt(st.rsi,1)}</span>
+        <span class="pill pill-slate font-mono ltr">SMA50 ${fmt(st.sma50,1)}</span>
+        <span class="pill pill-slate font-mono ltr">SMA200 ${fmt(st.sma200,1)}</span>
+      </div>
+      ${state.chartSym !== "EGX30" ? `<button class="btn-blue btn-sm" data-act="detail" data-ticker="${state.chartSym}">${isAr()?"خطة الدخول والتحليل الكامل ←":"Full analysis →"}</button>` : ""}
+    ` : "";
+
+    renderScatterAndSectors();
+  }
+
+  function renderScatterAndSectors() {
+    const elig = lastResult.eligible;
+    const topSet = new Set(lastResult.top5.map((x) => x.ticker));
+    const W = 500, H = 260, p = 32;
+    const xOf = (v) => p + (C.clamp(v, 0, 100) / 100) * (W - p * 2);
+    const yOf = (v) => H - p - (C.clamp(v, 0, 100) / 100) * (H - p * 2);
+    document.getElementById("scatter-container").innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">
+      <rect x="${xOf(50)}" y="${p}" width="${xOf(100)-xOf(50)}" height="${yOf(50)-p}" fill="#e8f7ee" opacity="0.6"/>
+      <line x1="${p}" y1="${yOf(50)}" x2="${W-p}" y2="${yOf(50)}" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+      <line x1="${xOf(50)}" y1="${p}" x2="${xOf(50)}" y2="${H-p}" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+      ${elig.map((s) => `<g style="cursor:pointer" data-act="detail" data-ticker="${s.ticker}"><circle cx="${xOf(s.fundScore).toFixed(1)}" cy="${yOf(s.techScore).toFixed(1)}" r="${topSet.has(s.ticker)?7:4.5}" fill="${topSet.has(s.ticker)?"#15803d":"#1e6fd9"}" opacity="${topSet.has(s.ticker)?0.95:0.6}"><title>${s.ticker} (${s.totalScore.toFixed(1)})</title></circle>${topSet.has(s.ticker)?`<text x="${xOf(s.fundScore).toFixed(1)}" y="${(yOf(s.techScore)-10).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="#0a1f44" font-family="IBM Plex Mono,monospace">${s.ticker}</text>`:""}</g>`).join("")}
+      <text x="${W/2}" y="${H-8}" text-anchor="middle" font-size="11" fill="#5b6478">${isAr()?"التحليل الأساسي":"Fundamental Score"}</text>
+    </svg>`;
+
+    const groups = {};
+    elig.forEach((s) => { (groups[s.sectorKey] = groups[s.sectorKey] || []).push(s); });
+    const rows = Object.entries(groups).map(([k, arr]) => ({ k, n: arr.length, avg: arr.reduce((a,x)=>a+x.totalScore,0)/arr.length, best: arr.sort((a,b)=>b.totalScore-a.totalScore)[0] })).sort((a,b)=>b.avg-a.avg);
+    document.getElementById("sector-chart-container").innerHTML = rows.map((r) => `<div style="font-size:12px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:3px"><strong>${sectorLabel(r.k)} <span class="muted">(${r.n})</span></strong><span class="font-mono ltr">${r.avg.toFixed(1)} • <button style="color:var(--blue);font-weight:700" data-act="detail" data-ticker="${r.best.ticker}">${r.best.ticker}</button></span></div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${C.clamp(r.avg,0,100)}%;background:${r.avg>=62?"#16a34a":r.avg>=50?"#1e6fd9":"#d97706"}"></div></div>
+    </div>`).join("");
+  }
+
+  // ================= 6. DAILY REPORT & TRACK RECORD =================
   function renderReportAndTrack() {
-    const el = document.getElementById("daily-report-body");
-    if (!dailyReport) {
-      el.innerHTML = `<div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 text-center text-xs text-[var(--muted-foreground)]">${isAr() ? "لا يوجد تقرير محمّل بعد — اضغط زر التحديث." : "No report yet."}</div>`;
-    } else {
-      const r = dailyReport, b = r.benchmark || {};
-      const chgCol = (b.change || 0) >= 0 ? "var(--success)" : "var(--error)";
-      const icons = { entry: "🎯", tp1: "💰", tp2: "🚀", sl_near: "⚠️", sl_hit: "🛑" };
-      el.innerHTML = `
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div><h2 class="font-bold text-base">${isAr() ? "تقرير التحديثات اليومية" : "Daily Post-Session Report"}</h2>
-              <div class="text-xs text-[var(--muted-foreground)]">${r.generatedAt || "—"} ${r.prevGeneratedAt ? `• ${isAr() ? "مقارنة بـ" : "vs"} ${r.prevGeneratedAt}` : ""}</div></div>
-            <span class="px-2.5 py-1 rounded-full text-xs font-mono border border-[var(--border)] bg-[var(--content)]">EGX30 ${fmt(b.close, 1)} <span style="color:${chgCol}">${fmtSignedPct(b.change, 2)}</span></span>
-          </div>
-          ${b.regimeChanged ? `<div class="p-2 rounded-lg border text-xs font-semibold" style="border-color:var(--warning); color:var(--warning);">🚨 ${isAr() ? `تحول اتجاه EGX30: ${b.prevRegimeAr} ← ${b.regimeAr}` : `Regime shift: ${b.prevRegime} → ${b.regime}`}</div>` : ""}
-          <div class="flex flex-wrap gap-2 text-xs">
-            ${(r.entered || []).length ? `<span class="px-2 py-0.5 rounded-lg" style="color:var(--success); background:color-mix(in srgb, var(--success) 12%, transparent);">🟢 ${isAr() ? "دخل:" : "Entered:"} ${r.entered.join(", ")}</span>` : ""}
-            ${(r.exited || []).length ? `<span class="px-2 py-0.5 rounded-lg" style="color:var(--error); background:color-mix(in srgb, var(--error) 12%, transparent);">🔴 ${isAr() ? "خرج:" : "Exited:"} ${r.exited.join(", ")}</span>` : ""}
-          </div>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2 text-xs">
-            <h3 class="font-bold text-sm">🏆 ${isAr() ? "ترتيب أفضل 5 أسهم" : "Top 5 Diff"}</h3>
-            ${(r.top5 || []).map((s) => `<div class="py-2 border-b border-[var(--border)] last:border-0 flex justify-between gap-2">
-              <div><button data-act="detail" data-ticker="${s.ticker}" class="font-mono font-bold text-[var(--link)]" dir="ltr">#${s.rank} ${s.ticker}</button> <span class="text-[var(--muted-foreground)]">${isAr() ? s.nameAr : s.nameEn}</span>
-              <div class="font-mono text-[var(--muted-foreground)] mt-0.5"><span dir="ltr" style="unicode-bidi:isolate">${s.entryLow}–${s.entryHigh} • SL ${s.sl} • TP1 ${s.tp1}${s.rs1M != null ? ` • RS1M ${fmtSignedPct(s.rs1M, 1)}` : ""}</span></div></div>
-              <div class="text-end font-mono shrink-0" dir="ltr"><div class="font-bold">${s.totalScore}</div><div>${s.isNew ? "🆕" : s.rankDelta > 0 ? `⬆️ +${s.rankDelta}` : s.rankDelta < 0 ? `⬇️ ${s.rankDelta}` : "—"}</div></div>
-            </div>`).join("")}
-          </div>
-          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2 text-xs">
-            <h3 class="font-bold text-sm">🎯 ${isAr() ? "التنبيهات وأكبر التحركات" : "Alerts & Movers"}</h3>
-            ${(r.alerts || []).map((a) => `<div>${icons[a.type] || "•"} <strong class="font-mono">${a.ticker}:</strong> ${a.msgAr}</div>`).join("")}
-            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border)]">
-              <div><div class="font-semibold" style="color:var(--success)">${isAr() ? "صعوداً" : "Gainers"}</div>${(r.gainers || []).map(g => `<div class="flex justify-between font-mono"><span>${g.ticker}</span><span style="color:var(--success)">+${g.change}%</span></div>`).join("")}</div>
-              <div><div class="font-semibold" style="color:var(--error)">${isAr() ? "هبوطاً" : "Losers"}</div>${(r.losers || []).map(l => `<div class="flex justify-between font-mono"><span>${l.ticker}</span><span style="color:var(--error)">${l.change}%</span></div>`).join("")}</div>
+    const r = dailyReport;
+    document.getElementById("daily-report-body").innerHTML = !r || !r.top5
+      ? `<div class="card" style="padding:28px;text-align:center;color:var(--muted)">${isAr()?"لا يوجد تقرير يومي محفوظ بعد.":"No daily report yet."}</div>`
+      : `<div class="card" style="padding:18px;margin-bottom:14px">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
+            <div><strong style="font-size:16px">${isAr()?"تقرير الجلسة اليومية":"Daily Session Report"}</strong><div style="font-size:12px;color:var(--muted)">${r.generatedAt} ${r.prevGeneratedAt ? `• ${isAr()?"مقارنة بـ":"vs"} ${r.prevGeneratedAt}` : ""}</div></div>
+            <div class="chip-row">
+              <span class="pill pill-slate font-mono ltr">EGX30 ${r.benchmark?.close} (${fmtSignedPct(r.benchmark?.change,2)})</span>
+              ${(r.entered||[]).length?`<span class="pill pill-up">🟢 ${isAr()?"دخل:":"In:"} ${r.entered.join(", ")}</span>`:""}
+              ${(r.exited||[]).length?`<span class="pill pill-dn">🔴 ${isAr()?"خرج:":"Out:"} ${r.exited.join(", ")}</span>`:""}
             </div>
           </div>
-        </div>
-      `;
-    }
+          <div class="two-col">
+            <div>
+              ${(r.top5 || []).map((s) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px">
+                <div><button style="font-weight:800;color:var(--blue)" class="font-mono ltr" data-act="detail" data-ticker="${s.ticker}">#${s.rank} ${s.ticker}</button> <span class="muted">${isAr()?s.nameAr:s.nameEn}</span>
+                <div class="font-mono" style="font-size:11.5px;color:var(--muted)"><span class="ltr">${s.entryLow}–${s.entryHigh} • SL ${s.sl} • TP1 ${s.tp1}${s.rs1M!=null?` • RS1M ${fmtSignedPct(s.rs1M,1)}`:""}</span></div></div>
+                <div class="font-mono ltr" style="text-align:end"><strong>${s.totalScore}</strong><div style="font-size:11px">${s.isNew?"🆕":s.rankDelta>0?`⬆️ +${s.rankDelta}`:s.rankDelta<0?`⬇️ ${s.rankDelta}`:"—"}</div></div>
+              </div>`).join("")}
+            </div>
+            <div>
+              <strong style="font-size:13.5px;display:block;margin-bottom:8px">🔔 ${isAr()?"تنبيهات الأهداف والوقف":"Price & SL Alerts"}</strong>
+              ${(r.alerts || []).length ? r.alerts.slice(0,8).map((a) => `<div class="alert-item ${a.type==="sl_hit"?"dn":a.type==="tp1"||a.type==="tp2"?"up":"warn"}"><strong>${a.ticker}:</strong> ${a.msgAr}</div>`).join("") : `<div style="font-size:12.5px;color:var(--muted)">${isAr()?"لا توجد اختراقات حالية للوقف أو الأهداف.":"No active SL/TP alerts."}</div>`}
+            </div>
+          </div>
+        </div>`;
 
-    // Forward Track Record (REAL accumulated sessions only!)
-    const trEl = document.getElementById("track-record-body");
-    const tr = trackRecord;
-    if (!tr || !tr.sessionsRecorded) {
-      trEl.innerHTML = "";
-      return;
-    }
-    const sm = tr.summary || {};
-    trEl.innerHTML = `
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="font-bold text-sm">📐 ${isAr() ? "الأداء الفعلي لترشيحات التطبيق (Track Record)" : "Forward Track Record (vs EGX30)"}</h3>
-            <div class="text-[var(--muted-foreground)]">${isAr() ? `يُحسب تلقائياً من الجلسات الحقيقية المحفوظة (${tr.sessionsRecorded} جلسة منذ ${tr.startDate}) بعد خصم عمولات Thndr — بدون أي أرقام مُلفّقة.` : `Measured strictly from archived live sessions (${tr.sessionsRecorded} since ${tr.startDate}) net of Thndr fees.`}</div>
-          </div>
-          <div class="flex gap-2 font-mono">
-            <span class="px-2 py-1 rounded bg-[var(--content)] border border-[var(--border)]">${isAr() ? "نجاح:" : "Win:"} <strong>${sm.winRatePct != null ? sm.winRatePct + "%" : "—"}</strong></span>
-            <span class="px-2 py-1 rounded bg-[var(--content)] border border-[var(--border)]">${isAr() ? "تغلب على EGX30:" : "Beat EGX30:"} <strong>${sm.beatEgx30Pct != null ? sm.beatEgx30Pct + "%" : "—"}</strong></span>
-            <span class="px-2 py-1 rounded bg-[var(--content)] border border-[var(--border)]">Alpha: <strong style="color:${(sm.avgAlphaPct || 0) >= 0 ? "var(--success)" : "var(--error)"}">${sm.avgAlphaPct != null ? fmtSignedPct(sm.avgAlphaPct, 2) : "—"}</strong></span>
-          </div>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-xs border-collapse">
-            <thead class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
-              <tr>
-                <th class="py-1.5 px-2 text-start">${isAr() ? "تاريخ الترشيح" : "Date"}</th>
-                <th class="py-1.5 px-2 text-start">${isAr() ? "الأسهم" : "Picks"}</th>
-                <th class="py-1.5 px-2 text-end">${isAr() ? "جلسات" : "Days"}</th>
-                <th class="py-1.5 px-2 text-end">${isAr() ? "صافي التوب 5" : "Top 5 Net"}</th>
-                <th class="py-1.5 px-2 text-end">EGX30</th>
-                <th class="py-1.5 px-2 text-end">Alpha</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[var(--border)] font-mono">
-              ${(tr.cohorts || []).slice(0, 12).map((c) => `<tr>
-                <td class="py-1.5 px-2">${c.date}</td>
-                <td class="py-1.5 px-2">${(c.picks || []).join(", ")}</td>
-                <td class="py-1.5 px-2 text-end">${c.daysHeld}</td>
-                <td class="py-1.5 px-2 text-end" style="color:${c.status === "pending" ? "var(--muted-foreground)" : c.top5NetPct >= 0 ? "var(--success)" : "var(--error)"}">${c.status === "pending" ? (isAr() ? "جاري" : "Pending") : fmtSignedPct(c.top5NetPct, 2)}</td>
-                <td class="py-1.5 px-2 text-end">${c.status === "pending" ? "—" : fmtSignedPct(c.egx30Pct, 2)}</td>
-                <td class="py-1.5 px-2 text-end font-bold" style="color:${c.status === "pending" ? "var(--muted-foreground)" : c.alphaPct >= 0 ? "var(--success)" : "var(--error)"}">${c.status === "pending" ? "—" : fmtSignedPct(c.alphaPct, 2)}</td>
-              </tr>`).join("")}
-            </tbody>
-          </table>
-        </div>
+    const tr = trackRecord || {};
+    const sum = tr.summary || {};
+    document.getElementById("track-record-body").innerHTML = `<div class="card" style="padding:18px">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
+        <strong style="font-size:16px">📈 ${isAr()?"سجل الأداء الأمامي الحقيقي (ضد EGX30)":"Real Forward Track Record (vs EGX30)"}</strong>
+        <span class="pill pill-slate font-mono">${tr.sessionsRecorded || 0} ${isAr()?"جلسات مسجلة":"sessions"}</span>
       </div>
-    `;
+      <div class="kpi-grid-4">
+        <div class="kpi-box"><div class="k-l">${isAr()?"دفعات مقيّمة":"Evaluated"}</div><div class="k-v ltr">${sum.completedCohorts ?? 0}</div></div>
+        <div class="kpi-box"><div class="k-l">${isAr()?"نسبة النجاح":"Win Rate"}</div><div class="k-v ltr">${sum.winRatePct!=null?fmt(sum.winRatePct,1)+"%":"—"}</div></div>
+        <div class="kpi-box"><div class="k-l">${isAr()?"تفوق على EGX30":"Beat EGX30"}</div><div class="k-v ltr">${sum.beatEgx30Pct!=null?fmt(sum.beatEgx30Pct,1)+"%":"—"}</div></div>
+        <div class="kpi-box"><div class="k-l">${isAr()?"متوسط Alpha":"Avg Alpha"}</div><div class="k-v ltr ${(sum.avgAlphaPct||0)>=0?"up-txt":"dn-txt"}">${sum.avgAlphaPct!=null?fmtSignedPct(sum.avgAlphaPct,2):"—"}</div></div>
+      </div>
+      <div class="tbl-wrap"><table class="egx-tbl"><thead><tr><th>${isAr()?"التاريخ":"Date"}</th><th>${isAr()?"التوب 5":"Top 5"}</th><th class="num">${isAr()?"صافي التوب 5":"Top 5 Net"}</th><th class="num">EGX30</th><th class="num">Alpha</th></tr></thead><tbody>
+        ${(tr.cohorts || []).map((c) => `<tr><td class="font-mono">${c.date}</td><td class="font-mono">${(c.picks||[]).join(", ")}</td><td class="num font-mono ltr ${c.top5NetPct>=0?"up-txt":"dn-txt"}">${c.status==="pending"?"—":fmtSignedPct(c.top5NetPct,2)}</td><td class="num font-mono ltr">${c.status==="pending"?"—":fmtSignedPct(c.egx30Pct,2)}</td><td class="num font-mono ltr ${c.alphaPct>=0?"up-txt":"dn-txt"}">${c.status==="pending"?`<span class="pill pill-slate">${isAr()?"تتبع":"Live"}</span>`:fmtSignedPct(c.alphaPct,2)}</td></tr>`).join("")}
+      </tbody></table></div>
+    </div>`;
   }
 
-  function renderScreener(all, eligible) {
-    const passSet = new Set(eligible.map((s) => s.ticker));
-    let rows = state.showFiltered ? [...all] : [...eligible];
-    const qNorm = C.normAr(state.search || "");
-    if (qNorm) {
-      rows = rows.filter((s) =>
-        C.normAr(s.ticker).includes(qNorm) ||
-        C.normAr(s.nameAr).includes(qNorm) ||
-        C.normAr(s.nameEn).includes(qNorm) ||
-        C.normAr(sectorLabel(s.sectorKey)).includes(qNorm)
-      );
-    }
-    const col = state.sortCol, dir = state.sortDir === "asc" ? 1 : -1;
-    rows.sort((a, b) => {
-      const av = a[col], bv = b[col];
-      if (av == null) return 1;
-      if (bv == null) return -1;
-      return typeof av === "string" ? av.localeCompare(bv) * dir : (av - bv) * dir;
-    });
-    document.getElementById("screener-count").textContent = `${rows.length} / ${all.length}`;
-
-    const cols = [
-      ["ticker", isAr() ? "الكود" : "Ticker"],
-      ["nameAr", isAr() ? "الشركة" : "Company"],
-      ["sectorKey", isAr() ? "القطاع" : "Sector"],
-      ["close", isAr() ? "السعر" : "Price"],
-      ["change", "1D%"],
-      ["avgVal30", isAr() ? "سيولة" : "Liq"],
-      ["pe", "P/E"], ["pb", "P/B"], ["roe", "ROE%"], ["divYield", "Div%"], ["rsi", "RSI"], ["rs1M", "RS1M%"],
-      ["fundScore", isAr() ? "أساسي" : "Fund"], ["techScore", isAr() ? "فني" : "Tech"], ["totalScore", isAr() ? "إجمالي" : "Total"],
-    ];
-    document.getElementById("screener-thead").innerHTML = `<tr>${cols.map(([k, l]) => `<th data-sort="${k}" class="px-2 py-2.5 text-start font-semibold whitespace-nowrap cursor-pointer select-none">${l}${state.sortCol === k ? (state.sortDir === "asc" ? " ▲" : " ▼") : ""}</th>`).join("")}<th class="px-2 py-2.5 text-center">${isAr() ? "إجراء" : "Act"}</th></tr>`;
-    document.getElementById("screener-tbody").innerHTML = rows.map((s) => `<tr class="hover:bg-[var(--content)] ${passSet.has(s.ticker) ? "" : "opacity-55"}">
-      <td class="px-2 py-2 font-mono font-bold whitespace-nowrap">${s.ticker}${s.shariah ? `<span style="color:var(--success)"> ☪</span>` : ""}${s.anomalies?.length ? `<span title="${s.anomalies.map(a => a[state.lang]).join(' | ')}"> ⚠️</span>` : ""}</td>
-      <td class="px-2 py-2 max-w-[165px] truncate">${stockName(s)}</td>
-      <td class="px-2 py-2 whitespace-nowrap text-[var(--muted-foreground)]">${sectorLabel(s.sectorKey)}</td>
-      <td class="px-2 py-2 font-mono tabular-nums">${fmt(s.close)}</td>
-      <td class="px-2 py-2 font-mono tabular-nums" style="color:${(s.change || 0) >= 0 ? "var(--success)" : "var(--error)"}">${fmtSignedPct(s.change, 2)}</td>
-      <td class="px-2 py-2 font-mono tabular-nums">${fmtM(s.avgVal30)}</td>
-      <td class="px-2 py-2 font-mono">${s.pe != null ? fmt(s.pe, 1) : "—"}</td>
-      <td class="px-2 py-2 font-mono">${s.pb != null ? fmt(s.pb, 2) : "—"}</td>
-      <td class="px-2 py-2 font-mono">${s.roe != null ? fmt(s.roe, 0) + "%" : "—"}</td>
-      <td class="px-2 py-2 font-mono">${s.divYield != null ? fmt(s.divYield, 1) + "%" : "—"}</td>
-      <td class="px-2 py-2 font-mono">${s.rsi != null ? fmt(s.rsi, 0) : "—"}</td>
-      <td class="px-2 py-2 font-mono" style="color:${(s.rs1M || 0) >= 0 ? "var(--success)" : "var(--warning)"}">${s.rs1M != null ? fmtSignedPct(s.rs1M, 1) : "—"}</td>
-      <td class="px-2 py-2 font-mono">${s.fundScore.toFixed(0)}</td>
-      <td class="px-2 py-2 font-mono">${s.techScore.toFixed(0)}</td>
-      <td class="px-2 py-2 font-mono font-bold">${s.totalScore.toFixed(1)}</td>
-      <td class="px-2 py-2 whitespace-nowrap text-center">
-        <button data-act="detail" data-ticker="${s.ticker}" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--content)]">🔍</button>
-        <button data-act="edit" data-ticker="${s.ticker}" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--content)]">✏️</button>
-        <button data-act="paper" data-ticker="${s.ticker}" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--content)]">＋</button>
-      </td></tr>`).join("");
-  }
-
-  function renderCharts(eligible, top5) {
-    const topSet = new Set(top5.map((s) => s.ticker));
-    const w = 640, h = 380, pad = 46, pw = w - pad * 2, ph = h - pad * 2;
-    const xM = (v) => pad + (C.clamp(v, 0, 100) / 100) * pw;
-    const yM = (v) => pad + (1 - C.clamp(v, 0, 100) / 100) * ph;
-    const maxL = Math.max(10e6, ...eligible.map((s) => s.avgVal30 || 0));
-    const grid = [20, 40, 60, 80].map((v) => `<line x1="${xM(v)}" y1="${pad}" x2="${xM(v)}" y2="${h - pad}" stroke="var(--border)" stroke-dasharray="3 3"/><line x1="${pad}" y1="${yM(v)}" x2="${w - pad}" y2="${yM(v)}" stroke="var(--border)" stroke-dasharray="3 3"/><text x="${xM(v)}" y="${h - pad + 18}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">${v}</text><text x="${pad - 10}" y="${yM(v) + 4}" text-anchor="end" fill="var(--muted-foreground)" font-size="12">${v}</text>`).join("");
-    const dots = eligible.map((s) => {
-      const cx = xM(s.fundScore), cy = yM(s.techScore), r = 5 + Math.sqrt((s.avgVal30 || 0) / maxL) * 11;
-      const isTop = topSet.has(s.ticker);
-      const fill = isTop ? "var(--primary)" : s.shariah ? "var(--success)" : "var(--muted-foreground)";
-      return `<g class="cursor-pointer" data-act="detail" data-ticker="${s.ticker}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" fill-opacity="${isTop ? 0.92 : 0.62}" stroke="var(--card)" stroke-width="1.5"><title>${s.ticker} ${stockName(s)} | ${s.totalScore.toFixed(1)}</title></circle>${isTop ? `<text x="${cx}" y="${cy - r - 4}" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="700">${s.ticker}</text>` : ""}</g>`;
-    }).join("");
-    document.getElementById("scatter-container").innerHTML = `<svg viewBox="0 0 ${w} ${h}" class="w-full h-auto min-w-[340px]"><rect x="${xM(50)}" y="${pad}" width="${pw / 2}" height="${ph / 2}" fill="var(--success)" fill-opacity="0.06"/>${grid}<text x="${w / 2}" y="${h - 6}" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">${isAr() ? "أساسي" : "Fundamental"} →</text><text x="14" y="${h / 2}" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600" transform="rotate(-90 14 ${h / 2})">${isAr() ? "فني" : "Technical"} →</text>${dots}</svg>`;
-
-    const bySec = {};
-    eligible.forEach((s) => { (bySec[s.sectorKey] = bySec[s.sectorKey] || []).push(s); });
-    const rows = Object.entries(bySec).map(([k, list]) => ({ k, n: list.length, avg: list.reduce((a, b) => a + b.totalScore, 0) / list.length, best: list.sort((a, b) => b.totalScore - a.totalScore)[0] })).sort((a, b) => b.avg - a.avg);
-    document.getElementById("sector-chart-container").innerHTML = rows.map((r) => `<div class="space-y-1 text-xs"><div class="flex justify-between"><span><strong>${sectorLabel(r.k)}</strong> <span class="text-[var(--muted-foreground)]">(${r.n})</span></span><span class="font-mono">${r.avg.toFixed(1)} • <button data-act="detail" data-ticker="${r.best.ticker}" class="text-[var(--link)]">${r.best.ticker}</button></span></div><div class="h-2.5 rounded-full bg-[var(--content)] overflow-hidden"><div class="h-full" style="width:${C.clamp(r.avg, 0, 100)}%; background:${r.avg >= 62 ? "var(--success)" : r.avg >= 50 ? "var(--primary)" : "var(--warning)"}"></div></div></div>`).join("");
-  }
-
-  function renderPortfolio(allMap) {
+  // ================= 7. PORTFOLIO / JOURNAL =================
+  function renderPortfolio() {
     const tIso = todayIso();
-    const enriched = journal.map((it) => {
-      const live = allMap[it.ticker];
-      return C.computePortfolioItem(it, live ? live.close : null, fees, tIso);
-    });
-    const openCnt = enriched.filter((x) => x.status === "open").length;
+    const enriched = journal.map((it) => C.computePortfolioItem(it, lastResult.allMap[it.ticker]?.close ?? null, fees, tIso));
+    const open = enriched.filter((x) => x.status === "open");
     const closed = enriched.filter((x) => x.status === "closed");
-    const wins = closed.filter((x) => x.totalNet > 0).length;
-    const totalUnreal = enriched.reduce((a, x) => a + x.unrealizedNet, 0);
-    const totalReal = enriched.reduce((a, x) => a + x.realizedNet, 0);
-    const totalDiv = enriched.reduce((a, x) => a + x.dividends, 0);
+    const unreal = open.reduce((a, x) => a + x.unrealizedNet, 0);
+    const real = enriched.reduce((a, x) => a + x.realizedNet + x.dividends, 0);
     const unsettled = enriched.reduce((a, x) => a + x.unsettledProceeds, 0);
+    const wins = closed.filter((x) => x.totalNet > 0).length;
 
-    const k = (l, v, c = "var(--foreground)") => `<div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5"><div class="text-xs text-[var(--muted-foreground)]">${l}</div><div class="font-mono font-bold text-sm sm:text-base mt-0.5" style="color:${c}">${v}</div></div>`;
-    document.getElementById("journal-kpis").innerHTML =
-      k(isAr() ? "مراكز مفتوحة" : "Open", openCnt) +
-      k(isAr() ? "غير محقق" : "Unrealized", `${totalUnreal >= 0 ? "+" : ""}${fmtInt(totalUnreal)}`, totalUnreal >= 0 ? "var(--success)" : "var(--error)") +
-      k(isAr() ? "محقق + توزيعات" : "Realized+Div", `${totalReal + totalDiv >= 0 ? "+" : ""}${fmtInt(totalReal + totalDiv)}`, totalReal + totalDiv >= 0 ? "var(--success)" : "var(--error)") +
-      k(isAr() ? "تحت التسوية (T+2)" : "Unsettled T+2", fmtInt(unsettled), unsettled > 0 ? "var(--warning)" : "var(--muted-foreground)") +
-      k(isAr() ? "نسبة النجاح" : "Win Rate", closed.length ? `${Math.round((wins / closed.length) * 100)}%` : "—", "var(--primary)");
+    document.getElementById("journal-kpis").innerHTML = `
+      <div class="kpi-box"><div class="k-l">${isAr()?"مراكز مفتوحة":"Open"}</div><div class="k-v ltr">${open.length}</div></div>
+      <div class="kpi-box"><div class="k-l">${isAr()?"غير محقق":"Unrealized"}</div><div class="k-v ltr ${unreal>=0?"up-txt":"dn-txt"}">${unreal>=0?"+":""}${fmtInt(unreal)}</div></div>
+      <div class="kpi-box"><div class="k-l">${isAr()?"محقق + توزيعات":"Realized + Div"}</div><div class="k-v ltr ${real>=0?"up-txt":"dn-txt"}">${real>=0?"+":""}${fmtInt(real)}</div></div>
+      <div class="kpi-box"><div class="k-l">${isAr()?"تحت التسوية (T+2)":"Unsettled (T+2)"}</div><div class="k-v ltr" style="color:var(--blue)">${fmtInt(unsettled)}</div></div>
+      <div class="kpi-box"><div class="k-l">${isAr()?"نسبة النجاح":"Win Rate"}</div><div class="k-v ltr">${closed.length?Math.round((wins/closed.length)*100)+"%":"—"}</div></div>
+    `;
 
     const wrap = document.getElementById("journal-table-wrap");
-    if (enriched.length === 0) {
-      wrap.innerHTML = `<div class="py-8 text-center text-xs text-[var(--muted-foreground)]">${isAr() ? "محفظتك فارغة — أضف أي سهم من التوب 5 أو الفاحص لتتابع المتوسط، البيع الجزئي، التوزيعات، والتسوية T+2." : "Empty portfolio — add any stock to track DCA, partial exits, dividends & T+2 settlement."}</div>`;
+    if (!enriched.length) {
+      wrap.innerHTML = `<div style="padding:32px;text-align:center;color:var(--muted)">${isAr()?"محفظتك فارغة — اضغط «إضافة أفضل 5» أو أضف أي سهم من الفاحص.":"Empty portfolio — click 'Add Top 5' or add stocks from the screener."}</div>`;
       return;
     }
-    wrap.innerHTML = `<table class="w-full text-xs border-collapse">
-      <thead class="border-b border-[var(--border)] text-[var(--muted-foreground)]"><tr>
-        <th class="px-2 py-2 text-start">${isAr() ? "السهم" : "Stock"}</th>
-        <th class="px-2 py-2 text-end">${isAr() ? "المتبقي" : "Qty"}</th>
-        <th class="px-2 py-2 text-end">${isAr() ? "المتوسط" : "Avg"}</th>
-        <th class="px-2 py-2 text-end">${isAr() ? "الحالي" : "Now"}</th>
-        <th class="px-2 py-2 text-end">SL / TP1</th>
-        <th class="px-2 py-2 text-end">${isAr() ? "الصافي الكلي" : "Net P&L"}</th>
-        <th class="px-2 py-2 text-center">${isAr() ? "إدارة" : "Manage"}</th>
-      </tr></thead>
-      <tbody class="divide-y divide-[var(--border)]">
-        ${enriched.map((j) => `<tr class="hover:bg-[var(--content)]">
-          <td class="px-2 py-2 font-mono font-bold whitespace-nowrap">${j.ticker} <span class="text-xs font-normal px-1 rounded bg-[var(--content)] border border-[var(--border)]">${j.mode === "real" ? (isAr() ? "فعلي" : "Real") : (isAr() ? "ورقي" : "Paper")}</span></td>
-          <td class="px-2 py-2 text-end font-mono">${fmtInt(j.remainShares)}</td>
-          <td class="px-2 py-2 text-end font-mono">${fmt(j.avgEntry)}</td>
-          <td class="px-2 py-2 text-end font-mono">${fmt(j.curPrice)}</td>
-          <td class="px-2 py-2 text-end font-mono whitespace-nowrap">${fmt(j.sl)} / ${fmt(j.tp1)}</td>
-          <td class="px-2 py-2 text-end font-mono font-bold whitespace-nowrap" style="color:${j.totalNet >= 0 ? "var(--success)" : "var(--error)"}">${j.totalNet >= 0 ? "+" : ""}${fmtInt(j.totalNet)} (${fmtSignedPct(j.pnlPct, 1)})</td>
-          <td class="px-2 py-2 text-center whitespace-nowrap">
-            <button data-jact="manage" data-id="${j.id}" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)]">⚙️</button>
-            <button data-jact="del" data-id="${j.id}" class="px-2 py-1 rounded border border-[var(--border)] text-[var(--error)]">✕</button>
-          </td></tr>`).join("")}
-      </tbody></table>`;
+    wrap.innerHTML = `<div class="tbl-wrap"><table class="egx-tbl"><thead><tr>
+      <th>${isAr()?"السهم":"Stock"}</th><th class="num">${isAr()?"الكمية":"Shares"}</th><th class="num">${isAr()?"المتوسط":"Avg"}</th>
+      <th class="num">${isAr()?"الحالي":"Now"}</th><th class="num">${isAr()?"صافي الربح":"Net PnL"}</th><th>${isAr()?"إدارة":"Act"}</th>
+    </tr></thead><tbody>${enriched.map((j) => `<tr>
+      <td><strong class="font-mono">${j.ticker}</strong> <span class="pill ${j.mode==="real"?"pill-up":"pill-slate"}" style="padding:1px 6px;font-size:10px">${j.mode==="real"?(isAr()?"فعلي":"Real"):(isAr()?"ورقي":"Paper")}</span></td>
+      <td class="num font-mono ltr">${fmtInt(j.remainShares)}</td>
+      <td class="num font-mono ltr">${fmt(j.avgEntry)}</td>
+      <td class="num font-mono ltr">${fmt(j.curPrice)}</td>
+      <td class="num font-mono ltr ${j.totalNet>=0?"up-txt":"dn-txt"}"><strong>${j.totalNet>=0?"+":""}${fmtInt(j.totalNet)} (${fmtSignedPct(j.pnlPct,1)})</strong></td>
+      <td><div class="chip-row" style="flex-wrap:nowrap"><button class="btn-soft btn-sm" data-jact="manage" data-id="${j.id}">⚙️</button><button class="btn-ghost btn-sm" style="color:var(--dn)" data-jact="del" data-id="${j.id}">✕</button></div></td>
+    </tr>`).join("")}</tbody></table></div>`;
   }
 
-  // Deep Dive Modal with REAL interactive TradingView Chart + Anti-collision Price Ladder
+  // ================= MODALS (Deep Dive, Trade Manager, Edit, Fees) =================
+  function buildLadderSvg(s) {
+    const rawM = [
+      { key: "SMA200", lbl: "SMA200", val: s.sma200, col: "#6d3bd6" },
+      { key: "S1", lbl: "S1", val: s.pivotS1, col: "#64748b" },
+      { key: "SL", lbl: "SL", val: s.stopLoss, col: "#dc2626" },
+      { key: "SMA50", lbl: "SMA50", val: s.sma50, col: "#d97706" },
+      { key: "NOW", lbl: isAr()?"السعر":"Now", val: s.close, col: "#1e6fd9", pinned: true },
+      { key: "TP1", lbl: "TP1", val: s.tp1, col: "#15803d" },
+      { key: "TP2", lbl: "TP2", val: s.tp2, col: "#047857" },
+    ].filter((m) => m.val && m.val > 0);
+    const vals = rawM.map((m) => m.val);
+    const min = Math.min(...vals) * 0.985, max = Math.max(...vals) * 1.015;
+    const W = 600, H = 132, lineY = 74;
+    const placed = C.layoutLadderMarkers(rawM, min, max, W, 42, 92);
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" dir="ltr">
+      <line x1="28" y1="${lineY}" x2="${W-28}" y2="${lineY}" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/>
+      ${placed.map((m) => `
+        <line x1="${m.x.toFixed(1)}" y1="${lineY}" x2="${m.x.toFixed(1)}" y2="${m.labelY + (m.labelY < lineY ? 5 : -10)}" stroke="${m.col}" stroke-width="${m.pinned?2.2:1.4}" stroke-dasharray="${m.pinned?"":"2 2"}"/>
+        <circle cx="${m.x.toFixed(1)}" cy="${lineY}" r="${m.pinned?6:4.2}" fill="${m.col}" stroke="#fff" stroke-width="1.5"/>
+        <text x="${m.x.toFixed(1)}" y="${m.labelY}" text-anchor="middle" font-size="11" font-weight="800" fill="${m.col}" font-family="IBM Plex Mono,monospace">${m.lbl} ${fmt(m.val, 1)}</text>
+      `).join("")}
+    </svg>`;
+  }
+
+  const kv = (k, v) => `<div class="kv-row"><span class="kv-k">${k}</span><span class="kv-v ltr">${v}</span></div>`;
+
   function openDetailModal(s) {
-    document.getElementById("detail-header").innerHTML = `<div class="flex flex-wrap items-center gap-2">
-      <span class="font-bold text-lg font-mono">${s.ticker}</span>
-      <span class="font-semibold text-sm">${stockName(s)}</span>
-      ${s.shariah ? `<span class="px-2 py-0.5 rounded-full text-xs" style="color:var(--success); background:color-mix(in srgb, var(--success) 12%, transparent);">☪ EGX33</span>` : ""}
-      <span class="px-2 py-0.5 rounded-full text-xs bg-[var(--content)] border border-[var(--border)]">${sectorLabel(s.sectorKey)}</span>
-      <a href="https://www.tradingview.com/chart/?symbol=EGX:${s.ticker}" target="_blank" rel="noopener" class="text-xs text-[var(--link)] hover:underline">TV ↗</a>
-      <a href="https://www.mubasher.info/markets/EGX/stocks/${s.ticker}" target="_blank" rel="noopener" class="text-xs text-[var(--link)] hover:underline">${isAr() ? "مباشر ↗" : "Mubasher ↗"}</a>
-    </div>`;
-
-    // Anti-collision SVG ladder
-    const vals = [s.stopLoss, s.pivotS1, s.close, s.sma50, s.sma200, s.tp1, s.tp2].filter((v) => v && v > 0);
-    const minL = Math.min(...vals) * 0.96, maxL = Math.max(...vals) * 1.04;
-    const lw = 640, lh = 136;
-    const rawMarkers = [
-      { lbl: "SL", val: s.stopLoss, col: "var(--error)" },
-      { lbl: "S1", val: s.pivotS1, col: "var(--muted-foreground)" },
-      { lbl: "SMA50", val: s.sma50, col: "var(--chart-3)" },
-      { lbl: "SMA200", val: s.sma200, col: "var(--chart-5)" },
-      { lbl: isAr() ? "السعر" : "Price", val: s.close, col: "var(--primary)", pinned: true },
-      { lbl: "TP1", val: s.tp1, col: "var(--success)" },
-      { lbl: "TP2", val: s.tp2, col: "var(--success)" },
-    ];
-    const laid = C.layoutLadderMarkers(rawMarkers, minL, maxL, lw, 48, 92);
-
-    const tvTheme = isDarkTheme() ? "dark" : "light";
-    const tvSrc = `https://s.tradingview.com/widgetembed/?symbol=EGX:${s.ticker}&interval=D&theme=${tvTheme}&style=1&locale=${isAr() ? "ar_AE" : "en"}&hide_side_toolbar=1&allow_symbol_change=0&studies=MASimple%40tv-basicstudies&toolbar_bg=rgba(0,0,0,0)`;
-
-    const feeB = s.buyFeeObj;
+    if (!s) return;
+    const tvUrl = `https://s.tradingview.com/widgetembed/?symbol=EGX:${encodeURIComponent(s.ticker)}&interval=D&theme=light&style=1&locale=${isAr()?"ar_AE":"en"}&hide_side_toolbar=1&allow_symbol_change=0&studies=MASimple%40tv-basicstudies&toolbar_bg=rgba(0,0,0,0)`;
+    document.getElementById("detail-header").innerHTML = `
+      <span class="font-mono" style="font-size:17px;font-weight:800;color:var(--navy)">${s.ticker}</span>
+      <strong>${stockName(s)}</strong>
+      <span class="pill pill-slate">${sectorLabel(s.sectorKey)}</span>
+      ${s.shariah?`<span class="pill pill-up">☪ EGX33</span>`:""}
+      <a href="https://www.tradingview.com/symbols/EGX-${s.ticker}/" target="_blank" rel="noopener" class="sec-link" style="font-size:12px">TV ↗</a>
+      <a href="https://www.mubasher.info/markets/EGX/stocks/${s.ticker}" target="_blank" rel="noopener" class="sec-link" style="font-size:12px">${isAr()?"مباشر ↗":"Mubasher ↗"}</a>
+    `;
     document.getElementById("detail-body").innerHTML = `
-      ${(s.anomalies || []).length ? `<div class="p-2.5 rounded-xl border text-xs" style="border-color:var(--warning); color:var(--warning); background:color-mix(in srgb, var(--warning) 10%, transparent);">⚠️ ${s.anomalies.map(a => a[state.lang]).join(" • ")}</div>` : ""}
-
-      <div class="rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--content)]">
-        <iframe src="${tvSrc}" title="TradingView ${s.ticker}" class="w-full h-[300px] sm:h-[360px] border-0" loading="lazy" allowfullscreen></iframe>
+      <div style="border:1px solid var(--line-std);border-radius:14px;overflow:hidden;background:#fff">
+        <iframe src="${tvUrl}" style="width:100%;height:300px;border:0;display:block" loading="lazy" title="Chart ${s.ticker}"></iframe>
       </div>
-
-      <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-1">
-        <div class="text-xs font-semibold">${isAr() ? "خريطة المستويات السعرية (بدون تداخل)" : "Key Price Levels"}</div>
-        <svg viewBox="0 0 ${lw} ${lh}" class="w-full h-auto">
-          <line x1="48" y1="70" x2="${lw - 48}" y2="70" stroke="var(--border)" stroke-width="4" stroke-linecap="round"/>
-          ${laid.map((m) => `
-            <line x1="${m.x}" y1="${m.isCenter ? 60 : (m.labelY < 70 ? m.labelY + 4 : 70)}" x2="${m.x}" y2="${m.isCenter ? 80 : (m.labelY < 70 ? 70 : m.labelY - 12)}" stroke="${m.col}" stroke-width="${m.isCenter ? 2.5 : 1.5}" stroke-dasharray="${m.isCenter ? "" : "2 2"}"/>
-            <circle cx="${m.x}" cy="70" r="${m.isCenter ? 5.5 : 3.5}" fill="${m.col}"/>
-            <text x="${m.x}" y="${m.labelY}" text-anchor="middle" fill="${m.col}" font-size="12" font-weight="${m.isCenter ? 700 : 600}">${m.lbl} ${fmt(m.val, 1)}</text>
-          `).join("")}
-        </svg>
+      <div style="border:1px solid var(--line-std);border-radius:14px;padding:12px;background:var(--surface-soft)">
+        <div style="font-size:12px;font-weight:800;margin-bottom:4px">🪜 ${isAr()?"خريطة المستويات السعرية (بدون تداخل)":"Price Ladder (anti-collision)"}</div>
+        ${buildLadderSvg(s)}
       </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-        <div class="border border-[var(--border)] rounded-xl p-3 space-y-1">
-          <div class="font-bold text-[var(--chart-1)]">${isAr() ? "أساسي" : "Fundamental"} (${s.fAvailCount}/8)</div>
-          ${kv("P/E", s.pe != null ? `${fmt(s.pe, 2)}x` : "—")}
-          ${kv("P/B", s.pb != null ? `${fmt(s.pb, 2)}x` : "—")}
-          ${kv("ROE vs T-Bill", s.roe != null ? `${fmt(s.roe, 1)}% (${s.roeExcess >= 0 ? "+" : ""}${fmt(s.roeExcess, 1)}%)` : "—")}
-          ${kv("D/E", s.de != null ? fmt(s.de, 2) : "—")}
-          ${kv(isAr() ? "هامش صافي" : "Net Margin", s.netMargin != null ? `${fmt(s.netMargin, 1)}%` : "—")}
-          ${kv(isAr() ? "التوزيعات" : "Div Yield", s.divYield != null ? `${fmt(s.divYield, 2)}%` : "—")}
-          ${kv(isAr() ? "نمو الأرباح" : "NI Growth", s.netIncomeGrowth != null ? fmtSignedPct(s.netIncomeGrowth, 1) : "—")}
+      <div class="two-col">
+        <div class="card" style="padding:12px 14px">
+          <strong style="font-size:12.5px;color:var(--blue)">${isAr()?"أساسي":"Fundamentals"} (${s.fAvailCount}/8)</strong>
+          ${kv("P/E", s.pe!=null?fmt(s.pe,2)+"x":"—")}
+          ${kv("P/B", s.pb!=null?fmt(s.pb,2)+"x":"—")}
+          ${kv("ROE vs T-Bill", s.roe!=null?`${fmt(s.roe,1)}% (${s.roeExcess>=0?"+":""}${fmt(s.roeExcess,1)}%)`:"—")}
+          ${kv("D/E", s.de!=null?fmt(s.de,2):"—")}
+          ${kv(isAr()?"هامش صافي":"Net Margin", s.netMargin!=null?fmt(s.netMargin,1)+"%":"—")}
+          ${kv(isAr()?"توزيعات":"Div Yield", s.divYield!=null?fmt(s.divYield,2)+"%":"—")}
         </div>
-        <div class="border border-[var(--border)] rounded-xl p-3 space-y-1">
-          <div class="font-bold text-[var(--chart-2)]">${isAr() ? "فني وقوة نسبية" : "Technical & RS"}</div>
-          ${kv("RSI (14)", s.rsi != null ? fmt(s.rsi, 1) : "—")}
-          ${kv("MACD / Signal", s.macd != null ? `${fmt(s.macd, 2)} / ${fmt(s.macdSignal, 2)}` : "—")}
-          ${kv("RS 1M / 3M vs EGX30", `${fmtSignedPct(s.rs1M, 1)} / ${fmtSignedPct(s.rs3M, 1)}`)}
-          ${kv("SMA20 / 50 / 200", `${fmt(s.sma20, 1)} / ${fmt(s.sma50, 1)} / ${fmt(s.sma200, 1)}`)}
-          ${kv("ATR / ADX", `${fmt(s.atr, 2)} / ${fmt(s.adx, 1)}`)}
-          ${kv("Pivot S1 / R1", `${fmt(s.pivotS1, 1)} / ${fmt(s.pivotR1, 1)}`)}
-          ${kv("52W Range", `${fmt(s.low52, 1)} – ${fmt(s.high52, 1)}`)}
+        <div class="card" style="padding:12px 14px">
+          <strong style="font-size:12.5px;color:var(--up)">${isAr()?"فني وقوة نسبية":"Technical & RS"}</strong>
+          ${kv("RSI (14)", fmt(s.rsi,1))}
+          ${kv("MACD / Signal", `${fmt(s.macd,2)} / ${fmt(s.macdSignal,2)}`)}
+          ${kv("RS 1M / 3M vs EGX30", `${fmtSignedPct(s.rs1M,1)} / ${fmtSignedPct(s.rs3M,1)}`)}
+          ${kv("SMA20 / 50 / 200", `${fmt(s.sma20,1)} / ${fmt(s.sma50,1)} / ${fmt(s.sma200,1)}`)}
+          ${kv("ATR / ADX", `${fmt(s.atr,2)} / ${fmt(s.adx,1)}`)}
+          ${kv(isAr()?"التقييم الكلي":"Total Score", `${s.totalScore.toFixed(1)} / 100`)}
         </div>
       </div>
-
-      <div class="border border-[var(--border)] rounded-xl p-3 text-xs grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
-        <div><span class="text-[var(--muted-foreground)]">Thndr Fixed:</span> ${fmt(feeB.brokerFixed, 2)}</div>
-        <div><span class="text-[var(--muted-foreground)]">Var:</span> ${fmt(feeB.brokerVar, 2)}</div>
-        <div><span class="text-[var(--muted-foreground)]">EGX+MCDR:</span> ${fmt(feeB.egx + feeB.mcdr, 2)}</div>
-        <div><span class="text-[var(--muted-foreground)]">FRA+Risk+Stamp:</span> ${fmt(feeB.fra + feeB.riskIns + feeB.stamp, 2)}</div>
+      <div class="chip-row">
+        <button class="btn-blue btn-sm" data-act="paper" data-ticker="${s.ticker}">+ ${isAr()?"أضف لمحفظتي":"Add to Portfolio"}</button>
+        <button class="btn-soft btn-sm" data-act="edit" data-ticker="${s.ticker}">✏️ ${isAr()?"تعديل البيانات الأساسية":"Edit fundamentals"}</button>
+        <button class="btn-ghost btn-sm" data-open-chart="${s.ticker}">📈 ${isAr()?"فتح في شاشة الشارتات":"Open in Charts"}</button>
       </div>
     `;
     document.getElementById("modal-detail").classList.remove("hidden");
   }
-  const kv = (k, v) => `<div class="flex justify-between py-0.5 border-b border-[var(--border)] last:border-0"><span class="text-[var(--muted-foreground)]">${k}</span><span class="font-mono font-semibold" dir="ltr" style="unicode-bidi:isolate">${v}</span></div>`;
 
-  // Portfolio Manage Modal (DCA / Partial Exit / Dividends / Mode toggle)
-  let managingId = null;
   function openTradeModal(id) {
     const idx = journal.findIndex((x) => x.id === id);
-    if (idx === -1) return;
+    if (idx < 0) return;
     managingId = id;
     const item = journal[idx];
-    const live = lastResult.all.find((x) => x.ticker === item.ticker);
-    const calc = C.computePortfolioItem(item, live ? live.close : null, fees, todayIso());
-    document.getElementById("trade-modal-title").textContent = `${isAr() ? "إدارة الصفقة:" : "Manage:"} ${item.ticker} (${fmtInt(calc.remainShares)} ${isAr() ? "سهم" : "sh"})`;
+    const calc = C.computePortfolioItem(item, lastResult.allMap[item.ticker]?.close ?? null, fees, todayIso());
+    document.getElementById("trade-modal-title").textContent = `${isAr()?"إدارة الصفقة:":"Manage:"} ${item.ticker} (${fmtInt(calc.remainShares)} ${isAr()?"سهم":"sh"})`;
     document.getElementById("trade-modal-body").innerHTML = `
-      <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] grid grid-cols-2 gap-2 font-mono">
-        <div>${isAr() ? "المتوسط:" : "Avg:"} <strong>${fmt(calc.avgEntry)}</strong></div>
-        <div>${isAr() ? "الحالي:" : "Now:"} <strong>${fmt(calc.curPrice)}</strong></div>
-        <div>${isAr() ? "الصافي:" : "Net:"} <strong style="color:${calc.totalNet >= 0 ? "var(--success)" : "var(--error)"}">${fmtInt(calc.totalNet)}</strong></div>
-        <div>${isAr() ? "توزيعات:" : "Div:"} <strong>${fmtInt(calc.dividends)}</strong></div>
+      <div class="chip-row" style="justify-content:space-between">
+        <button id="tm-mode" class="btn-soft btn-sm">${isAr()?`النوع: ${item.mode==="real"?"فعلي ✅":"ورقي 📝"} (اضغط للتبديل)`:`Mode: ${item.mode}`}</button>
+        <span class="font-mono ltr" style="font-size:12px">Avg: <strong>${fmt(calc.avgEntry)}</strong> | Div: <strong>${fmtInt(calc.dividends)}</strong></span>
       </div>
-      <div class="flex gap-2">
-        <button id="tm-mode" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)]">${isAr() ? `النوع: ${item.mode === "real" ? "فعلي ✅" : "ورقي 📝"} (اضغط للتبديل)` : `Mode: ${item.mode || "paper"}`}</button>
+      <div class="card" style="padding:12px;background:var(--surface-soft)">
+        <strong style="font-size:12.5px;color:var(--blue)">+ ${isAr()?"تعزيز شراء (DCA)":"Add DCA Lot"}</strong>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+          <input id="tm-buy-qty" type="number" placeholder="${isAr()?"الكمية":"Qty"}" class="font-mono" />
+          <input id="tm-buy-px" type="number" step="0.01" value="${fmt(calc.curPrice,2)}" class="font-mono" />
+        </div>
+        <button id="tm-add-lot" class="btn-blue btn-sm" style="width:100%;margin-top:8px">${isAr()?"إضافة وحساب المتوسط":"Add & recalculate avg"}</button>
       </div>
-      <div class="border border-[var(--border)] rounded-xl p-2.5 space-y-2">
-        <div class="font-semibold">${isAr() ? "➕ تعزيز شراء (DCA)" : "➕ Add Lot (DCA)"}</div>
-        <div class="grid grid-cols-2 gap-2"><input id="tm-buy-qty" type="number" placeholder="${isAr() ? "الكمية" : "Qty"}" class="px-2 py-1 rounded border font-mono"/><input id="tm-buy-px" type="number" step="0.01" value="${Number(calc.curPrice || 0).toFixed(2)}" class="px-2 py-1 rounded border font-mono"/></div>
-        <button id="tm-add-lot" class="w-full py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">${isAr() ? "إضافة وحساب المتوسط" : "Add & Update Avg"}</button>
+      <div class="card" style="padding:12px;background:var(--surface-soft)">
+        <strong style="font-size:12.5px;color:var(--up)">− ${isAr()?"بيع جزئي / إغلاق (T+2)":"Partial / Full Exit (T+2)"}</strong>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+          <input id="tm-sell-qty" type="number" value="${calc.remainShares}" class="font-mono" />
+          <input id="tm-sell-px" type="number" step="0.01" value="${fmt(calc.curPrice,2)}" class="font-mono" />
+        </div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:8px"><input id="tm-be" type="checkbox" checked style="width:auto" /> ${isAr()?"رفع وقف الخسارة لنقطة التعادل بعد البيع":"Move SL to breakeven"}</label>
+        <button id="tm-add-sell" class="btn-soft btn-sm" style="width:100%;margin-top:8px;background:var(--up);color:#fff;border-color:var(--up)">${isAr()?"تسجيل البيع":"Record Sell"}</button>
       </div>
-      <div class="border border-[var(--border)] rounded-xl p-2.5 space-y-2">
-        <div class="font-semibold">${isAr() ? "➖ بيع جزئي / إغلاق (T+2)" : "➖ Partial Exit / Close (T+2)"}</div>
-        <div class="grid grid-cols-2 gap-2"><input id="tm-sell-qty" type="number" value="${Math.max(1, Math.floor(calc.remainShares / 2))}" class="px-2 py-1 rounded border font-mono"/><input id="tm-sell-px" type="number" step="0.01" value="${Number(calc.curPrice || 0).toFixed(2)}" class="px-2 py-1 rounded border font-mono"/></div>
-        <label class="flex items-center gap-2"><input id="tm-be" type="checkbox" class="accent-[var(--primary)]"/><span>${isAr() ? "انقل الوقف لنقطة التعادل (Breakeven)" : "Move SL to Breakeven"}</span></label>
-        <button id="tm-add-sell" class="w-full py-1.5 rounded-lg border border-[var(--success)] text-[var(--success)] font-semibold">${isAr() ? "تسجيل البيع" : "Record Sale"}</button>
-      </div>
-      <div class="border border-[var(--border)] rounded-xl p-2.5 space-y-2">
-        <div class="font-semibold">${isAr() ? "💰 تسجيل توزيعات نقدية (ج.م)" : "💰 Add Dividend Cash (EGP)"}</div>
-        <div class="flex gap-2"><input id="tm-div" type="number" step="1" placeholder="500" class="flex-1 px-2 py-1 rounded border font-mono"/><button id="tm-add-div" class="px-3 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] font-semibold">${isAr() ? "أضف" : "Add"}</button></div>
+      <div class="card" style="padding:12px;background:var(--surface-soft)">
+        <strong style="font-size:12.5px;color:var(--amber)">💰 ${isAr()?"تسجيل توزيعات نقدية (ج.م)":"Record Dividend (EGP)"}</strong>
+        <div style="display:flex;gap:8px;margin-top:8px"><input id="tm-div" type="number" placeholder="500" class="font-mono" /><button id="tm-add-div" class="btn-soft btn-sm">${isAr()?"أضف":"Add"}</button></div>
       </div>
     `;
     document.getElementById("modal-trade").classList.remove("hidden");
-
-    document.getElementById("tm-mode").onclick = () => {
-      item.mode = item.mode === "real" ? "paper" : "real";
-      save(LS.journal, journal); openTradeModal(id); renderAll();
-    };
+    document.getElementById("tm-mode").onclick = () => { item.mode = item.mode === "real" ? "paper" : "real"; save(LS.journal, journal); renderAll(); openTradeModal(id); };
     document.getElementById("tm-add-lot").onclick = () => {
-      const q = parseInt(document.getElementById("tm-buy-qty").value, 10);
-      const p = parseFloat(document.getElementById("tm-buy-px").value);
-      if (!(q > 0) || !(p > 0)) return showToast(isAr() ? "❌ أدخل كمية وسعر أكبر من صفر" : "❌ Enter positive values");
+      const q = parseInt(document.getElementById("tm-buy-qty").value, 10), p = parseFloat(document.getElementById("tm-buy-px").value);
+      if (!(q > 0 && p > 0)) return showToast(isAr()?"أدخل كمية وسعر صحيح":"Enter positive values");
       item.lots = item.lots || [{ shares: item.shares, price: item.entryPrice, date: item.date }];
-      item.lots.push({ shares: q, price: p, date: todayIso(), ts: Date.now() });
-      save(LS.journal, journal); renderAll(); openTradeModal(id);
-      showToast(isAr() ? "تم تسجيل التعزيز وتحديث المتوسط" : "Added DCA lot");
+      item.lots.push({ shares: q, price: p, date: todayIso() });
+      save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم تسجيل التعزيز":"Added DCA lot");
     };
     document.getElementById("tm-add-sell").onclick = () => {
-      const q = Math.min(calc.remainShares, parseInt(document.getElementById("tm-sell-qty").value, 10) || 0);
-      const p = parseFloat(document.getElementById("tm-sell-px").value);
-      if (!(q > 0) || !(p > 0)) return showToast(isAr() ? "❌ أدخل كمية وسعر أكبر من صفر" : "❌ Enter positive values");
+      const q = Math.min(calc.remainShares, parseInt(document.getElementById("tm-sell-qty").value, 10)), p = parseFloat(document.getElementById("tm-sell-px").value);
+      if (!(q > 0 && p > 0)) return showToast(isAr()?"أدخل كمية وسعر صحيح":"Enter positive values");
       item.sells = item.sells || [];
-      item.sells.push({ shares: q, price: p, date: todayIso(), ts: Date.now() });
+      item.sells.push({ shares: q, price: p, date: todayIso() });
       if (document.getElementById("tm-be").checked && p > calc.avgEntry * 1.004) item.sl = Number((calc.avgEntry * 1.004).toFixed(2));
-      save(LS.journal, journal); renderAll(); openTradeModal(id);
-      showToast(isAr() ? `تم تسجيل بيع ${q} سهم (T+2)` : `Sold ${q} shares`);
+      save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم تسجيل البيع":"Recorded sell");
     };
     document.getElementById("tm-add-div").onclick = () => {
-      const amt = parseFloat(document.getElementById("tm-div").value);
-      if (!(amt > 0)) return showToast(isAr() ? "❌ أدخل مبلغ أكبر من صفر" : "❌ Enter a positive amount");
-      item.dividends = Number(item.dividends || 0) + amt;
-      save(LS.journal, journal); renderAll(); openTradeModal(id);
-      showToast(isAr() ? "تم تسجيل التوزيعات النقدية" : "Dividend recorded");
+      const d = parseFloat(document.getElementById("tm-div").value);
+      if (!(d > 0)) return;
+      item.dividends = Number(item.dividends || 0) + d;
+      save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تمت إضافة التوزيعات":"Dividend added");
     };
   }
 
-  // Edit Fundamentals Modal
-  let editingTicker = null;
   function openEditModal(s) {
     editingTicker = s.ticker;
-    document.getElementById("edit-title").textContent = `${isAr() ? "تعديل الأساسي:" : "Edit:"} ${s.ticker}`;
-    const labels = { pe: "P/E (x)", pb: "P/B (x)", roe: "ROE (%)", de: "D/E", netMargin: isAr() ? "هامش صافي %" : "Net Margin %", divYield: isAr() ? "توزيعات %" : "Div Yield %", netIncomeGrowth: isAr() ? "نمو الأرباح %" : "NI Growth %", revGrowth: isAr() ? "نمو الإيراد %" : "Rev Growth %" };
-    document.getElementById("edit-fields").innerHTML = C.FUND_KEYS.map((k) => `<label class="flex flex-col gap-1"><span class="text-[var(--muted-foreground)]">${labels[k]}</span><input name="${k}" type="number" step="0.01" value="${s[k] ?? ""}" class="px-2 py-1.5 rounded-lg border font-mono"/></label>`).join("");
+    const ov = overrides[s.ticker] || {};
+    document.getElementById("edit-title").textContent = `${isAr()?"تعديل بيانات":"Edit"} ${s.ticker}`;
+    const fields = [["pe","P/E"],["pb","P/B"],["roe","ROE (%)"],["de","D/E"],["netMargin","Net Margin (%)"],["divYield","Div Yield (%)"],["netIncomeGrowth","Profit Growth (%)"],["revGrowth","Rev Growth (%)"]];
+    document.getElementById("edit-fields").innerHTML = fields.map(([k, l]) => `<label class="ctrl-lbl"><span>${l}</span><input name="${k}" type="number" step="0.01" value="${ov[k] ?? (s[k] ?? "")}" class="font-mono"/></label>`).join("");
     document.getElementById("modal-edit").classList.remove("hidden");
   }
 
-  // Fees Modal
+  function updateFeePreview() {
+    const tmp = {
+      thndrTrader: document.getElementById("fee-trader").checked,
+      isT0: document.getElementById("fee-t0").checked,
+      fixedFee: parseFloat(document.getElementById("fee-fixed").value) || 0,
+      varFeePct: parseFloat(document.getElementById("fee-var").value) || 0,
+      egxPct: parseFloat(document.getElementById("fee-egx").value) || 0,
+      mcdrPct: parseFloat(document.getElementById("fee-mcdr").value) || 0,
+      fraPct: parseFloat(document.getElementById("fee-fra").value) || 0,
+      riskInsPct: parseFloat(document.getElementById("fee-risk").value) || 0,
+      stampT1Pct: parseFloat(document.getElementById("fee-stamp-t1").value) || 0,
+      stampT0Pct: parseFloat(document.getElementById("fee-stamp-t0").value) || 0,
+    };
+    const ex = C.calcThndrFee(5000, tmp);
+    document.getElementById("fee-preview-box").innerHTML = isAr()
+      ? `مثال شراء <strong>5,000 ج.م</strong>: الرسوم = <strong class="font-mono ltr">${ex.total.toFixed(2)} ج.م</strong>`
+      : `5,000 EGP buy example: fees = <strong class="font-mono ltr">${ex.total.toFixed(2)} EGP</strong>`;
+  }
+
   function openFeesModal() {
     document.getElementById("fee-trader").checked = !!fees.thndrTrader;
     document.getElementById("fee-t0").checked = !!fees.isT0;
@@ -858,55 +1368,23 @@
     updateFeePreview();
     document.getElementById("modal-fees").classList.remove("hidden");
   }
-  const readFees = () => ({
-    thndrTrader: document.getElementById("fee-trader").checked,
-    isT0: document.getElementById("fee-t0").checked,
-    fixedFee: parseFloat(document.getElementById("fee-fixed").value) || 0,
-    varFeePct: parseFloat(document.getElementById("fee-var").value) || 0,
-    egxPct: parseFloat(document.getElementById("fee-egx").value) || 0,
-    mcdrPct: parseFloat(document.getElementById("fee-mcdr").value) || 0,
-    fraPct: parseFloat(document.getElementById("fee-fra").value) || 0,
-    riskInsPct: parseFloat(document.getElementById("fee-risk").value) || 0,
-    stampT1Pct: parseFloat(document.getElementById("fee-stamp-t1").value) || 0,
-    stampT0Pct: parseFloat(document.getElementById("fee-stamp-t0").value) || 0,
-  });
-  function updateFeePreview() {
-    const ex = C.calcThndrFee(5000, readFees());
-    document.getElementById("fee-preview-box").innerHTML = isAr()
-      ? `مثال شراء <strong>5,000 ج.م</strong>: الرسوم = <strong class="font-mono text-[var(--primary)]">${ex.total.toFixed(2)} ج.م</strong>`
-      : `Example <strong>5,000 EGP</strong> buy: total fees = <strong class="font-mono text-[var(--primary)]">${ex.total.toFixed(2)} EGP</strong>`;
-  }
 
-  // Telegram Profile Builder
   function updateTelegramProfilePreview() {
-    const el = document.getElementById("tg-profile-preview");
-    const wlInp = document.getElementById("inp-tg-watchlist");
-    if (!el) return;
-    const wl = ((wlInp && wlInp.value) || localStorage.getItem(LS.watchlist) || "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean);
-    const prof = {
-      horizon: state.horizon,
-      wFund: state.wFund,
-      universe: state.universe,
-      shariahOnly: state.shariahOnly,
-      minLiqM: state.minLiqM,
-      maxPerSector: state.onePerSector ? 1 : 0,
-      tbillRate: state.tbillRate,
-      watchlist: wl,
-    };
-    el.textContent = JSON.stringify(prof, null, 2);
+    const wl = (localStorage.getItem(LS.watchlist) || "").split(",").map(x => x.trim().toUpperCase()).filter(Boolean);
+    document.getElementById("tg-profile-preview").textContent = JSON.stringify({
+      horizon: state.horizon, wFund: state.wFund, universe: state.universe,
+      shariahOnly: state.shariahOnly, minLiqM: state.minLiqM, maxPerSector: state.onePerSector ? 1 : 0,
+      tbillRate: state.tbillRate, watchlist: wl,
+    }, null, 2);
   }
 
-  // Direct Live Refresh (TradingView EGX + Live USD/EGP) + GitHub Pages fallback
+  // ================= LIVE TRADINGVIEW SYNC + AUTO-REFRESH =================
   const TV_COLS = [
-    "name","description","currency","close","open","high","low","change","volume","Value.Traded",
-    "average_volume_10d_calc","average_volume_30d_calc","market_cap_basic","sector","industry",
-    "price_earnings_ttm","price_book_fq","return_on_equity_fq","return_on_assets_fq",
-    "debt_to_equity_fq","current_ratio_fq","net_margin_ttm","gross_margin_ttm",
-    "dividends_yield_current","earnings_per_share_basic_ttm","net_income_yoy_growth_ttm",
-    "total_revenue_yoy_growth_ttm","price_52_week_high","price_52_week_low",
-    "Perf.W","Perf.1M","Perf.3M","Perf.YTD","RSI","MACD.macd","MACD.signal",
-    "SMA20","SMA50","SMA200","BB.lower","BB.upper","ATR","ADX",
-    "Pivot.M.Classic.Middle","Pivot.M.Classic.S1","Pivot.M.Classic.S2","Pivot.M.Classic.R1","Pivot.M.Classic.R2",
+    "close","open","high","low","change","volume","Value.Traded","average_volume_30d_calc","average_volume_10d_calc",
+    "price_earnings_ttm","price_book_fq","return_on_equity_fq","debt_to_equity_fq","net_margin_ttm","dividends_yield_current",
+    "net_income_yoy_growth_ttm","total_revenue_yoy_growth_ttm","price_52_week_high","price_52_week_low",
+    "Perf.W","Perf.1M","Perf.3M","Perf.YTD","RSI","MACD.macd","MACD.signal","SMA20","SMA50","SMA200",
+    "BB.lower","BB.upper","ATR","ADX","Pivot.M.Classic.Middle","Pivot.M.Classic.S1","Pivot.M.Classic.S2","Pivot.M.Classic.R1","Pivot.M.Classic.R2",
     "Recommend.All","Volatility.D"
   ];
   const rNum = (v, d = 4) => (v === null || v === undefined || typeof v === "boolean" || !Number.isFinite(Number(v))) ? null : Number(Number(v).toFixed(d));
@@ -922,7 +1400,7 @@
       }),
       fetch("https://scanner.tradingview.com/forex/scan", {
         method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body: JSON.stringify({ symbols: { tickers: ["FX_IDC:USDEGP"], query: { types: [] } }, columns: ["close", "change", "Perf.1M", "Perf.YTD"] }),
+        body: JSON.stringify({ symbols: { tickers: ["FX_IDC:USDEGP"], query: { types: [] } }, columns: ["close","change","Perf.1M","Perf.YTD"] }),
       }).catch(() => null),
     ]);
     if (!eqRes.ok) throw new Error(`HTTP ${eqRes.status}`);
@@ -934,10 +1412,9 @@
       const fxj = C.sanitize(await fxRes.json());
       if (fxj.data && fxj.data[0]) {
         const fd = fxj.data[0].d;
-        macro = { ...macro, usdEgp: { pair: "USD/EGP", rate: rNum(fd[0], 2), change: rNum(fd[1], 2), perf1M: rNum(fd[2], 2), perfYTD: rNum(fd[3], 2) } };
+        macro = { ...macro, usdEgp: { pair: "USD/EGP", rate: rNum(fd[0],2), change: rNum(fd[1],2), perf1M: rNum(fd[2],2), perfYTD: rNum(fd[3],2) } };
       }
     }
-
     let benchmark = snapshot.benchmark;
     const stocks = [];
     for (const row of payload.data) {
@@ -946,30 +1423,30 @@
       const close = rNum(d.close, 3);
       if (!close || close <= 0) continue;
       if (sym === "EGX30") {
-        const sma20 = rNum(d.SMA20, 2), sma50 = rNum(d.SMA50, 2), sma200 = rNum(d.SMA200, 2);
-        const rsi = rNum(d.RSI, 2), macd = rNum(d["MACD.macd"], 2), macdSignal = rNum(d["MACD.signal"], 2);
+        const sma20 = rNum(d.SMA20,2), sma50 = rNum(d.SMA50,2), sma200 = rNum(d.SMA200,2);
+        const rsi = rNum(d.RSI,2), macd = rNum(d["MACD.macd"],2), macdSignal = rNum(d["MACD.signal"],2);
         const reg = C.getRegimeInfo({ close, sma20, sma50, sma200, rsi, macd, macdSignal });
-        benchmark = { symbol: "EGX30", close, change: rNum(d.change, 2), volume: rNum(d.volume, 0), sma20, sma50, sma200, rsi, macd, macdSignal, atr: rNum(d.ATR, 2), adx: rNum(d.ADX, 2), perf1M: rNum(d["Perf.1M"], 2), perf3M: rNum(d["Perf.3M"], 2), perfYTD: rNum(d["Perf.YTD"], 2), recommendAll: rNum(d["Recommend.All"], 3), regime: reg.regime, regimeScore: reg.score };
+        benchmark = { symbol: "EGX30", close, change: rNum(d.change,2), volume: rNum(d.volume,0), sma20, sma50, sma200, rsi, macd, macdSignal, atr: rNum(d.ATR,2), adx: rNum(d.ADX,2), perf1M: rNum(d["Perf.1M"],2), perf3M: rNum(d["Perf.3M"],2), perfYTD: rNum(d["Perf.YTD"],2), recommendAll: rNum(d["Recommend.All"],3), regime: reg.regime, regimeScore: reg.score };
         continue;
       }
       const base = byTk[sym] || { ticker: sym, indices: [], shariah: false, fxExposure: "domestic" };
       const avgVol30 = d.average_volume_30d_calc || d.average_volume_10d_calc || base.avgVol30 || 0;
       stocks.push({
         ...base, ticker: sym, close,
-        open: rNum(d.open, 3), high: rNum(d.high, 3), low: rNum(d.low, 3), change: rNum(d.change, 2),
-        volume: rNum(d.volume, 0), valueTraded: rNum(d["Value.Traded"], 0),
-        avgVol30: rNum(avgVol30, 0), avgVal30: avgVol30 ? Math.round(avgVol30 * close) : base.avgVal30,
-        pe: rNum(d.price_earnings_ttm, 2), pb: rNum(d.price_book_fq, 2), roe: rNum(d.return_on_equity_fq, 2),
-        de: rNum(d.debt_to_equity_fq, 2), netMargin: rNum(d.net_margin_ttm, 2), divYield: rNum(d.dividends_yield_current, 2),
-        netIncomeGrowth: rNum(d.net_income_yoy_growth_ttm, 2), revGrowth: rNum(d.total_revenue_yoy_growth_ttm, 2),
-        high52: rNum(d.price_52_week_high, 3), low52: rNum(d.price_52_week_low, 3),
-        perfW: rNum(d["Perf.W"], 2), perf1M: rNum(d["Perf.1M"], 2), perf3M: rNum(d["Perf.3M"], 2), perfYTD: rNum(d["Perf.YTD"], 2),
-        rsi: rNum(d.RSI, 2), macd: rNum(d["MACD.macd"], 4), macdSignal: rNum(d["MACD.signal"], 4),
-        sma20: rNum(d.SMA20, 3), sma50: rNum(d.SMA50, 3), sma200: rNum(d.SMA200, 3),
-        bbLower: rNum(d["BB.lower"], 3), bbUpper: rNum(d["BB.upper"], 3), atr: rNum(d.ATR, 3), adx: rNum(d.ADX, 2),
-        pivotP: rNum(d["Pivot.M.Classic.Middle"], 3), pivotS1: rNum(d["Pivot.M.Classic.S1"], 3), pivotS2: rNum(d["Pivot.M.Classic.S2"], 3),
-        pivotR1: rNum(d["Pivot.M.Classic.R1"], 3), pivotR2: rNum(d["Pivot.M.Classic.R2"], 3),
-        tvRecAll: rNum(d["Recommend.All"], 3), volatilityD: rNum(d["Volatility.D"], 2),
+        open: rNum(d.open,3), high: rNum(d.high,3), low: rNum(d.low,3), change: rNum(d.change,2),
+        volume: rNum(d.volume,0), valueTraded: rNum(d["Value.Traded"],0),
+        avgVol30: rNum(avgVol30,0), avgVal30: avgVol30 ? Math.round(avgVol30 * close) : base.avgVal30,
+        pe: rNum(d.price_earnings_ttm,2), pb: rNum(d.price_book_fq,2), roe: rNum(d.return_on_equity_fq,2),
+        de: rNum(d.debt_to_equity_fq,2), netMargin: rNum(d.net_margin_ttm,2), divYield: rNum(d.dividends_yield_current,2),
+        netIncomeGrowth: rNum(d.net_income_yoy_growth_ttm,2), revGrowth: rNum(d.total_revenue_yoy_growth_ttm,2),
+        high52: rNum(d.price_52_week_high,3), low52: rNum(d.price_52_week_low,3),
+        perfW: rNum(d["Perf.W"],2), perf1M: rNum(d["Perf.1M"],2), perf3M: rNum(d["Perf.3M"],2), perfYTD: rNum(d["Perf.YTD"],2),
+        rsi: rNum(d.RSI,2), macd: rNum(d["MACD.macd"],4), macdSignal: rNum(d["MACD.signal"],4),
+        sma20: rNum(d.SMA20,3), sma50: rNum(d.SMA50,3), sma200: rNum(d.SMA200,3),
+        bbLower: rNum(d["BB.lower"],3), bbUpper: rNum(d["BB.upper"],3), atr: rNum(d.ATR,3), adx: rNum(d.ADX,2),
+        pivotP: rNum(d["Pivot.M.Classic.Middle"],3), pivotS1: rNum(d["Pivot.M.Classic.S1"],3), pivotS2: rNum(d["Pivot.M.Classic.S2"],3),
+        pivotR1: rNum(d["Pivot.M.Classic.R1"],3), pivotR2: rNum(d["Pivot.M.Classic.R2"],3),
+        tvRecAll: rNum(d["Recommend.All"],3), volatilityD: rNum(d["Volatility.D"],2),
       });
     }
     const b1m = benchmark?.perf1M, b3m = benchmark?.perf3M;
@@ -988,14 +1465,11 @@
     if (ageMin <= 60) return false;
     try {
       const cairoDate = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
-      const dow = cairoDate.getDay(); // 0=Sun..4=Thu, 5=Fri, 6=Sat
-      const hr = cairoDate.getHours();
+      const dow = cairoDate.getDay(), hr = cairoDate.getHours();
       if (dow <= 4 && hr >= 10 && snap.dateCairo !== todayIso()) return true;
       if (dow <= 4 && hr >= 10 && hr <= 15) return true;
       if (dow <= 4 && ageMin > 60 * 24) return true;
-    } catch {
-      return ageMin > 60 * 12;
-    }
+    } catch { return ageMin > 60 * 12; }
     return false;
   }
 
@@ -1004,17 +1478,10 @@
     const icon = document.getElementById("sync-icon");
     const lbl = document.getElementById("sync-lbl");
     const statusEl = document.getElementById("remote-sync-status");
-    if (manual && btn) {
-      btn.disabled = true; btn.classList.add("opacity-70");
-      icon.textContent = "⏳"; lbl.textContent = isAr() ? "جاري..." : "...";
-    }
-    const restore = () => {
-      if (btn) { btn.disabled = false; btn.classList.remove("opacity-70"); }
-      icon.textContent = "🔄"; lbl.textContent = isAr() ? "تحديث" : "Refresh";
-    };
+    if (manual && btn) { btn.disabled = true; icon.textContent = "⏳"; lbl.textContent = isAr()?"جاري...":"..."; }
+    const restore = () => { if (btn) btn.disabled = false; icon.textContent = "🔄"; lbl.textContent = I18N[state.lang].btnSync; };
 
-    const base = getRemoteBase();
-    const bust = `?t=${Date.now()}`;
+    const base = getRemoteBase(), bust = `?t=${Date.now()}`;
     const repP = base ? fetch(`${base}data/latest_report.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
     const trkP = base ? fetch(`${base}data/track_record.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
 
@@ -1030,11 +1497,10 @@
         if (statusEl) statusEl.textContent = `✅ ${snapshot.generatedAt} • ${egx}`;
         showToast(isAr() ? `✅ تحديث مباشر (${snapshot.count} سهم) • ${egx}` : `✅ Live (${snapshot.count}) • ${egx}`);
         done = true;
-      } catch (e) {
-        showToast(isAr() ? "تعذر الاتصال بـ TradingView — جاري تحميل آخر لقطة محفوظة" : "TradingView unavailable — loading saved snapshot");
+      } catch {
+        showToast(isAr() ? "تعذر الاتصال بـ TradingView — جاري تحميل آخر لقطة" : "TradingView unavailable — loading saved snapshot");
       }
     }
-
     if (!done && base) {
       try {
         const [sr, rep, trk] = await Promise.all([fetch(`${base}data/latest.json${bust}`, { cache: "no-store" }), repP, trkP]);
@@ -1052,8 +1518,6 @@
         if (statusEl) statusEl.textContent = isAr() ? "وضع عدم الاتصال (النسخة المحفوظة)" : "Offline mode";
       }
     }
-
-    // Auto-refresh directly from TradingView when GitHub Pages snapshot is stale on a trading day
     if (!manual && !done && shouldAutoFetchLive(snapshot)) {
       try {
         if (icon) icon.textContent = "⏳";
@@ -1061,96 +1525,140 @@
         snapshot = live; save(LS.customSnap, snapshot);
         renderAll();
         const egx = snapshot.benchmark ? `EGX30: ${fmt(snapshot.benchmark.close, 1)}` : "";
-        if (statusEl) statusEl.textContent = `✅ ${isAr() ? "تحديث تلقائي مباشر" : "Auto-live"} • ${snapshot.generatedAt} • ${egx}`;
+        if (statusEl) statusEl.textContent = `✅ ${isAr()?"تحديث تلقائي مباشر":"Auto-live"} • ${snapshot.generatedAt} • ${egx}`;
         showToast(isAr() ? `🔄 تم تحديث أسعار اليوم تلقائياً • ${egx}` : `🔄 Auto-synced live prices • ${egx}`);
-      } catch {
-        // Keep cached snapshot quietly if offline
-      }
+      } catch {}
     }
     restore();
   }
 
-  // Backup / Restore & CSV
+  // Backup / Export / CSV Import
   function exportBackup() {
-    const bundle = { version: 2, exportedAt: new Date().toISOString(), state, fees, overrides, journal, tgWatchlist: localStorage.getItem(LS.watchlist) || "" };
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+    const bundle = { version: 3, exportedAt: new Date().toISOString(), state, fees, overrides, journal, tgWatchlist: localStorage.getItem(LS.watchlist) || "" };
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `egx_analyzer_backup_${todayIso()}.json`;
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" }));
+    a.download = `egx_phoenix_backup_${todayIso()}.json`;
     a.click(); URL.revokeObjectURL(a.href);
     showToast(isAr() ? "تم تحميل النسخة الاحتياطية بنجاح" : "Backup downloaded");
   }
 
-  // CSV import: updates matching tickers only, never replaces the whole market list
   function importCSV(text) {
-    const cells = (line) => [...line.matchAll(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)].map((m) => C.sanitize(m[1].replace(/^"|"$/g, "").replace(/""/g, '"').trim()));
-    const [head, ...lines] = text.split(/\r?\n/).filter((l) => l.trim()).map(cells);
-    const tkIdx = head ? head.indexOf("ticker") : -1;
-    if (tkIdx === -1) {
-      document.getElementById("import-status").textContent = "❌ missing 'ticker' column";
-      return;
-    }
-    const byTk = new Map((snapshot.stocks || []).map((s) => [s.ticker, s]));
-    let n = 0;
-    lines.forEach((row) => {
-      const s = byTk.get(row[tkIdx]);
-      if (!s) return;
-      ["close", "pe", "pb", "roe", "de", "netMargin", "divYield", "rsi"].forEach((k) => {
-        const idx = head.indexOf(k);
-        if (idx === -1) return;
-        const v = row[idx];
-        if (v !== undefined && v !== "" && Number.isFinite(Number(v)) && (k !== "close" || Number(v) > 0)) s[k] = Number(v);
+    const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim());
+    if (lines.length < 2) throw new Error("CSV فارغ");
+    const hdr = lines[0].split(",").map(h => h.trim().replace(/^"|"$/g, ""));
+    const tIdx = hdr.indexOf("ticker");
+    if (tIdx < 0) throw new Error("Missing ticker column");
+    const allowed = ["pe","pb","roe","de","netMargin","divYield","netIncomeGrowth","revGrowth","close"];
+    let updated = 0;
+    lines.slice(1).forEach((ln) => {
+      const cols = ln.split(",").map(c => c.trim().replace(/^"|"$/g, ""));
+      const tk = (cols[tIdx] || "").toUpperCase();
+      if (!tk) return;
+      const obj = { ...(overrides[tk] || {}) };
+      let any = false;
+      allowed.forEach((k) => {
+        const i = hdr.indexOf(k);
+        if (i >= 0 && cols[i] !== "" && !Number.isNaN(Number(cols[i]))) { obj[k] = Number(cols[i]); any = true; }
       });
-      n++;
+      if (any) { overrides[tk] = obj; updated++; }
     });
-    if (n) { save(LS.customSnap, snapshot); renderAll(); }
-    document.getElementById("import-status").textContent = n ? `✅ ${n} stocks updated` : "❌ no matching tickers";
+    save(LS.overrides, overrides); renderAll();
+    document.getElementById("import-status").textContent = `✅ ${isAr()?"تم تحديث":"Updated"} ${updated} ${isAr()?"سهم":"stocks"}`;
   }
 
   function exportCSV(rows) {
     const hdr = ["ticker","nameAr","nameEn","sector","shariah","fxExposure","close","change","avgVal30","pe","pb","roe","de","netMargin","divYield","rsi","rs1M","fundScore","techScore","totalScore","entryLow","entryHigh","stopLoss","tp1","tp2","shares","orderVal","buyFee"];
     const out = [hdr.join(",")];
-    rows.forEach((s) => out.push(hdr.map((k) => {
-      const v = k === "sector" ? sectorLabel(s.sectorKey) : s[k];
-      if (v == null) return "";
-      const str = typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(3)) : String(v).replace(/"/g, '""');
-      return str.includes(",") || str.includes('"') ? `"${str}"` : str;
-    }).join(",")));
-    const blob = new Blob(["\uFEFF" + out.join("\n")], { type: "text/csv;charset=utf-8;" });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-    a.download = `egx_analysis_${todayIso()}.csv`; a.click(); URL.revokeObjectURL(a.href);
+    rows.forEach((r) => out.push(hdr.map((k) => `"${String(r[k] ?? "").replace(/"/g, '""')}"`).join(",")));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + out.join("\n")], { type: "text/csv;charset=utf-8;" }));
+    a.download = `egx_phoenix_${todayIso()}.csv`; a.click(); URL.revokeObjectURL(a.href);
   }
 
-  // Master Render
-  let lastResult = { all: [], eligible: [], top5: [] };
   function renderAll() {
-    applyLang();
-    lastResult = computeAll();
-    syncControls(lastResult.all);
-    renderHeaderMeta();
-    renderRegimeAndMacro();
-    renderTop5(lastResult.all, lastResult.eligible, lastResult.top5);
-    renderReportAndTrack();
-    renderScreener(lastResult.all, lastResult.eligible);
-    renderCharts(lastResult.eligible, lastResult.top5);
-    const map = {}; lastResult.all.forEach((s) => { map[s.ticker] = s; });
-    renderPortfolio(map);
+    applyI18n();
+    populateSectorDropdown();
+    computeAll();
+    syncControlsUI();
+    renderHome();
+    if (state.tab === "top5") renderTop5();
+    if (state.tab === "heatmap") renderHeatmap();
+    if (state.tab === "screener") renderScreener();
+    if (state.tab === "charts") renderChartsWorkspace();
+    if (state.tab === "report") renderReportAndTrack();
+    if (state.tab === "journal") renderPortfolio();
+    if (state.tab === "data") updateTelegramProfilePreview();
     save(LS.state, state);
   }
 
-  // Events
+  // ================= EVENT WIRING =================
+  function switchTab(t) {
+    state.tab = t;
+    renderAll();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  document.addEventListener("click", (e) => {
+    const tabBtn = e.target.closest("[data-tab]");
+    if (tabBtn && !tabBtn.closest("#modal-detail")) { switchTab(tabBtn.dataset.tab); return; }
+
+    const jp = e.target.closest("[data-jump-preset]");
+    if (jp) { state.scrPreset = jp.dataset.jumpPreset; state.showOnlyEligible = false; document.getElementById("chk-show-filtered").checked = false; document.querySelectorAll("#scr-presets .chip-btn").forEach(b=>b.classList.toggle("active",b.dataset.preset===state.scrPreset)); switchTab("screener"); return; }
+
+    const js = e.target.closest("[data-jump-sector]");
+    if (js) { state.sector = js.dataset.jumpSector; state.showOnlyEligible = false; document.getElementById("chk-show-filtered").checked = false; switchTab("screener"); return; }
+
+    const showB = e.target.closest("#show-tabs .show-tab");
+    if (showB) { renderShowcase(showB.dataset.show); return; }
+
+    const oc = e.target.closest("[data-open-chart]");
+    if (oc) { document.getElementById("modal-detail").classList.add("hidden"); state.chartSym = oc.dataset.openChart; switchTab("charts"); return; }
+
+    const act = e.target.closest("[data-act]");
+    if (act) {
+      const s = lastResult.allMap[act.dataset.ticker];
+      if (!s) return;
+      if (act.dataset.act === "detail") openDetailModal(s);
+      else if (act.dataset.act === "edit") { document.getElementById("modal-detail").classList.add("hidden"); openEditModal(s); }
+      else if (act.dataset.act === "paper") {
+        if (s.shares <= 0) return showToast(isAr() ? "الكمية صفر — عدّل رأس المال" : "Qty is 0");
+        journal.unshift({ id: Date.now() + "-" + s.ticker, ticker: s.ticker, date: todayIso(), mode: "paper", shares: s.shares, entryPrice: Number(s.entryMid.toFixed(2)), lots: [{ shares: s.shares, price: Number(s.entryMid.toFixed(2)), date: todayIso() }], sells: [], dividends: 0, sl: Number(s.stopLoss.toFixed(2)), tp1: Number(s.tp1.toFixed(2)), tp2: Number(s.tp2.toFixed(2)) });
+        save(LS.journal, journal); renderAll();
+        showToast(isAr() ? `أُضيف ${s.ticker} لمحفظتك` : `Added ${s.ticker}`);
+      }
+      return;
+    }
+
+    const ja = e.target.closest("[data-jact]");
+    if (ja) {
+      if (ja.dataset.jact === "manage") openTradeModal(ja.dataset.id);
+      else if (ja.dataset.jact === "del") { journal = journal.filter((x) => x.id !== ja.dataset.id); save(LS.journal, journal); renderAll(); }
+      return;
+    }
+
+    const sh = e.target.closest("th[data-sort]");
+    if (sh) {
+      const k = sh.dataset.sort;
+      if (state.sortKey === k) state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+      else { state.sortKey = k; state.sortDir = k === "ticker" ? "asc" : "desc"; }
+      renderScreener();
+    }
+  });
+
+  // Top & Home controls
   document.getElementById("btn-lang").onclick = () => { state.lang = isAr() ? "en" : "ar"; renderAll(); };
-  document.getElementById("btn-toggle-ctrl").onclick = () => {
-    const p = document.getElementById("controls-panel");
-    p.classList.toggle("hidden");
-  };
-  document.getElementById("btn-mob-fees").onclick = openFeesModal;
+  document.getElementById("btn-sync-now").onclick = () => syncLiveData(true);
   document.getElementById("btn-open-fees").onclick = openFeesModal;
+  document.getElementById("btn-mob-fees").onclick = openFeesModal;
+  document.getElementById("btn-flow-toggle").onclick = () => { state.flowPaused = !state.flowPaused; renderMoneyFlow(lastSession.flow); };
+  document.getElementById("c7-prev").onclick = () => document.getElementById("home-c7").scrollBy({ left: isAr()?260:-260, behavior: "smooth" });
+  document.getElementById("c7-next").onclick = () => document.getElementById("home-c7").scrollBy({ left: isAr()?-260:260, behavior: "smooth" });
+
+  // Top 5 controls
+  document.getElementById("btn-toggle-ctrl").onclick = () => document.getElementById("controls-panel").classList.toggle("ctrl-panel-mob-hidden");
+  document.getElementById("btn-reset-filters").onclick = () => { state = { ...DEFAULT_STATE, lang: state.lang, tab: state.tab }; renderAll(); };
   document.getElementById("btn-export-csv").onclick = () => exportCSV(lastResult.eligible);
   document.getElementById("btn-print").onclick = () => window.print();
-  document.getElementById("btn-sync-now").onclick = () => syncLiveData(true);
-  document.getElementById("btn-reset-filters").onclick = () => { state = { ...DEFAULT_STATE, lang: state.lang, tab: state.tab }; renderAll(); };
-
   document.getElementById("inp-capital").oninput = (e) => { const v = parseFloat(e.target.value); if (v >= 100) { state.capital = v; renderAll(); } };
   document.getElementById("inp-risk").oninput = (e) => { state.riskPct = parseFloat(e.target.value); renderAll(); };
   document.getElementById("inp-maxpos").oninput = (e) => { state.maxPosPct = parseInt(e.target.value, 10); renderAll(); };
@@ -1160,138 +1668,134 @@
   document.getElementById("sel-universe").onchange = (e) => { state.universe = e.target.value; renderAll(); };
   document.getElementById("sel-sector").onchange = (e) => { state.sector = e.target.value; renderAll(); };
   document.getElementById("sel-fx").onchange = (e) => { state.fx = e.target.value; renderAll(); };
-  document.getElementById("chk-show-filtered").onchange = (e) => { state.showFiltered = e.target.checked; renderScreener(lastResult.all, lastResult.eligible); };
-  document.getElementById("inp-search").oninput = (e) => { state.search = e.target.value; renderScreener(lastResult.all, lastResult.eligible); };
-
-  document.querySelectorAll(".horizon-btn").forEach((b) => {
-    b.onclick = () => { state.horizon = b.dataset.horizon; state.wFund = state.horizon === "short" ? 30 : state.horizon === "long" ? 75 : 50; renderAll(); };
-  });
-  ["tog-shariah:shariahOnly", "tog-mincov:minCov50", "tog-egponly:egpOnly", "tog-regime:applyRegime", "tog-one-per-sec:onePerSector"].forEach((pair) => {
-    const [id, key] = pair.split(":");
-    document.getElementById(id).onclick = () => { state[key] = !state[key]; renderAll(); };
-  });
-  document.querySelectorAll(".tab-btn, .btab-btn").forEach((b) => {
-    b.onclick = () => { state.tab = b.dataset.tab; renderAll(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  document.querySelectorAll("[data-horizon]").forEach((b) => { b.onclick = () => { state.horizon = b.dataset.horizon; state.wFund = state.horizon==="short"?30:state.horizon==="long"?75:50; renderAll(); }; });
+  [["tog-shariah","shariahOnly"],["tog-mincov","minCov50"],["tog-egponly","egpOnly"],["tog-regime","applyRegime"],["tog-one-per-sec","onePerSector"]].forEach(([id, k]) => {
+    document.getElementById(id).onclick = () => { state[k] = !state[k]; renderAll(); };
   });
 
-  document.body.addEventListener("click", (e) => {
-    const th = e.target.closest("th[data-sort]");
-    if (th) {
-      const col = th.dataset.sort;
-      state.sortDir = state.sortCol === col ? (state.sortDir === "asc" ? "desc" : "asc") : (col === "ticker" || col === "nameAr" ? "asc" : "desc");
-      state.sortCol = col; renderScreener(lastResult.all, lastResult.eligible); save(LS.state, state); return;
-    }
-    const act = e.target.closest("[data-act]");
-    if (act) {
-      const s = lastResult.all.find((x) => x.ticker === act.dataset.ticker);
-      if (!s) return;
-      if (act.dataset.act === "detail") openDetailModal(s);
-      else if (act.dataset.act === "edit") { document.getElementById("modal-detail").classList.add("hidden"); openEditModal(s); }
-      else if (act.dataset.act === "paper") {
-        if (s.shares <= 0) { showToast(isAr() ? "الكمية صفر — عدّل رأس المال" : "Qty is 0"); return; }
-        journal.unshift({ id: Date.now() + "-" + s.ticker, ticker: s.ticker, date: todayIso(), mode: "paper", shares: s.shares, entryPrice: Number(s.entryMid.toFixed(2)), lots: [{ shares: s.shares, price: Number(s.entryMid.toFixed(2)), date: todayIso() }], sells: [], dividends: 0, sl: Number(s.stopLoss.toFixed(2)), tp1: Number(s.tp1.toFixed(2)), tp2: Number(s.tp2.toFixed(2)) });
-        save(LS.journal, journal); renderAll();
-        showToast(isAr() ? `أُضيف ${s.ticker} لمحفظتك` : `Added ${s.ticker}`);
-      }
-      return;
-    }
-    const ja = e.target.closest("[data-jact]");
-    if (ja) {
-      if (ja.dataset.jact === "manage") openTradeModal(ja.dataset.id);
-      else if (ja.dataset.jact === "del" && confirm(isAr() ? "حذف الصفقة نهائياً؟" : "Delete this trade?")) { journal = journal.filter((x) => x.id !== ja.dataset.id); save(LS.journal, journal); renderAll(); }
-    }
-  });
+  // Heatmap controls
+  document.querySelectorAll("#hm-filters [data-hm]").forEach((b) => { b.onclick = () => { state.hmFilter = b.dataset.hm; document.querySelectorAll("#hm-filters [data-hm]").forEach(x=>x.classList.toggle("active",x===b)); renderHeatmap(); }; });
+  document.getElementById("hm-tog-sector").onclick = (e) => { state.hmBySector = !state.hmBySector; e.currentTarget.classList.toggle("active", state.hmBySector); renderHeatmap(); };
+  document.getElementById("hm-search").oninput = (e) => { state.hmSearch = e.target.value; renderHeatmap(); };
 
-  // Modals close
-  ["detail", "trade", "edit", "fees"].forEach((name) => {
-    const close = () => document.getElementById(`modal-${name}`).classList.add("hidden");
-    const btn = document.getElementById(`btn-close-${name}`);
-    if (btn) btn.onclick = close;
-    document.getElementById(`modal-${name}`).onclick = (e) => { if (e.target.id === `modal-${name}`) close(); };
-  });
+  // Screener controls
+  document.getElementById("inp-search").oninput = (e) => { state.search = e.target.value; renderScreener(); };
+  document.getElementById("chk-show-filtered").onchange = (e) => { state.showOnlyEligible = e.target.checked; renderScreener(); };
+  document.querySelectorAll("#scr-presets [data-preset]").forEach((b) => { b.onclick = () => { state.scrPreset = b.dataset.preset; document.querySelectorAll("#scr-presets [data-preset]").forEach(x=>x.classList.toggle("active",x===b)); renderScreener(); }; });
+
+  // Chart workspace controls
+  document.getElementById("chart-sym-select").onchange = (e) => { state.chartSym = e.target.value; renderChartsWorkspace(); };
+  document.querySelectorAll("#chart-quick-chips [data-csym]").forEach((b) => { b.onclick = () => { state.chartSym = b.dataset.csym; renderChartsWorkspace(); }; });
+  document.querySelectorAll("#chart-tf-btns [data-tf]").forEach((b) => { b.onclick = () => { state.chartTf = b.dataset.tf; renderChartsWorkspace(); }; });
+
+  // Modals close & submit
+  document.getElementById("btn-close-detail").onclick = () => document.getElementById("modal-detail").classList.add("hidden");
+  document.getElementById("btn-close-trade").onclick = () => document.getElementById("modal-trade").classList.add("hidden");
+  document.getElementById("btn-close-edit").onclick = () => document.getElementById("modal-edit").classList.add("hidden");
   document.getElementById("btn-cancel-edit").onclick = () => document.getElementById("modal-edit").classList.add("hidden");
+  document.getElementById("btn-close-fees").onclick = () => document.getElementById("modal-fees").classList.add("hidden");
+  ["modal-detail","modal-trade","modal-edit","modal-fees"].forEach((id) => {
+    document.getElementById(id).addEventListener("click", (e) => { if (e.target.id === id) e.target.classList.add("hidden"); });
+  });
 
   document.getElementById("edit-form").onsubmit = (e) => {
-    e.preventDefault();
-    if (!editingTicker) return;
-    const fd = new FormData(e.target), ov = {};
-    C.FUND_KEYS.forEach((k) => { const v = fd.get(k); if (v !== null && String(v).trim() !== "") { const n = parseFloat(v); if (!Number.isNaN(n)) ov[k] = n; } });
-    if (Object.keys(ov).length) overrides[editingTicker] = ov; else delete overrides[editingTicker];
-    save(LS.overrides, overrides);
-    document.getElementById("modal-edit").classList.add("hidden"); renderAll();
+    e.preventDefault(); if (!editingTicker) return;
+    const obj = {};
+    new FormData(e.target).forEach((v, k) => { if (v !== "" && !Number.isNaN(Number(v))) obj[k] = Number(v); });
+    if (Object.keys(obj).length) overrides[editingTicker] = obj; else delete overrides[editingTicker];
+    save(LS.overrides, overrides); document.getElementById("modal-edit").classList.add("hidden"); renderAll();
   };
-  document.getElementById("btn-clear-stock-override").onclick = () => { if (editingTicker) { delete overrides[editingTicker]; save(LS.overrides, overrides); document.getElementById("modal-edit").classList.add("hidden"); renderAll(); } };
+  document.getElementById("btn-clear-stock-override").onclick = () => { if (editingTicker) { delete overrides[editingTicker]; save(LS.overrides, overrides); } document.getElementById("modal-edit").classList.add("hidden"); renderAll(); };
 
-  ["fee-trader","fee-t0","fee-fixed","fee-var","fee-egx","fee-mcdr","fee-fra","fee-risk","fee-stamp-t1","fee-stamp-t0"].forEach((id) => { document.getElementById(id).oninput = updateFeePreview; });
+  ["fee-trader","fee-t0","fee-fixed","fee-var","fee-egx","fee-mcdr","fee-fra","fee-risk","fee-stamp-t1","fee-stamp-t0"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", updateFeePreview);
+    document.getElementById(id).addEventListener("change", updateFeePreview);
+  });
   document.getElementById("btn-reset-fees").onclick = () => { fees = { ...C.DEFAULT_FEES }; save(LS.fees, fees); openFeesModal(); renderAll(); };
-  document.getElementById("btn-save-fees").onclick = () => { fees = readFees(); save(LS.fees, fees); document.getElementById("modal-fees").classList.add("hidden"); renderAll(); };
+  document.getElementById("btn-save-fees").onclick = () => {
+    fees = {
+      thndrTrader: document.getElementById("fee-trader").checked,
+      isT0: document.getElementById("fee-t0").checked,
+      fixedFee: parseFloat(document.getElementById("fee-fixed").value) || 0,
+      varFeePct: parseFloat(document.getElementById("fee-var").value) || 0,
+      egxPct: parseFloat(document.getElementById("fee-egx").value) || 0,
+      mcdrPct: parseFloat(document.getElementById("fee-mcdr").value) || 0,
+      fraPct: parseFloat(document.getElementById("fee-fra").value) || 0,
+      riskInsPct: parseFloat(document.getElementById("fee-risk").value) || 0,
+      stampT1Pct: parseFloat(document.getElementById("fee-stamp-t1").value) || 0,
+      stampT0Pct: parseFloat(document.getElementById("fee-stamp-t0").value) || 0,
+    };
+    save(LS.fees, fees); document.getElementById("modal-fees").classList.add("hidden"); renderAll();
+  };
 
+  // Portfolio actions
   document.getElementById("btn-add-top5-journal").onclick = () => {
     lastResult.top5.forEach((s) => {
-      if (s.shares > 0 && !journal.some((j) => j.ticker === s.ticker && (!j.sells || j.sells.reduce((a, x) => a + x.shares, 0) < (j.lots ? j.lots.reduce((a, x) => a + x.shares, 0) : j.shares)))) {
-        journal.unshift({ id: Date.now() + "-" + s.ticker + Math.random().toString(36).slice(2, 5), ticker: s.ticker, date: todayIso(), mode: "paper", shares: s.shares, entryPrice: Number(s.entryMid.toFixed(2)), lots: [{ shares: s.shares, price: Number(s.entryMid.toFixed(2)), date: todayIso() }], sells: [], dividends: 0, sl: Number(s.stopLoss.toFixed(2)), tp1: Number(s.tp1.toFixed(2)), tp2: Number(s.tp2.toFixed(2)) });
+      if (s.shares > 0 && !journal.some((j) => j.ticker === s.ticker && C.computePortfolioItem(j, s.close, fees, todayIso()).status === "open")) {
+        journal.unshift({ id: Date.now() + "-" + s.ticker + Math.random().toString(36).slice(2,5), ticker: s.ticker, date: todayIso(), mode: "paper", shares: s.shares, entryPrice: Number(s.entryMid.toFixed(2)), lots: [{ shares: s.shares, price: Number(s.entryMid.toFixed(2)), date: todayIso() }], sells: [], dividends: 0, sl: Number(s.stopLoss.toFixed(2)), tp1: Number(s.tp1.toFixed(2)), tp2: Number(s.tp2.toFixed(2)) });
       }
     });
-    save(LS.journal, journal); renderAll();
+    save(LS.journal, journal); renderAll(); showToast(isAr() ? "تمت إضافة أفضل 5 أسهم لمحفظتك" : "Added Top 5");
   };
-  document.getElementById("btn-clear-journal").onclick = () => { if (!confirm(isAr() ? "مسح كل الصفقات؟ لا يمكن التراجع." : "Clear all trades?")) return; journal = []; save(LS.journal, journal); renderAll(); };
+  document.getElementById("btn-clear-journal").onclick = () => { journal = []; save(LS.journal, journal); renderAll(); };
 
-  // Backup / Restore / Template / Telegram Profile
+  // Data & Telegram
   document.getElementById("btn-export-backup").onclick = exportBackup;
   document.getElementById("inp-restore-backup").onchange = (e) => {
     const f = e.target.files?.[0]; if (!f) return;
     const r = new FileReader();
     r.onload = () => {
       try {
-        const b = safeParse(String(r.result || ""));
+        const b = safeParse(String(r.result));
         if (b.state) { state = { ...DEFAULT_STATE, ...b.state }; save(LS.state, state); }
         if (b.fees) { fees = { ...C.DEFAULT_FEES, ...b.fees }; save(LS.fees, fees); }
         if (b.overrides) { overrides = b.overrides; save(LS.overrides, overrides); }
         if (Array.isArray(b.journal)) { journal = b.journal; save(LS.journal, journal); }
-        if (typeof b.tgWatchlist === "string") localStorage.setItem(LS.watchlist, b.tgWatchlist);
-        renderAll(); showToast(isAr() ? "✅ تم استرجاع النسخة الاحتياطية بالكامل" : "✅ Backup restored");
-      } catch (err) { showToast(`❌ ${err.message}`); }
+        if (b.tgWatchlist) { localStorage.setItem(LS.watchlist, b.tgWatchlist); document.getElementById("inp-tg-watchlist").value = b.tgWatchlist; }
+        renderAll(); showToast(isAr() ? "✅ تمت استعادة النسخة الاحتياطية" : "✅ Restored");
+      } catch { showToast(isAr() ? "❌ ملف غير صالح" : "❌ Invalid file"); }
     };
     r.readAsText(f, "utf-8");
   };
+  document.getElementById("btn-download-template").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["ticker,pe,pb,roe,de,netMargin,divYield,netIncomeGrowth,revGrowth\nABUK,8.5,2.4,35,0.2,32,8.5,20,18\n"], { type: "text/csv" }));
+    a.download = "egx_template.csv"; a.click(); URL.revokeObjectURL(a.href);
+  };
   document.getElementById("btn-reset-overrides").onclick = () => { overrides = {}; save(LS.overrides, overrides); renderAll(); };
-  document.getElementById("btn-download-template").onclick = () => exportCSV(lastResult.all.slice(0, 5));
   document.getElementById("inp-import-file").onchange = (e) => {
     const f = e.target.files?.[0]; if (!f) return;
     const r = new FileReader();
     r.onload = () => {
       try {
-        const text = String(r.result || "").replace(/^\uFEFF/, "");
-        if (!text.trim().startsWith("{")) return importCSV(text);
-        const p = safeParse(text);
+        const t = String(r.result);
+        if (!t.trim().startsWith("{")) return importCSV(t);
+        const p = safeParse(t);
         if (p && Array.isArray(p.stocks)) { snapshot = p; save(LS.customSnap, p); renderAll(); document.getElementById("import-status").textContent = `✅ ${p.stocks.length} stocks`; }
       } catch (err) { document.getElementById("import-status").textContent = `❌ ${err.message}`; }
     };
     r.readAsText(f, "utf-8");
   };
-
   document.getElementById("inp-remote-base").value = localStorage.getItem(LS.remote) || window.EGX_DEFAULT_REMOTE_BASE || "";
   document.getElementById("btn-save-remote").onclick = () => { localStorage.setItem(LS.remote, document.getElementById("inp-remote-base").value.trim()); syncLiveData(true); };
-
   const wlInp = document.getElementById("inp-tg-watchlist");
   wlInp.value = localStorage.getItem(LS.watchlist) || "";
   wlInp.oninput = () => { localStorage.setItem(LS.watchlist, wlInp.value); updateTelegramProfilePreview(); };
   document.getElementById("btn-copy-tg-profile").onclick = () => {
     navigator.clipboard?.writeText(document.getElementById("tg-profile-preview").textContent);
-    showToast(isAr() ? "تم نسخ JSON — ضعه في config/telegram_profile.json على GitHub" : "Copied telegram_profile.json");
+    showToast(isAr() ? "تم نسخ JSON بنجاح" : "Copied JSON");
   };
 
-  // PWA Install & Service Worker
   let deferredPrompt = null;
-  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; document.getElementById("btn-install-app").classList.remove("hidden"); });
-  document.getElementById("btn-install-app").onclick = async () => {
-    if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; }
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; });
+  document.getElementById("btn-install-app").onclick = () => {
+    if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
     else showToast(isAr() ? "من القائمة اضغط Add to Home Screen" : "Use Add to Home Screen");
   };
+
   if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  window.addEventListener("themechange", renderAll);
 
   renderAll();
   syncLiveData(false);

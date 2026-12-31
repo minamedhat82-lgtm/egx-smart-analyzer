@@ -612,9 +612,150 @@
     return v;
   }
 
+  // Market Mood (Fear & Greed 0-100) computed strictly from real EGX metrics
+  function computeMarketMood(stocks, benchmark) {
+    const valid = (stocks || []).filter((s) => s && s.close > 0 && s.currency === "EGP");
+    const up = valid.filter((s) => (s.change || 0) > 0).length;
+    const down = valid.filter((s) => (s.change || 0) < 0).length;
+    const breadthPct = (up + down) > 0 ? (up / (up + down)) * 100 : 50;
+
+    let momScore = 50;
+    if (benchmark && benchmark.close) {
+      let pts = 0, den = 0;
+      if (benchmark.sma20) { den += 1; if (benchmark.close > benchmark.sma20) pts += 1; }
+      if (benchmark.sma50) { den += 1.2; if (benchmark.close > benchmark.sma50) pts += 1.2; }
+      if (benchmark.sma200) { den += 1.5; if (benchmark.close > benchmark.sma200) pts += 1.5; }
+      if (benchmark.macd !== null && benchmark.macdSignal !== null) {
+        den += 0.8;
+        if (benchmark.macd > benchmark.macdSignal) pts += 0.8;
+      }
+      if (den > 0) momScore = Math.round((pts / den) * 100);
+    }
+
+    const rsiVal = (benchmark && benchmark.rsi !== null && benchmark.rsi !== undefined) ? Number(benchmark.rsi) : 50;
+    const rsiScore = Math.round(clamp(scoreRange(rsiVal, [[25, 10], [40, 32], [50, 52], [62, 76], [72, 92], [82, 80]]) ?? 50, 0, 100));
+
+    let nearHigh = 0, nearLow = 0;
+    valid.forEach((s) => {
+      if (s.high52 && s.low52 && s.high52 > s.low52) {
+        const pctHigh = (s.high52 - s.close) / s.high52;
+        const pctLow = (s.close - s.low52) / s.low52;
+        if (pctHigh <= 0.05) nearHigh++;
+        if (pctLow <= 0.08) nearLow++;
+      }
+    });
+    const hlScore = (nearHigh + nearLow) > 0 ? Math.round((nearHigh / (nearHigh + nearLow)) * 100) : 50;
+    const breadthScore = Math.round(clamp(breadthPct, 0, 100));
+
+    const score = Math.round(clamp(momScore * 0.30 + rsiScore * 0.25 + breadthScore * 0.25 + hlScore * 0.20, 0, 100));
+    let key = "neutral", ar = "محايد", en = "Neutral", color = "#D97706";
+    if (score < 25) { key = "extreme_fear"; ar = "خوف شديد"; en = "Extreme Fear"; color = "#C81E1E"; }
+    else if (score < 45) { key = "fear"; ar = "خوف"; en = "Fear"; color = "#EA580C"; }
+    else if (score < 58) { key = "neutral"; ar = "محايد"; en = "Neutral"; color = "#D97706"; }
+    else if (score < 76) { key = "greed"; ar = "تفاؤل"; en = "Greed"; color = "#16A34A"; }
+    else { key = "extreme_greed"; ar = "جشع شديد"; en = "Extreme Greed"; color = "#15803D"; }
+
+    return {
+      score, key, ar, en, color,
+      nearHigh, nearLow, up, down, total: valid.length,
+      sub: [
+        { key: "momentum", ar: "الزخم (EGX30)", en: "Momentum", val: momScore },
+        { key: "rsi", ar: "القوة النسبية (RSI)", en: "RSI Strength", val: rsiScore },
+        { key: "breadth", ar: "اتساع السوق", en: "Breadth", val: breadthScore },
+        { key: "hl", ar: "قمم / قيعان 52 أسبوع", en: "Highs / Lows", val: hlScore },
+      ],
+    };
+  }
+
+  // Real session turnover-based Money Flow estimation (in M EGP)
+  function computeMoneyFlow(stocks) {
+    const egp = (stocks || []).filter((s) => s && s.close > 0 && s.currency === "EGP");
+    const sectorMap = {};
+    const inflows = [];
+    const outflows = [];
+    let totalIn = 0, totalOut = 0, upCount = 0, downCount = 0;
+
+    for (const s of egp) {
+      const chg = Number(s.change || 0);
+      const valM = Number(s.valueTraded && s.valueTraded > 0 ? s.valueTraded : (s.avgVal30 || 0)) / 1e6;
+      const sk = getNormalizedSectorKey(s);
+      if (!sectorMap[sk]) {
+        sectorMap[sk] = { key: sk, inflowM: 0, outflowM: 0, netM: 0, chgSum: 0, count: 0, topStock: null };
+      }
+      const sec = sectorMap[sk];
+      sec.count++;
+      sec.chgSum += chg;
+      if (chg >= 0) {
+        upCount += chg > 0 ? 1 : 0;
+        const f = valM * (chg > 0 ? 1 : 0.2);
+        sec.inflowM += f;
+        totalIn += f;
+        if (chg > 0) inflows.push({ ...s, sectorKey: sk, flowM: f });
+      } else {
+        downCount++;
+        sec.outflowM += valM;
+        totalOut += valM;
+        outflows.push({ ...s, sectorKey: sk, flowM: valM });
+      }
+      if (!sec.topStock || valM > sec.topStock.valM) {
+        sec.topStock = { ...s, sectorKey: sk, valM, netM: chg >= 0 ? valM : -valM };
+      }
+    }
+
+    const sectors = Object.values(sectorMap)
+      .map((x) => ({
+        ...x,
+        avgChg: x.count > 0 ? x.chgSum / x.count : 0,
+        netM: x.inflowM - x.outflowM,
+        totalM: x.inflowM + x.outflowM,
+      }))
+      .sort((a, b) => b.totalM - a.totalM);
+
+    inflows.sort((a, b) => b.flowM - a.flowM);
+    outflows.sort((a, b) => b.flowM - a.flowM);
+
+    return {
+      sectors,
+      inflows: inflows.slice(0, 8),
+      outflows: outflows.slice(0, 8),
+      totalInM: totalIn,
+      totalOutM: totalOut,
+      netM: totalIn - totalOut,
+      upCount,
+      downCount,
+      totalStocks: egp.length,
+    };
+  }
+
+  function computeSessionStats(stocks, benchmark) {
+    const egp = (stocks || []).filter((s) => s && s.close > 0 && s.currency === "EGP");
+    const liquid = egp.filter((s) => (s.avgVal30 || 0) >= 5e6);
+    const pool = liquid.length >= 10 ? liquid : egp;
+    const up = egp.filter((s) => (s.change || 0) > 0).length;
+    const down = egp.filter((s) => (s.change || 0) < 0).length;
+    const flat = egp.length - up - down;
+    const bigMoves = egp.filter((s) => Math.abs(s.change || 0) >= 3).length;
+    const avgMove = egp.length ? egp.reduce((a, s) => a + Math.abs(s.change || 0), 0) / egp.length : 0;
+    const gainers = [...pool].sort((a, b) => (b.change || 0) - (a.change || 0)).slice(0, 5);
+    const losers = [...pool].sort((a, b) => (a.change || 0) - (b.change || 0)).slice(0, 5);
+    const topValue = [...egp].sort((a, b) => (b.valueTraded || b.avgVal30 || 0) - (a.valueTraded || a.avgVal30 || 0))[0] || null;
+    const flow = computeMoneyFlow(egp);
+    const sectorsByChg = [...flow.sectors].filter((x) => x.count >= 2).sort((a, b) => b.avgChg - a.avgChg);
+    const mood = computeMarketMood(egp, benchmark);
+    return {
+      total: egp.length, up, down, flat, bigMoves, avgMove,
+      gainers, losers, topValue,
+      bestSector: sectorsByChg[0] || null,
+      worstSector: sectorsByChg[sectorsByChg.length - 1] || null,
+      shariahCount: egp.filter((s) => s.shariah).length,
+      flow, mood,
+    };
+  }
+
   return {
     sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS,
     clamp, normAr, getNormalizedSectorKey, calcThndrFee, getRegimeInfo, scoreRange,
     detectAnomalies, analyzeStock, selectTop5, layoutLadderMarkers, computePortfolioItem,
+    computeMarketMood, computeMoneyFlow, computeSessionStats,
   };
 });
