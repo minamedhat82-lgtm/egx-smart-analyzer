@@ -57,6 +57,7 @@ SECTOR_AR = {
 REGIME_AR = {
     "bullish": "صاعد (Bullish)",
     "sideways": "عرضي / تعافي حذر",
+    "below_sma200": "عرضي تحت SMA200 (دفاعي)",
     "bearish": "هابط (Bearish)",
 }
 
@@ -298,7 +299,7 @@ def analyze_stock(s, profile, benchmark=None):
 
     fail_ar = []
     if pause_in_bear and is_bear:
-        fail_ar.append("السوق هابط")
+        fail_ar.append("السوق هابط" if b.get("regime") == "bearish" else "دفاعي: تحت SMA200")
     if (s.get("currency") or "EGP") != "EGP":
         fail_ar.append(f"عملة {s.get('currency')}")
     if total_score < min_score:
@@ -502,7 +503,7 @@ def build_report(latest, prev=None, app_url="", profile=None):
             "sma50": b.get("sma50"),
             "sma200": b.get("sma200"),
             "regime": regime_now,
-            "regimeAr": REGIME_AR.get(regime_now, regime_now),
+            "regimeAr": REGIME_AR.get("below_sma200" if (regime_now != "bearish" and b.get("sma200") and b.get("close") and b["close"] < b["sma200"]) else regime_now, regime_now),
             "regimeScore": b.get("regimeScore"),
             "prevRegime": prev_regime,
             "prevRegimeAr": REGIME_AR.get(prev_regime, prev_regime) if prev_regime else None,

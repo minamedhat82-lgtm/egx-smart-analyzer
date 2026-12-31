@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-31 18:01 القاهرة",
-  "cairoTime": "2026-12-31 18:01",
+  "generatedAt": "2026-12-31 18:49 القاهرة",
+  "cairoTime": "2026-12-31 18:49",
   "dateCairo": "2026-12-31",
   "prevGeneratedAt": "2026-12-30 17:06 القاهرة",
   "hasPrevious": false,
@@ -33,7 +33,7 @@
     "sma50": 50638.19,
     "sma200": 51872.31,
     "regime": "sideways",
-    "regimeAr": "عرضي / تعافي حذر",
+    "regimeAr": "عرضي تحت SMA200 (دفاعي)",
     "regimeScore": 4,
     "prevRegime": "sideways",
     "prevRegimeAr": "عرضي / تعافي حذر",
@@ -77,9 +77,9 @@
       "tp2Source": "resistance",
       "rr1": 0.79,
       "tradeStatus": "wait",
-      "tradeStatusAr": "استنى (السوق هابط)",
+      "tradeStatusAr": "استنى (دفاعي: تحت SMA200)",
       "failReasons": [
-        "السوق هابط",
+        "دفاعي: تحت SMA200",
         "R:R 1:0.79 < 1.5"
       ],
       "anomalies": []
@@ -117,9 +117,9 @@
       "tp2Source": "resistance",
       "rr1": 1.95,
       "tradeStatus": "wait",
-      "tradeStatusAr": "استنى (السوق هابط)",
+      "tradeStatusAr": "استنى (دفاعي: تحت SMA200)",
       "failReasons": [
-        "السوق هابط"
+        "دفاعي: تحت SMA200"
       ],
       "anomalies": []
     },
@@ -156,9 +156,9 @@
       "tp2Source": "atr_ext",
       "rr1": 2.0,
       "tradeStatus": "wait",
-      "tradeStatusAr": "استنى (السوق هابط)",
+      "tradeStatusAr": "استنى (دفاعي: تحت SMA200)",
       "failReasons": [
-        "السوق هابط"
+        "دفاعي: تحت SMA200"
       ],
       "anomalies": []
     },
@@ -195,9 +195,9 @@
       "tp2Source": "resistance",
       "rr1": 0.98,
       "tradeStatus": "wait",
-      "tradeStatusAr": "استنى (السوق هابط)",
+      "tradeStatusAr": "استنى (دفاعي: تحت SMA200)",
       "failReasons": [
-        "السوق هابط",
+        "دفاعي: تحت SMA200",
         "R:R 1:0.98 < 1.5"
       ],
       "anomalies": []
@@ -235,9 +235,9 @@
       "tp2Source": "resistance",
       "rr1": 1.72,
       "tradeStatus": "wait",
-      "tradeStatusAr": "استنى (السوق هابط)",
+      "tradeStatusAr": "استنى (دفاعي: تحت SMA200)",
       "failReasons": [
-        "السوق هابط"
+        "دفاعي: تحت SMA200"
       ],
       "anomalies": []
     }

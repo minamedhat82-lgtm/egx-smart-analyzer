@@ -443,7 +443,7 @@
         </div>
         ${sp.svg}
         <div class="hero-idx-foot">
-          <span><strong>${isAr() ? "الاتجاه:" : "Regime:"}</strong> <span style="color:${reg.color};font-weight:700">${reg.score}/6 ${reg.regime === "bullish" ? (isAr() ? "صاعد" : "Bullish") : reg.regime === "bearish" ? (isAr() ? "هابط" : "Bearish") : (isAr() ? "عرضي حذر" : "Sideways")}</span> • RSI <span class="font-mono ltr">${fmt(b.rsi, 1)}</span></span>
+          <span><strong>${isAr() ? "الاتجاه:" : "Regime:"}</strong> <span style="color:${reg.color};font-weight:700">${reg.score}/6 ${reg.regime === "bullish" ? (isAr() ? "صاعد" : "Bullish") : reg.regime === "bearish" ? (isAr() ? "هابط" : "Bearish") : reg.regime === "below_sma200" ? (isAr() ? "عرضي تحت SMA200 (دفاعي)" : "Sideways < SMA200 (Defensive)") : (isAr() ? "عرضي حذر" : "Sideways")}</span> • RSI <span class="font-mono ltr">${fmt(b.rsi, 1)}</span></span>
           <span class="font-mono">${sp.caption}</span>
         </div>
       </div>

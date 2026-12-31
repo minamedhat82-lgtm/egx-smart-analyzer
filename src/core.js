@@ -201,6 +201,9 @@
     if (score <= 2) {
       return { regime: "bearish", score, maxScore: 6, cashRange: "45–65%", cashPct: 55, riskMult: 0.5, color: "var(--error)" };
     }
+    if (b.sma200 && b.close < b.sma200) {
+      return { regime: "below_sma200", score, maxScore: 6, cashRange: "35–50%", cashPct: 40, riskMult: 0.65, color: "var(--warning)" };
+    }
     return { regime: "sideways", score, maxScore: 6, cashRange: "25–40%", cashPct: 30, riskMult: 0.75, color: "var(--warning)" };
   }
 
@@ -531,8 +534,9 @@
     const rr = Number(s.rr1 ?? 0);
 
     if (g.pauseInBear && isBearMarket(benchmark)) {
-      failAr.push("السوق هابط");
-      failEn.push("bear market");
+      const explicitBear = benchmark && benchmark.regime === "bearish";
+      failAr.push(explicitBear ? "السوق هابط" : "دفاعي: تحت SMA200");
+      failEn.push(explicitBear ? "bear market" : "below SMA200");
     }
     if (s.currency && s.currency !== "EGP") {
       failAr.push(`عملة ${s.currency}`);
