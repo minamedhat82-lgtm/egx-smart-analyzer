@@ -1,0 +1,64 @@
+name: Intraday EGX Telegram Alerts
+
+on:
+  schedule:
+    # Sun-Thu during EGX session (10:00-14:30 Cairo winter / 11:00-15:30 summer).
+    # Script itself enforces exact Africa/Cairo hours & EGX_HOLIDAYS and deduplicates per day/ticker/event.
+    - cron: '17 8-12 * * 0-4'
+    - cron: '47 8-11 * * 0-4'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Run even outside EGX session hours / holidays'
+        required: false
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Print alerts without sending Telegram'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: egx-intraday-alerts
+  cancel-in-progress: false
+
+jobs:
+  check-intraday:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check live prices & send intraday alerts
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FORCE_FLAG: ${{ inputs.force || 'false' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          FLAGS=""
+          if [ "$FORCE_FLAG" = "true" ]; then FLAGS="$FLAGS --force"; fi
+          if [ "$DRY_RUN" = "true" ]; then FLAGS="$FLAGS --dry-run"; fi
+          python3 scripts/intraday_alerts.py --report data/latest_report.json --state data/intraday_alert_state.json $FLAGS
+
+      - name: Persist dedup state only if changed
+        run: |
+          git config user.name "egx-updater-bot"
+          git config user.email "actions@users.noreply.github.com"
+          if [ -f data/intraday_alert_state.json ]; then
+            git add data/intraday_alert_state.json
+            if ! git diff --staged --quiet; then
+              git commit -m "chore(alerts): intraday state $(date -u +%Y-%m-%dT%H:%M)"
+              git pull --rebase --autostash origin main || true
+              git push
+            fi
+          fi

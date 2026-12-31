@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-31 17:06 القاهرة",
-  "cairoTime": "2026-12-31 17:06",
+  "generatedAt": "2026-12-31 18:01 القاهرة",
+  "cairoTime": "2026-12-31 18:01",
   "dateCairo": "2026-12-31",
   "prevGeneratedAt": "2026-12-30 17:06 القاهرة",
-  "hasPrevious": true,
-  "appUrl": "https://minamedhat82-lgtm.github.io/egx-smart-analyzer/",
+  "hasPrevious": false,
+  "appUrl": "",
   "profile": {
     "horizon": "medium",
     "wFund": 50,
@@ -41,7 +41,9 @@
   },
   "eligibleCount": 54,
   "totalCount": 101,
-  "top5": [
+  "buyableCount": 0,
+  "top5": [],
+  "watchlist": [
     {
       "ticker": "ETEL",
       "nameAr": "المصرية للاتصالات",
@@ -53,6 +55,8 @@
       "sectorKey": "telecom_tech",
       "sectorAr": "اتصالات وتكنولوجيا",
       "shariah": true,
+      "corpActionFlag": false,
+      "corpActionUntil": null,
       "close": 149.11,
       "change": 0.76,
       "avgVal30": 404063890.0,
@@ -60,22 +64,25 @@
       "techScore": 86.0,
       "totalScore": 83.1,
       "fundCoverage": 1.0,
+      "fAvailCount": 8,
       "rs1M": 10.9,
       "rs3M": 12.4,
       "entryLow": 146.26,
       "entryHigh": 148.75,
       "entryMode": "pullback",
       "sl": 136.81,
-      "tp1": 166.75,
-      "tp2": 179.59,
-      "rr1": 1.8,
-      "anomalies": [],
-      "rank": 1,
-      "prevRank": 1,
-      "rankDelta": 0,
-      "isNew": false,
-      "scoreDelta": -0.2,
-      "priceDeltaPct": 0.76
+      "tp1": 156.0,
+      "tp2": 162.78,
+      "tp1Source": "resistance",
+      "tp2Source": "resistance",
+      "rr1": 0.79,
+      "tradeStatus": "wait",
+      "tradeStatusAr": "استنى (السوق هابط)",
+      "failReasons": [
+        "السوق هابط",
+        "R:R 1:0.79 < 1.5"
+      ],
+      "anomalies": []
     },
     {
       "ticker": "HDBK",
@@ -88,6 +95,8 @@
       "sectorKey": "banks",
       "sectorAr": "البنوك",
       "shariah": false,
+      "corpActionFlag": false,
+      "corpActionUntil": null,
       "close": 101.0,
       "change": 2.81,
       "avgVal30": 36299807.0,
@@ -95,6 +104,7 @@
       "techScore": 76.8,
       "totalScore": 80.8,
       "fundCoverage": 1.0,
+      "fAvailCount": 8,
       "rs1M": -4.1,
       "rs3M": -2.1,
       "entryLow": 99.69,
@@ -103,14 +113,15 @@
       "sl": 93.9,
       "tp1": 113.59,
       "tp2": 122.23,
-      "rr1": 2.0,
-      "anomalies": [],
-      "rank": 2,
-      "prevRank": 3,
-      "rankDelta": 1,
-      "isNew": false,
-      "scoreDelta": 4.5,
-      "priceDeltaPct": 2.81
+      "tp1Source": "resistance",
+      "tp2Source": "resistance",
+      "rr1": 1.95,
+      "tradeStatus": "wait",
+      "tradeStatusAr": "استنى (السوق هابط)",
+      "failReasons": [
+        "السوق هابط"
+      ],
+      "anomalies": []
     },
     {
       "ticker": "EFID",
@@ -123,6 +134,8 @@
       "sectorKey": "food_consumer",
       "sectorAr": "أغذية واستهلاكي",
       "shariah": true,
+      "corpActionFlag": false,
+      "corpActionUntil": null,
       "close": 23.36,
       "change": 2.23,
       "avgVal30": 33215761.0,
@@ -130,22 +143,24 @@
       "techScore": 84.6,
       "totalScore": 79.2,
       "fundCoverage": 1.0,
+      "fAvailCount": 8,
       "rs1M": 8.3,
       "rs3M": 28.1,
       "entryLow": 22.87,
       "entryHigh": 23.3,
       "entryMode": "pullback",
       "sl": 21.02,
-      "tp1": 26.81,
-      "tp2": 29.29,
-      "rr1": 1.8,
-      "anomalies": [],
-      "rank": 3,
-      "prevRank": 2,
-      "rankDelta": -1,
-      "isNew": false,
-      "scoreDelta": -1.5,
-      "priceDeltaPct": 2.23
+      "tp1": 27.23,
+      "tp2": 30.33,
+      "tp1Source": "atr_ext",
+      "tp2Source": "atr_ext",
+      "rr1": 2.0,
+      "tradeStatus": "wait",
+      "tradeStatusAr": "استنى (السوق هابط)",
+      "failReasons": [
+        "السوق هابط"
+      ],
+      "anomalies": []
     },
     {
       "ticker": "AMOC",
@@ -158,6 +173,8 @@
       "sectorKey": "energy_util",
       "sectorAr": "طاقة ومرافق",
       "shariah": true,
+      "corpActionFlag": false,
+      "corpActionUntil": null,
       "close": 11.26,
       "change": 0.09,
       "avgVal30": 59941190.0,
@@ -165,22 +182,25 @@
       "techScore": 63.6,
       "totalScore": 76.3,
       "fundCoverage": 1.0,
+      "fAvailCount": 8,
       "rs1M": -6.6,
       "rs3M": -14.2,
       "entryLow": 11.12,
       "entryHigh": 11.31,
       "entryMode": "balanced",
       "sl": 10.55,
-      "tp1": 12.42,
-      "tp2": 13.22,
-      "rr1": 1.8,
-      "anomalies": [],
-      "rank": 4,
-      "prevRank": 4,
-      "rankDelta": 0,
-      "isNew": false,
-      "scoreDelta": 0.2,
-      "priceDeltaPct": 0.09
+      "tp1": 11.87,
+      "tp2": 14.26,
+      "tp1Source": "resistance",
+      "tp2Source": "resistance",
+      "rr1": 0.98,
+      "tradeStatus": "wait",
+      "tradeStatusAr": "استنى (السوق هابط)",
+      "failReasons": [
+        "السوق هابط",
+        "R:R 1:0.98 < 1.5"
+      ],
+      "anomalies": []
     },
     {
       "ticker": "COMI",
@@ -193,6 +213,8 @@
       "sectorKey": "banks",
       "sectorAr": "البنوك",
       "shariah": false,
+      "corpActionFlag": false,
+      "corpActionUntil": null,
       "close": 128.6,
       "change": 1.09,
       "avgVal30": 278723375.0,
@@ -200,30 +222,28 @@
       "techScore": 72.8,
       "totalScore": 73.9,
       "fundCoverage": 1.0,
+      "fAvailCount": 8,
       "rs1M": 3.4,
       "rs3M": 2.9,
       "entryLow": 127.71,
       "entryHigh": 128.9,
       "entryMode": "balanced",
       "sl": 122.53,
-      "tp1": 138.69,
-      "tp2": 145.62,
-      "rr1": 1.8,
-      "anomalies": [],
-      "rank": 5,
-      "prevRank": null,
-      "rankDelta": null,
-      "isNew": true,
-      "scoreDelta": 1.2,
-      "priceDeltaPct": 1.09
+      "tp1": 138.21,
+      "tp2": 145.01,
+      "tp1Source": "resistance",
+      "tp2Source": "resistance",
+      "rr1": 1.72,
+      "tradeStatus": "wait",
+      "tradeStatusAr": "استنى (السوق هابط)",
+      "failReasons": [
+        "السوق هابط"
+      ],
+      "anomalies": []
     }
   ],
-  "entered": [
-    "COMI"
-  ],
-  "exited": [
-    "ORAS"
-  ],
+  "entered": [],
+  "exited": [],
   "gainers": [
     {
       "ticker": "MPCO",
@@ -264,45 +284,6 @@
       "change": -3.82
     }
   ],
-  "alerts": [
-    {
-      "ticker": "ETEL",
-      "nameAr": "المصرية للاتصالات",
-      "type": "entry",
-      "msgAr": "قرب/داخل منطقة الدخول (146.26–148.75)"
-    },
-    {
-      "ticker": "HDBK",
-      "nameAr": "بنك التعمير والإسكان",
-      "type": "entry",
-      "msgAr": "قرب/داخل منطقة الدخول (99.69–101.44)"
-    },
-    {
-      "ticker": "EFID",
-      "nameAr": "إيديتا للصناعات الغذائية",
-      "type": "entry",
-      "msgAr": "قرب/داخل منطقة الدخول (22.87–23.3)"
-    },
-    {
-      "ticker": "AMOC",
-      "nameAr": "الإسكندرية للزيوت المعدنية (أموك)",
-      "type": "entry",
-      "msgAr": "قرب/داخل منطقة الدخول (11.12–11.31)"
-    },
-    {
-      "ticker": "COMI",
-      "nameAr": "البنك التجاري الدولي (CIB)",
-      "type": "entry",
-      "msgAr": "قرب/داخل منطقة الدخول (127.71–128.9)"
-    },
-    {
-      "ticker": "ORAS",
-      "nameAr": "أوراسكوم كونستراكشون",
-      "type": "entry",
-      "msgAr": "قرب/داخل منطقة الدخول (721.8–732.73)"
-    }
-  ],
-  "sectorWarnings": [
-    "البنوك: 2 أسهم"
-  ]
+  "alerts": [],
+  "sectorWarnings": []
 }

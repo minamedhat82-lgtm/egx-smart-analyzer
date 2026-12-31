@@ -20,6 +20,22 @@
   const DEFAULT_TBILL_PCT = 26.26;
   const FUND_KEYS = ["pe", "pb", "roe", "de", "netMargin", "divYield", "netIncomeGrowth", "revGrowth"];
 
+  // Strict buyability gate — prevents low-score / thin-data / illiquid / low-R:R stocks from showing "Buy Now"
+  const DEFAULT_BUY_GATE = {
+    minScore: 65,
+    minFundCov: 6, // >= 75% of the 8 fundamental keys
+    minLiqM: 10,   // >= 10M EGP avg 30-day turnover
+    minRR: 1.5,    // >= 1:1.5 reward-to-risk to real chart resistance TP1
+    pauseInBear: true,
+  };
+
+  function isBearMarket(benchmark) {
+    if (!benchmark) return false;
+    if (benchmark.regime === "bearish") return true;
+    if (benchmark.sma200 && benchmark.close && benchmark.close < benchmark.sma200) return true;
+    return false;
+  }
+
   // Official Egypt/EGX holidays matching scripts/egx_metadata.py
   const EGX_HOLIDAYS = new Set([
     "2027-01-01", "2027-01-07", "2027-01-25", "2027-01-28",
@@ -206,7 +222,10 @@
     const flags = [];
     const sec = getNormalizedSectorKey(s);
     if (s.corpActionFlag || (s.change !== null && s.change !== undefined && Math.abs(s.change) > 20.5)) {
-      flags.push({ code: "corp_action", ar: `تحرك يتجاوز الحد السعري (${s.change}%) — إجراء رأسمالي محتمل (المؤشرات غير معدّلة)`, en: `Exceeds EGX ±20% limit (${s.change}%) — likely corporate action` });
+      const untilTxt = s.corpActionUntil ? ` (حجر حتى ${s.corpActionUntil})` : "";
+      const untilEn = s.corpActionUntil ? ` (quarantined until ${s.corpActionUntil})` : "";
+      const chgTxt = s.corpActionChange ?? s.change;
+      flags.push({ code: "corp_action", ar: `إجراء رأسمالي/قفزة تتجاوز الحد السعري (${chgTxt}%)${untilTxt} — المؤشرات قد تكون غير معدّلة`, en: `Corporate action / >±20% move (${chgTxt}%)${untilEn} — technicals may be unadjusted` });
     }
     if (s.divYield !== null && s.divYield !== undefined && s.divYield > 12) {
       flags.push({ code: "high_div", ar: `توزيع استثنائي مرتفع (${s.divYield}%) — تحقق من استدامته`, en: `High div yield (${s.divYield}%) — verify if one-off` });
@@ -466,7 +485,13 @@
     const allocPct = capital > 0 ? ((orderVal + buyFeeObj.total) / capital) * 100 : 0;
 
     const anomalies = detectAnomalies(s);
-    const tradeStatus = getTradeStatus({ ...s, entryLow, entryHigh, stopLoss, tp1, rr1 });
+    const buyGate = { ...DEFAULT_BUY_GATE, ...(ctx.buyGate || {}) };
+    if (ctx.pauseInBear !== undefined) buyGate.pauseInBear = !!ctx.pauseInBear;
+    const tradeStatus = getTradeStatus({
+      ...s,
+      entryLow, entryHigh, stopLoss, tp1, rr1,
+      totalScore, fAvailCount,
+    }, buyGate, benchmark);
     const reasons = buildReasons(s, roeExcess, rs1M, rs3M, tbill);
     const risks = buildRisks(s, fundCoverage, nearSma20Pct, pos52, stopLoss, anomalies, roeExcess, rr1);
 
@@ -485,26 +510,70 @@
     };
   }
 
-  function getTradeStatus(s) {
+  function getTradeStatus(s, customGate, benchmark) {
+    const g = { ...DEFAULT_BUY_GATE, ...(customGate || {}) };
     if (s.corpActionFlag || (s.change !== null && s.change !== undefined && Math.abs(s.change) > 20.5)) {
-      return { code: "invalidated", ar: "اتلغت (إجراء رأسمالي)", en: "Invalidated (Corp Action)", color: "#c81e1e" };
+      const untilTxt = s.corpActionUntil ? ` حتى ${s.corpActionUntil}` : "";
+      return { code: "invalidated", ar: `اتلغت (إجراء رأسمالي${untilTxt})`, en: `Invalidated (Corp Action${s.corpActionUntil ? " until " + s.corpActionUntil : ""})`, color: "#c81e1e", failReasons: ["corp_action"] };
     }
     if (s.close <= s.stopLoss) {
-      return { code: "invalidated", ar: "اتلغت (كسر الوقف)", en: "Invalidated (Below SL)", color: "#c81e1e" };
+      return { code: "invalidated", ar: "اتلغت (كسر الوقف)", en: "Invalidated (Below SL)", color: "#c81e1e", failReasons: ["below_sl"] };
     }
     if (s.close >= s.tp1 * 0.97) {
-      return { code: "near_tp", ar: "قرب الهدف TP1", en: "Near TP1", color: "#0e7490" };
+      return { code: "near_tp", ar: "قرب الهدف TP1", en: "Near TP1", color: "#0e7490", failReasons: ["near_tp"] };
     }
-    if (s.close >= s.entryLow && s.close <= s.entryHigh * 1.005) {
-      if (s.rr1 >= 1.3) {
-        return { code: "buy_now", ar: "اشتري دلوقتي (داخل المنطقة)", en: "Buy Now (In Zone)", color: "#15803d" };
-      }
-      return { code: "wait", ar: `استنى السعر (R:R ضعيف 1:${(s.rr1||0).toFixed(1)})`, en: `Wait (Weak R:R 1:${(s.rr1||0).toFixed(1)})`, color: "#b45309" };
+
+    const failAr = [];
+    const failEn = [];
+    const score = Number(s.totalScore ?? 0);
+    const fCov = Number(s.fAvailCount ?? 0);
+    const liqM = Number(s.avgVal30 ?? 0) / 1e6;
+    const rr = Number(s.rr1 ?? 0);
+
+    if (g.pauseInBear && isBearMarket(benchmark)) {
+      failAr.push("السوق هابط");
+      failEn.push("bear market");
+    }
+    if (s.currency && s.currency !== "EGP") {
+      failAr.push(`عملة ${s.currency}`);
+      failEn.push(`currency ${s.currency}`);
+    }
+    if (score < g.minScore) {
+      failAr.push(`تقييم ${score.toFixed(0)} < ${g.minScore}`);
+      failEn.push(`score ${score.toFixed(0)} < ${g.minScore}`);
+    }
+    if (!g.ignoreFundCov && fCov < g.minFundCov) {
+      failAr.push(`بيانات ${fCov}/8 < ${g.minFundCov}/8`);
+      failEn.push(`data ${fCov}/8 < ${g.minFundCov}/8`);
+    }
+    if (liqM < g.minLiqM) {
+      failAr.push(`سيولة ${liqM.toFixed(1)}M < ${g.minLiqM}M`);
+      failEn.push(`liq ${liqM.toFixed(1)}M < ${g.minLiqM}M`);
+    }
+    if (rr < g.minRR) {
+      failAr.push(`R:R 1:${rr.toFixed(2)} < ${g.minRR}`);
+      failEn.push(`R:R 1:${rr.toFixed(2)} < ${g.minRR}`);
+    }
+
+    const inZone = s.close >= s.entryLow && s.close <= s.entryHigh * 1.005;
+    if (inZone && failAr.length === 0) {
+      return { code: "buy_now", ar: "اشتري دلوقتي (كل الشروط محققة)", en: "Buy Now (All Gates Passed)", color: "#15803d", failReasons: [], failAr: [], failEn: [] };
+    }
+    if (inZone && failAr.length > 0) {
+      return {
+        code: "wait",
+        ar: `استنى (${failAr[0]})`,
+        en: `Wait (${failEn[0]})`,
+        color: "#b45309",
+        failReasons: failEn,
+        failAr,
+        failEn,
+      };
     }
     if (s.close > s.entryHigh * 1.005) {
-      return { code: "wait", ar: "استنى تهدئة للمنطقة", en: "Wait for Pullback", color: "#b45309" };
+      return { code: "wait", ar: "استنى تهدئة للمنطقة", en: "Wait for Pullback", color: "#b45309", failReasons: ["above_entry", ...failEn], failAr: ["فوق منطقة الدخول", ...failAr], failEn: ["above entry zone", ...failEn] };
     }
-    return { code: "wait", ar: "استنى تأكيد ارتداد", en: "Wait for Bounce", color: "#b45309" };
+    return { code: "wait", ar: "استنى تأكيد ارتداد", en: "Wait for Bounce", color: "#b45309", failReasons: ["below_entry", ...failEn], failAr: ["أسفل منطقة الدخول", ...failAr], failEn: ["below entry zone", ...failEn] };
   }
 
   function buildReasons(s, roeExcess, rs1M, rs3M, tbill) {
@@ -585,11 +654,15 @@
     return { ar, en };
   }
 
-  function selectTop5(sortedEligible, maxPerSector) {
-    if (!maxPerSector || maxPerSector <= 0) return sortedEligible.slice(0, 5);
+  function selectTop5(sortedEligible, maxPerSector, opts) {
+    const actionableOnly = Boolean(opts && opts.actionableOnly);
+    const pool = actionableOnly
+      ? sortedEligible.filter((s) => (s.tradeStatus && s.tradeStatus.code === "buy_now"))
+      : sortedEligible;
+    if (!maxPerSector || maxPerSector <= 0) return pool.slice(0, 5);
     const out = [];
     const counts = {};
-    for (const s of sortedEligible) {
+    for (const s of pool) {
       const k = s.sectorKey;
       if ((counts[k] || 0) < maxPerSector) {
         out.push(s);
@@ -886,8 +959,8 @@
   }
 
   return {
-    sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS, EGX_HOLIDAYS,
-    clamp, normAr, getNormalizedSectorKey, calcThndrFee, getRegimeInfo, scoreRange,
+    sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, DEFAULT_BUY_GATE, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS, EGX_HOLIDAYS,
+    clamp, normAr, getNormalizedSectorKey, calcThndrFee, getRegimeInfo, isBearMarket, scoreRange,
     isEgxTradingDay, countTradingDaysBetween, addTradingDays, getTradeStatus,
     detectAnomalies, analyzeStock, selectTop5, layoutLadderMarkers, computePortfolioItem,
     analyzePortfolioRisk, computeMarketMood, computeMoneyFlow, computeSessionStats,

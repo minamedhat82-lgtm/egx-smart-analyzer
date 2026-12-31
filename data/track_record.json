@@ -17,24 +17,6 @@
   },
   "cohorts": [
     {
-      "date": "2026-12-31",
-      "daysHeld": 0,
-      "picks": [
-        "ETEL",
-        "HDBK",
-        "EFID",
-        "AMOC",
-        "COMI"
-      ],
-      "egx30Start": 51328.8,
-      "egx30End": 51328.8,
-      "top5NetPct": 0.0,
-      "egx30Pct": 0.0,
-      "alphaPct": 0.0,
-      "status": "pending",
-      "details": []
-    },
-    {
       "date": "2026-12-30",
       "daysHeld": 1,
       "picks": [

@@ -60,20 +60,34 @@ class TestDailyReport(unittest.TestCase):
             "watchlist": ["COMI"],
         }
         report = dr.build_report(self.latest, None, profile=profile)
-        self.assertEqual(len(report["top5"]), 5)
+        self.assertEqual(len(report["watchlist"]), 5)
+        self.assertLessEqual(len(report["top5"]), 5)
         for s in report["top5"]:
+            self.assertEqual(s["tradeStatus"], "buy_now")
+        for s in report["watchlist"]:
             self.assertTrue(s["shariah"], f"{s['ticker']} is not Shariah compliant")
-        sectors = [s["sectorKey"] for s in report["top5"]]
-        self.assertEqual(len(set(sectors)), 5, f"Expected 5 distinct sectors, got {sectors}")
+        sectors = [s["sectorKey"] for s in report["watchlist"]]
+        self.assertEqual(len(set(sectors)), 5, f"Expected 5 distinct sectors in watchlist, got {sectors}")
         self.assertIn("القاهرة", report["generatedAt"])
         self.assertEqual(report["profile"]["maxPerSector"], 1)
 
     def test_telegram_html_escaping_and_truncation(self):
         report = dr.build_report(self.latest, None)
-        report["top5"][0]["nameAr"] = "شركة <A & B>"
+        if report["top5"]:
+            report["top5"][0]["nameAr"] = "شركة <A & B>"
+        else:
+            report["top5"] = [{
+                "rank": 1, "ticker": "TEST", "nameAr": "شركة <A & B>", "shariah": False,
+                "totalScore": 80, "close": 10, "entryLow": 9.8, "entryHigh": 10.1,
+                "sl": 9.2, "tp1": 11.5, "rr1": 1.8, "rs1M": 5.0,
+            }]
         msg = dr.format_telegram_html(report)
         self.assertIn("&lt;A &amp; B&gt;", msg)
         self.assertNotIn("<A & B>", msg)
+        # Empty top5 must explicitly state no opportunity today
+        empty_rep = dr.build_report(self.latest, None)
+        empty_rep["top5"] = []
+        self.assertIn("مفيش فرصة النهارده", dr.format_telegram_html(empty_rep))
         truncated = dr._truncate_html_lines(["<b>line1</b>", "<b>" + ("x" * 50) + "</b>"], limit=20)
         self.assertEqual(truncated, "<b>line1</b>")
 
@@ -159,6 +173,46 @@ class TestTrackRecord(unittest.TestCase):
         rep = dr.build_report(snap, None)
         tickers = [x["ticker"] for x in rep["top5"]]
         self.assertNotIn("CAFAKE", tickers)
+
+
+class TestIntradayAndCorpActions(unittest.TestCase):
+    def test_intraday_triggers_and_dedup(self):
+        import intraday_alerts as ia
+        plans = [
+            {"ticker": "GOOD", "totalScore": 80, "fAvailCount": 8, "avgVal30": 30e6, "rr1": 1.9, "entryLow": 98, "entryHigh": 100, "sl": 93, "tp1": 110, "tp2": 120},
+            {"ticker": "JUNK", "totalScore": 35, "fAvailCount": 1, "avgVal30": 15e6, "rr1": 1.9, "entryLow": 9, "entryHigh": 10, "sl": 8, "tp1": 12, "tp2": 14},
+            {"ticker": "STOP", "totalScore": 75, "fAvailCount": 7, "avgVal30": 20e6, "rr1": 1.7, "entryLow": 50, "entryHigh": 52, "sl": 47, "tp1": 58, "tp2": 64},
+            {"ticker": "WIN1", "totalScore": 78, "fAvailCount": 8, "avgVal30": 25e6, "rr1": 1.8, "entryLow": 20, "entryHigh": 21, "sl": 18, "tp1": 24, "tp2": 28},
+        ]
+        quotes = {
+            "GOOD": {"close": 99.5, "change": 0.5, "high": 100, "low": 98.5},
+            "JUNK": {"close": 9.5, "change": 0.0, "high": 9.6, "low": 9.4},
+            "STOP": {"close": 46.5, "change": -4.0, "high": 49, "low": 46.0},
+            "WIN1": {"close": 24.5, "change": 5.0, "high": 25.0, "low": 22.0},
+        }
+        alerts, sent = ia.evaluate_intraday_triggers(plans, quotes, "2026-12-31", [], "sideways")
+        evs = {(a["ticker"], a["event"]) for a in alerts}
+        self.assertIn(("GOOD", "entry"), evs)
+        self.assertNotIn(("JUNK", "entry"), evs, "Low-score/thin-data stock must not fire buy alert")
+        self.assertIn(("STOP", "sl"), evs)
+        self.assertIn(("WIN1", "tp1"), evs)
+        # Re-running same session with updated sent state emits 0 duplicate alerts
+        alerts2, _ = ia.evaluate_intraday_triggers(plans, quotes, "2026-12-31", sent, "sideways")
+        self.assertEqual(alerts2, [])
+
+    def test_persistent_corp_action_quarantine_across_sessions(self):
+        import update_egx_data as u
+        with tempfile.TemporaryDirectory() as tmp:
+            hdir = os.path.join(tmp, "history")
+            os.makedirs(hdir)
+            json.dump({"date": "2026-12-29", "prices": {"ELEC": 1.56}}, open(os.path.join(hdir, "2026-12-29.json"), "w"))
+            json.dump({"date": "2026-12-30", "prices": {"ELEC": 1.04}}, open(os.path.join(hdir, "2026-12-30.json"), "w"))
+            # Even though Dec 31 daily change is normal (-2.88%), ELEC must stay quarantined!
+            snap = {"dateCairo": "2026-12-31", "stocks": [{"ticker": "ELEC", "close": 1.01, "change": -2.88}]}
+            active = u.apply_corp_action_quarantine(snap, tmp, quarantine_days=60)
+            self.assertIn("ELEC", active)
+            self.assertTrue(snap["stocks"][0]["corpActionFlag"])
+            self.assertGreater(snap["stocks"][0]["corpActionUntil"], "2027-03-01")
 
 
 if __name__ == "__main__":

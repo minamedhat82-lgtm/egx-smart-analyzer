@@ -264,15 +264,68 @@ def analyze_stock(s, profile, benchmark=None):
     sl = max(0.01, entry_mid * (1 - stop_pct))
     rps = max(0.001, entry_mid - sl)
 
-    tp1_mult = 1.6 if h == "short" else 2.2 if h == "long" else 1.8
-    tp1 = entry_mid + tp1_mult * rps
-    r1 = s.get("pivotR1")
-    if r1 and entry_mid + 1.4 * rps < r1 <= entry_mid + 2.5 * rps:
-        tp1 = r1
-    tp2 = max(tp1 + rps, entry_mid + 3.0 * rps)
-    r2 = s.get("pivotR2")
-    if r2 and tp1 * 1.05 < r2 <= entry_mid + 4 * rps:
-        tp2 = max(r2, entry_mid + 2.5 * rps)
+    # Real chart-resistance TP1/TP2 matching src/core.js (NO synthetic 1.8x inflation!)
+    raw_res = sorted(
+        float(v)
+        for v in (s.get("pivotR1"), s.get("pivotR2"), s.get("bbUpper"), s.get("high52"), s.get("sma200"), s.get("sma50"))
+        if v is not None and float(v) > entry_mid * 1.02
+    )
+    res_levels = []
+    for v in raw_res:
+        if not res_levels or (v - res_levels[-1]) / res_levels[-1] >= 0.015:
+            res_levels.append(v)
+    valid_tp1 = next((v for v in res_levels if entry_mid + 0.5 * rps <= v <= entry_mid + 4.5 * rps), None)
+    if valid_tp1 is not None:
+        tp1, tp1_src = valid_tp1, "resistance"
+    else:
+        tp1, tp1_src = entry_mid + 2.0 * rps, "atr_ext"
+    valid_tp2 = next((v for v in res_levels if tp1 * 1.03 <= v <= entry_mid + 6.5 * rps), None)
+    if valid_tp2 is not None:
+        tp2, tp2_src = valid_tp2, "resistance"
+    else:
+        tp2, tp2_src = tp1 + 1.5 * rps, "atr_ext"
+    rr1_val = (tp1 - entry_mid) / rps
+
+    # Strict buyability gate matching src/core.js DEFAULT_BUY_GATE
+    corp_flag = bool(s.get("corpActionFlag") or (s.get("change") is not None and abs(s["change"]) > 20.5))
+    b = benchmark or {}
+    is_bear = (b.get("regime") == "bearish") or bool(b.get("sma200") and b.get("close") and b["close"] < b["sma200"])
+    min_score = float(profile.get("minBuyScore", 65))
+    min_cov_cnt = int(profile.get("minBuyFundCov", 6))
+    min_liq_m = float(profile.get("minLiqM", 10))
+    min_rr = float(profile.get("minBuyRR", 1.5))
+    pause_in_bear = bool(profile.get("pauseInBear", True))
+
+    fail_ar = []
+    if pause_in_bear and is_bear:
+        fail_ar.append("السوق هابط")
+    if (s.get("currency") or "EGP") != "EGP":
+        fail_ar.append(f"عملة {s.get('currency')}")
+    if total_score < min_score:
+        fail_ar.append(f"تقييم {total_score:.0f} < {min_score:.0f}")
+    if len(f) < min_cov_cnt:
+        fail_ar.append(f"بيانات {len(f)}/8 < {min_cov_cnt}/8")
+    liq_m = (s.get("avgVal30") or 0) / 1e6
+    if liq_m < min_liq_m:
+        fail_ar.append(f"سيولة {liq_m:.1f}M < {min_liq_m:.0f}M")
+    if rr1_val < min_rr:
+        fail_ar.append(f"R:R 1:{rr1_val:.2f} < {min_rr}")
+
+    in_zone = entry_low <= close <= entry_high * 1.005
+    if corp_flag:
+        ts_code, ts_ar = "invalidated", f"اتلغت (إجراء رأسمالي{' حتى ' + s['corpActionUntil'] if s.get('corpActionUntil') else ''})"
+    elif close <= sl:
+        ts_code, ts_ar = "invalidated", "اتلغت (كسر الوقف)"
+    elif close >= tp1 * 0.97:
+        ts_code, ts_ar = "near_tp", "قرب الهدف TP1"
+    elif in_zone and not fail_ar:
+        ts_code, ts_ar = "buy_now", "اشتري دلوقتي (كل الشروط محققة)"
+    elif in_zone and fail_ar:
+        ts_code, ts_ar = "wait", f"استنى ({fail_ar[0]})"
+    elif close > entry_high * 1.005:
+        ts_code, ts_ar = "wait", "استنى تهدئة للمنطقة"
+    else:
+        ts_code, ts_ar = "wait", "استنى تأكيد ارتداد"
 
     return {
         "ticker": s["ticker"],
@@ -283,6 +336,8 @@ def analyze_stock(s, profile, benchmark=None):
         "sectorKey": sec,
         "sectorAr": SECTOR_AR.get(sec, sec),
         "shariah": bool(s.get("shariah")),
+        "corpActionFlag": corp_flag,
+        "corpActionUntil": s.get("corpActionUntil"),
         "close": round(close, 2),
         "change": round(s.get("change") or 0, 2),
         "avgVal30": s.get("avgVal30") or 0,
@@ -290,6 +345,7 @@ def analyze_stock(s, profile, benchmark=None):
         "techScore": round(tech_score, 1),
         "totalScore": round(total_score, 1),
         "fundCoverage": round(cov, 2),
+        "fAvailCount": len(f),
         "rs1M": round(rs1, 1) if rs1 is not None else None,
         "rs3M": round(rs3, 1) if rs3 is not None else None,
         "entryLow": round(entry_low, 2),
@@ -298,9 +354,28 @@ def analyze_stock(s, profile, benchmark=None):
         "sl": round(sl, 2),
         "tp1": round(tp1, 2),
         "tp2": round(tp2, 2),
-        "rr1": round((tp1 - entry_mid) / rps, 1),
+        "tp1Source": tp1_src,
+        "tp2Source": tp2_src,
+        "rr1": round(rr1_val, 2),
+        "tradeStatus": ts_code,
+        "tradeStatusAr": ts_ar,
+        "failReasons": fail_ar,
         "anomalies": s.get("anomalies") or [],
     }
+
+
+def _pick_diversified(items, max_per_sec, limit=5):
+    if not max_per_sec or max_per_sec <= 0:
+        return items[:limit]
+    picked = []
+    counts = {}
+    for x in items:
+        if counts.get(x["sectorKey"], 0) < max_per_sec:
+            picked.append(x)
+            counts[x["sectorKey"]] = counts.get(x["sectorKey"], 0) + 1
+        if len(picked) == limit:
+            break
+    return picked
 
 
 def eligible_top5(snap, profile):
@@ -323,33 +398,25 @@ def eligible_top5(snap, profile):
             continue
         if a["currency"] != "EGP" or a["fundCoverage"] < 0.5 or a["avgVal30"] < min_liq:
             continue
-        if raw.get("corpActionFlag") or (raw.get("change") is not None and abs(raw["change"]) > 20.5):
+        if a["corpActionFlag"]:
             continue
         eligible.append(a)
     eligible.sort(key=lambda x: x["totalScore"], reverse=True)
-
-    if max_per_sec > 0:
-        picked = []
-        counts = {}
-        for x in eligible:
-            if counts.get(x["sectorKey"], 0) < max_per_sec:
-                picked.append(x)
-                counts[x["sectorKey"]] = counts.get(x["sectorKey"], 0) + 1
-            if len(picked) == 5:
-                break
-        return all_analyzed, eligible, picked
-    return all_analyzed, eligible, eligible[:5]
+    actionable = [x for x in eligible if x["tradeStatus"] == "buy_now"]
+    top5 = _pick_diversified(actionable, max_per_sec, 5)
+    watchlist = _pick_diversified(eligible, max_per_sec, 5)
+    return all_analyzed, eligible, top5, watchlist
 
 
 def build_report(latest, prev=None, app_url="", profile=None):
     profile = profile or load_profile()
-    today_all_an, today_elig, today_top5 = eligible_top5(latest, profile)
+    today_all_an, today_elig, today_top5, today_watchlist = eligible_top5(latest, profile)
     today_all_map = {x["ticker"]: x for x in today_all_an}
     today_top_tickers = [x["ticker"] for x in today_top5]
 
     prev_top5, prev_map, prev_regime = [], {}, None
     if prev and prev.get("stocks"):
-        _, prev_elig, prev_top5 = eligible_top5(prev, profile)
+        _, prev_elig, prev_top5, _ = eligible_top5(prev, profile)
         prev_map = {x["ticker"]: x for x in prev_elig}
         if prev.get("benchmark"):
             prev_regime = prev["benchmark"].get("regime")
@@ -443,7 +510,9 @@ def build_report(latest, prev=None, app_url="", profile=None):
         },
         "eligibleCount": len(today_elig),
         "totalCount": len(latest.get("stocks", [])),
+        "buyableCount": len(today_top5),
         "top5": top5_enriched,
+        "watchlist": today_watchlist,
         "entered": entered,
         "exited": exited,
         "gainers": [{"ticker": x["ticker"], "nameAr": x["nameAr"], "close": x["close"], "change": x["change"]} for x in gainers],
@@ -496,29 +565,40 @@ def format_telegram_html(report):
     if b.get("regimeChanged"):
         lines.append(f"🚨 <b>تحول في اتجاه السوق:</b> من {_esc(b['prevRegimeAr'])} إلى {_esc(b['regimeAr'])}")
 
-    lines += ["", "<b>2️⃣ أفضل 5 أسهم اليوم</b>"]
-    for s in report["top5"]:
-        sh = " ☪" if s["shariah"] else ""
-        rs = f" | RS1M: {'+' if s['rs1M']>0 else ''}{s['rs1M']}%" if s.get("rs1M") is not None else ""
-        if s.get("isNew"):
-            tag = "🆕 دخول جديد"
-        elif s.get("rankDelta"):
-            d = s["rankDelta"]
-            tag = f"⬆️ +{d}" if d > 0 else f"⬇️ {d}"
-        else:
-            tag = "—"
-        sc_d = f" ({'+' if s['scoreDelta']>0 else ''}{s['scoreDelta']})" if (s.get("scoreDelta") not in (None, 0)) else ""
-        lines.append(
-            f"<b>#{s['rank']} {_esc(s['ticker'])}</b> ({_esc(s['nameAr'])}){sh} — <b>{s['totalScore']}</b>{sc_d} [{tag}]\n"
-            f"   السعر: {s['close']} | دخول: {s['entryLow']}–{s['entryHigh']} | SL: {s['sl']} | TP1: {s['tp1']}{rs}"
-        )
+    lines += ["", "<b>2️⃣ فرص الشراء المؤهلة اليوم (اشتري دلوقتي فقط)</b>"]
+    if not report["top5"]:
+        lines.append("⏸ <b>مفيش فرصة النهارده</b> — لا يوجد سهم يحقق كل الشروط معاً (التقييم ≥65، البيانات ≥75%، السيولة ≥10M، R:R ≥1.5، داخل منطقة الدخول).")
+    else:
+        for s in report["top5"]:
+            sh = " ☪" if s["shariah"] else ""
+            rs = f" | RS1M: {'+' if s['rs1M']>0 else ''}{s['rs1M']}%" if s.get("rs1M") is not None else ""
+            if s.get("isNew"):
+                tag = "🆕 دخول جديد"
+            elif s.get("rankDelta"):
+                d = s["rankDelta"]
+                tag = f"⬆️ +{d}" if d > 0 else f"⬇️ {d}"
+            else:
+                tag = "—"
+            sc_d = f" ({'+' if s['scoreDelta']>0 else ''}{s['scoreDelta']})" if (s.get("scoreDelta") not in (None, 0)) else ""
+            lines.append(
+                f"<b>#{s['rank']} {_esc(s['ticker'])}</b> ({_esc(s['nameAr'])}){sh} — <b>{s['totalScore']}</b>{sc_d} [{tag}]\n"
+                f"   السعر: {s['close']} | دخول: {s['entryLow']}–{s['entryHigh']} | SL: {s['sl']} | TP1: {s['tp1']} (1:{s.get('rr1')}){rs}"
+            )
+
+    wl = report.get("watchlist") or []
+    top_tks = {x["ticker"] for x in report["top5"]}
+    wl_only = [x for x in wl if x["ticker"] not in top_tks]
+    if wl_only:
+        lines += ["", "<b>👀 قائمة المراقبة (ليست للشراء الآن)</b>"]
+        for x in wl_only[:5]:
+            lines.append(f"• <b>{_esc(x['ticker'])}</b> ({x['totalScore']}) — {_esc(x.get('tradeStatusAr','استنى'))}")
 
     if report["entered"] or report["exited"]:
         lines.append("")
         if report["entered"]:
-            lines.append(f"🟢 <b>دخل القائمة:</b> {_esc(', '.join(report['entered']))}")
+            lines.append(f"🟢 <b>دخل فرص الشراء:</b> {_esc(', '.join(report['entered']))}")
         if report["exited"]:
-            lines.append(f"🔴 <b>خرج من القائمة:</b> {_esc(', '.join(report['exited']))}")
+            lines.append(f"🔴 <b>خرج من فرص الشراء:</b> {_esc(', '.join(report['exited']))}")
 
     if report["sectorWarnings"]:
         lines.append(f"⚠️ <b>تنبيه تركّز قطاعي:</b> {_esc(' | '.join(report['sectorWarnings']))}")

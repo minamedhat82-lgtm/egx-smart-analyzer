@@ -1,0 +1,11 @@
+{
+  "ELEC": {
+    "detectedDate": "2026-12-30",
+    "prevDate": "2026-12-29",
+    "prevClose": 1.56,
+    "close": 1.04,
+    "changePct": -33.33,
+    "quarantineUntil": "2027-04-01",
+    "source": "history_cliff"
+  }
+}

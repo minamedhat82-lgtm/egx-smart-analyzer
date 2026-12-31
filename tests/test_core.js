@@ -224,6 +224,46 @@ test("analyzePortfolioRisk flags sector concentration >= 40% and high pairwise c
   assert.ok(warns.some((w) => w.type === "corr" && w.r >= 0.74), "Should warn on COMI:HDBK r=0.74 correlation");
 });
 
+test("strict buy_now gate blocks low-score, thin-data, illiquid, low-R:R, and bear-market stocks", () => {
+  const bullBench = { close: 52000, sma200: 50000, regime: "bullish" };
+  const bearBench = { close: 49000, sma200: 51000, regime: "sideways" }; // below SMA200 = bear!
+
+  // Good stock passing every single gate
+  const good = {
+    ticker: "GOOD", close: 100, currency: "EGP", avgVal30: 30e6,
+    pe: 7, pb: 1.3, roe: 42, de: 0.2, netMargin: 28, divYield: 6, netIncomeGrowth: 40, revGrowth: 30,
+    sma20: 99, sma50: 95, sma200: 85, rsi: 56, macd: 1.5, macdSignal: 1.0, adx: 30, atr: 3.0,
+    pivotS1: 95, pivotR1: 112, pivotR2: 122, perf1M: 8, perf3M: 20,
+  };
+  const aGood = EGXCore.analyzeStock(good, { benchmark: bullBench, pauseInBear: true });
+  assert.strictEqual(aGood.tradeStatus.code, "buy_now", `GOOD should be buy_now, got ${JSON.stringify(aGood.tradeStatus)}`);
+
+  // Same stock during bear market (below SMA200) -> blocked!
+  const aBear = EGXCore.analyzeStock(good, { benchmark: bearBench, pauseInBear: true });
+  assert.strictEqual(aBear.tradeStatus.code, "wait", "Bear market must pause buy_now");
+
+  // Thin fundamental coverage (1/8) even if in zone & high R:R -> blocked!
+  const thin = { ...good, ticker: "THIN", pb: null, roe: null, de: null, netMargin: null, divYield: null, netIncomeGrowth: null, revGrowth: null };
+  const aThin = EGXCore.analyzeStock(thin, { benchmark: bullBench, pauseInBear: true });
+  assert.notStrictEqual(aThin.tradeStatus.code, "buy_now", "1/8 fundamental coverage must never be buy_now");
+
+  // Low R:R (< 1.5) -> blocked!
+  const lowRR = { ...good, ticker: "LOWR", pivotR1: 104 };
+  const aLowRR = EGXCore.analyzeStock(lowRR, { benchmark: bullBench, pauseInBear: true });
+  assert.notStrictEqual(aLowRR.tradeStatus.code, "buy_now", "R:R < 1.5 must never be buy_now");
+
+  // Illiquid (< 10M EGP) -> blocked!
+  const illiq = { ...good, ticker: "ILLQ", avgVal30: 3e6 };
+  const aIlliq = EGXCore.analyzeStock(illiq, { benchmark: bullBench, pauseInBear: true });
+  assert.notStrictEqual(aIlliq.tradeStatus.code, "buy_now", "avgVal30 < 10M must never be buy_now");
+
+  // actionableOnly selectTop5 returns [] when zero buy_now stocks exist (never pads!)
+  const onlyActionable = EGXCore.selectTop5([aThin, aLowRR, aIlliq], 0, { actionableOnly: true });
+  assert.strictEqual(onlyActionable.length, 0, "actionableOnly must return empty array when no buy_now");
+  const mixedActionable = EGXCore.selectTop5([aGood, aThin, aLowRR], 0, { actionableOnly: true });
+  assert.deepStrictEqual(mixedActionable.map((x) => x.ticker), ["GOOD"]);
+});
+
 if (!process.exitCode) {
   console.log(`\nALL ${passed} EGXCore unit tests passed.`);
 }

@@ -12,6 +12,7 @@ Zero external dependencies (Python 3.12 stdlib only).
 import argparse
 import csv
 import datetime
+import glob
 import json
 import os
 import re
@@ -27,6 +28,7 @@ from egx_metadata import (
     EGX30_WEIGHTS,
     EGX33_SHARIAH,
     EGX70_TICKERS,
+    EGX_HOLIDAYS,
     FX_EXPOSURE,
     SECTOR_OVERRIDES,
 )
@@ -113,10 +115,13 @@ def fetch_usdegp():
 def detect_anomalies(s):
     flags = []
     if s.get("corpActionFlag"):
+        until_ar = f" (حجر حتى {s['corpActionUntil']})" if s.get("corpActionUntil") else ""
+        until_en = f" (quarantined until {s['corpActionUntil']})" if s.get("corpActionUntil") else ""
+        chg = s.get("corpActionChange") if s.get("corpActionChange") is not None else s.get("change")
         flags.append({
             "code": "corp_action",
-            "ar": f"تحرك يتجاوز الحد السعري ({s.get('change')}%) — غالباً إجراء رأسمالي (حق اكتتاب/أسهم مجانية/تجزئة). المؤشرات الفنية القديمة غير معدّلة وتُستبعد من الترشيح",
-            "en": f"Move exceeds EGX ±20% limit ({s.get('change')}%) — likely corporate action (rights/bonus/split). Old technicals unadjusted & excluded",
+            "ar": f"تحرك يتجاوز الحد السعري ({chg}%){until_ar} — غالباً إجراء رأسمالي. المؤشرات الفنية محجورة لحين تعديل السلسلة السعرية",
+            "en": f"Move exceeds EGX ±20% limit ({chg}%){until_en} — likely corporate action. Technicals quarantined",
         })
     if s.get("divYield") is not None and s["divYield"] > 12:
         flags.append({"code": "high_div", "ar": f"توزيع استثنائي مرتفع ({s['divYield']}%) — تحقق من استدامته", "en": f"High div yield ({s['divYield']}%) — verify if one-off"})
@@ -417,6 +422,106 @@ def write_csv(snapshot, path):
             w.writerow(row)
 
 
+def add_trading_days(date_str, count=60):
+    dt = datetime.date.fromisoformat(date_str)
+    added = 0
+    while added < count:
+        dt += datetime.timedelta(days=1)
+        if dt.weekday() in (4, 5):  # Fri=4, Sat=5
+            continue
+        if dt.isoformat() in EGX_HOLIDAYS:
+            continue
+        added += 1
+    return dt.isoformat()
+
+
+def apply_corp_action_quarantine(snapshot, data_dir, quarantine_days=60):
+    """Persists >20.5% price cliffs across sessions so unadjusted technicals stay quarantined for 60 trading days."""
+    date_str = snapshot.get("dateCairo") or datetime.datetime.now(CAIRO_TZ).strftime("%Y-%m-%d")
+    ca_path = os.path.join(data_dir, "corp_actions.json")
+    hist_dir = os.path.join(data_dir, "history")
+
+    registry = {}
+    if os.path.exists(ca_path):
+        try:
+            loaded = json.load(open(ca_path, encoding="utf-8"))
+            if isinstance(loaded, dict):
+                registry = loaded
+        except Exception:
+            registry = {}
+
+    # 1. Scan archived daily history for day-over-day price cliffs exceeding EGX ±20% limit
+    files = sorted(glob.glob(os.path.join(hist_dir, "*.json")))[-70:]
+    prev = None
+    for fp in files:
+        try:
+            d = json.load(open(fp, encoding="utf-8"))
+        except Exception:
+            continue
+        if prev and d.get("date") and d.get("prices"):
+            for tk, px in d["prices"].items():
+                p0 = (prev.get("prices") or {}).get(tk)
+                if p0 and px and p0 > 0:
+                    chg = round(((px - p0) / p0) * 100.0, 2)
+                    if abs(chg) > 20.5:
+                        until = add_trading_days(d["date"], quarantine_days)
+                        cur = registry.get(tk)
+                        if not cur or cur.get("quarantineUntil", "") < until:
+                            registry[tk] = {
+                                "detectedDate": d["date"],
+                                "prevDate": prev.get("date"),
+                                "prevClose": round(p0, 3),
+                                "close": round(px, 3),
+                                "changePct": chg,
+                                "quarantineUntil": until,
+                                "source": "history_cliff",
+                            }
+        prev = d
+
+    # 2. Check today's scanner daily moves and OHLC gap vs previous archived close
+    prev_prices = (prev.get("prices") or {}) if prev and prev.get("date") != date_str else {}
+    for s in snapshot.get("stocks", []):
+        tk = s["ticker"]
+        chg = s.get("change")
+        detected_chg = None
+        src = None
+        if chg is not None and abs(chg) > 20.5:
+            detected_chg, src = chg, "daily_change"
+        elif prev_prices.get(tk) and s.get("close"):
+            p0 = prev_prices[tk]
+            if p0 > 0:
+                calc_chg = round(((s["close"] - p0) / p0) * 100.0, 2)
+                if abs(calc_chg) > 20.5:
+                    detected_chg, src = calc_chg, "prev_close_gap"
+        if detected_chg is not None:
+            until = add_trading_days(date_str, quarantine_days)
+            registry[tk] = {
+                "detectedDate": date_str,
+                "prevClose": prev_prices.get(tk),
+                "close": s.get("close"),
+                "changePct": detected_chg,
+                "quarantineUntil": until,
+                "source": src,
+            }
+
+    # 3. Prune expired entries & apply active quarantine flags onto snapshot stocks
+    active = {tk: v for tk, v in registry.items() if v.get("quarantineUntil", "") >= date_str}
+    for s in snapshot.get("stocks", []):
+        tk = s["ticker"]
+        if tk in active:
+            info = active[tk]
+            s["corpActionFlag"] = True
+            s["corpActionDate"] = info.get("detectedDate")
+            s["corpActionUntil"] = info.get("quarantineUntil")
+            s["corpActionChange"] = info.get("changePct")
+            s["anomalies"] = detect_anomalies(s)
+
+    os.makedirs(data_dir, exist_ok=True)
+    with open(ca_path, "w", encoding="utf-8") as f:
+        json.dump(active, f, ensure_ascii=False, indent=2)
+    return active
+
+
 def archive_compact_history(snapshot, data_dir):
     """Stores a compact daily price/score record in data/history/YYYY-MM-DD.json for forward track record."""
     date_str = snapshot.get("dateCairo") or datetime.datetime.now(CAIRO_TZ).strftime("%Y-%m-%d")
@@ -512,10 +617,14 @@ def main():
                 f"keeping existing {latest_json} and skipping history archive for {snapshot['dateCairo']}."
             )
         else:
+            active_ca = apply_corp_action_quarantine(snapshot, args.data_dir)
+            with open(json_path, "w", encoding="utf-8") as f:
+                json.dump(snapshot, f, ensure_ascii=False, indent=2)
             shutil.copyfile(json_path, latest_json)
             shutil.copyfile(csv_path, latest_csv)
             hist_file = archive_compact_history(snapshot, args.data_dir)
-            print(f"Synced data dir -> {latest_json} | history -> {hist_file}")
+            ca_msg = f" | quarantined: {','.join(sorted(active_ca.keys()))}" if active_ca else ""
+            print(f"Synced data dir -> {latest_json} | history -> {hist_file}{ca_msg}")
 
     print(f"Saved {snapshot['count']} stocks | USD/EGP: {snapshot['macro']['usdEgp'].get('rate')}")
     if snapshot["benchmark"]:

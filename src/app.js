@@ -42,6 +42,7 @@
     minCov50: true,
     egpOnly: true,
     applyRegime: true,
+    pauseInBear: true,
     onePerSector: false,
     showOnlyEligible: true,
     search: "",
@@ -74,7 +75,7 @@
       lblCapital: "رأس المال (ج.م)", lblRisk: "المخاطرة/صفقة", lblMaxPos: "حد أقصى/سهم", lblHorizon: "الأفق الزمني",
       hShort: "قصير", hMed: "متوسط", hLong: "طويل", lblUniverse: "نطاق الأسهم", lblSector: "القطاع",
       lblFx: "التعرض الدولاري", lblLiq: "أدنى سيولة", lblTbill: "عائد الأذون (%)",
-      fShariah: "شرعي فقط (EGX33)", fMinCov: "تغطية أساسية ≥ 50%", fEgpOnly: "بالجنيه فقط", fRegime: "تعديل مخاطرة السوق", onePerSec: "سهم/قطاع فقط",
+      fShariah: "شرعي فقط (EGX33)", fMinCov: "تغطية أساسية ≥ 50%", fEgpOnly: "بالجنيه فقط", fRegime: "تعديل مخاطرة السوق", fPauseBear: "إيقاف الشراء بالسوق الهابط", onePerSec: "سهم/قطاع فقط",
       hmTitle: "الخريطة الحرارية للبورصة المصرية (EGX)", hmSub: "كل أسهم EGX30 + EGX70 ملونة حسب حركة اليوم — اضغط على أي سهم لعرض الشارت المباشر وخطة الدخول.",
       scrTitle: "فاحص كل الأسهم المصرية", scrSub: "ابحث بالعربي أو الإنجليزي (ايديتا / EFID / المصرية) ورتّب حسب أي عمود أو اختر فلتر جاهز.",
       showOnlyEligible: "المؤهلة فقط", chTitle: "الشارتات المباشرة للبورصة المصرية", chSub: "شموع TradingView التفاعلية لكل أسهم EGX30 + EGX70 مع المتوسطات المتحركة والمؤشرات.",
@@ -108,7 +109,7 @@
       lblCapital: "Capital (EGP)", lblRisk: "Risk / trade", lblMaxPos: "Max / stock", lblHorizon: "Horizon",
       hShort: "Short", hMed: "Medium", hLong: "Long", lblUniverse: "Universe", lblSector: "Sector",
       lblFx: "FX Exposure", lblLiq: "Min Liquidity", lblTbill: "T-Bill Yield (%)",
-      fShariah: "Shariah Only (EGX33)", fMinCov: "Fund Cov ≥ 50%", fEgpOnly: "EGP Only", fRegime: "Regime Risk Scaling", onePerSec: "1 / Sector Only",
+      fShariah: "Shariah Only (EGX33)", fMinCov: "Fund Cov ≥ 50%", fEgpOnly: "EGP Only", fRegime: "Regime Risk Scaling", fPauseBear: "Pause Buys in Bear Market", onePerSec: "1 / Sector Only",
       hmTitle: "EGX Market Heatmap", hmSub: "All EGX30 + EGX70 stocks colored by daily move — click any tile for chart & entry plan.",
       scrTitle: "Full EGX Stock Screener", scrSub: "Search in Arabic or English and sort any column or apply quick preset screens.",
       showOnlyEligible: "Eligible only", chTitle: "Live EGX Charts", chSub: "Interactive TradingView candles for EGX30 + all 101 stocks.",
@@ -278,6 +279,7 @@
       capital: state.capital, riskPct: state.riskPct, maxPosPct: state.maxPosPct,
       horizon: state.horizon, wFund: state.wFund, tbillRate: state.tbillRate,
       benchmark: snapshot.benchmark, fees, applyRegime: state.applyRegime,
+      pauseInBear: state.pauseInBear,
     };
     const all = (snapshot.stocks || []).map((raw) => {
       const ov = overrides[raw.ticker];
@@ -297,9 +299,11 @@
       return true;
     });
 
-    const top5 = C.selectTop5(eligible, state.onePerSector ? 1 : 0);
+    const maxPerSec = state.onePerSector ? 1 : 0;
+    const top5 = C.selectTop5(eligible, maxPerSec, { actionableOnly: true });
+    const watchlist = C.selectTop5(eligible, maxPerSec, { actionableOnly: false });
     const allMap = Object.fromEntries(all.map((s) => [s.ticker, s]));
-    lastResult = { all, eligible, top5, allMap };
+    lastResult = { all, eligible, top5, watchlist, allMap };
     lastSession = C.computeSessionStats(all, snapshot.benchmark);
   }
 
@@ -328,6 +332,7 @@
     document.getElementById("tog-mincov").classList.toggle("active", state.minCov50);
     document.getElementById("tog-egponly").classList.toggle("active", state.egpOnly);
     document.getElementById("tog-regime").classList.toggle("active", state.applyRegime);
+    document.getElementById("tog-pause-bear").classList.toggle("active", state.pauseInBear);
     document.getElementById("tog-one-per-sec").classList.toggle("active", state.onePerSector);
 
     const hShort = state.horizon === "short" ? "Short" : state.horizon === "long" ? "Long" : "Med";
@@ -957,7 +962,39 @@
           <button class="btn-ghost btn-sm" data-act="edit" data-ticker="${s.ticker}">✏️ ${isAr()?"تعديل البيانات":"Edit"}</button>
         </div>
       </article>`;
-    }).join("") || `<div class="card" style="padding:32px;text-align:center;color:var(--muted)">${isAr()?"لا توجد أسهم تطابق الفلاتر الحالية.":"No stocks match current filters."}</div>`;
+    }).join("") || `<div class="card" style="padding:28px;text-align:center">
+      <div style="font-size:28px;margin-bottom:6px">⏸</div>
+      <h3 style="margin:0 0 6px;font-size:18px;color:var(--navy)">${isAr() ? "مفيش فرصة النهارده" : "No actionable opportunity today"}</h3>
+      <p style="margin:0;color:var(--muted);font-size:13px">${isAr() ? "لا يوجد سهم يحقق جميع شروط الدخول الآن معاً (تقييم ≥ 65، تغطية أساسية ≥ 75%، سيولة ≥ 10M، عائد/مخاطرة ≥ 1:1.5، وداخل منطقة الدخول). خليك في الكاش وراقب القائمة بالأسفل." : "No stock currently passes all buy gates together (score ≥ 65, coverage ≥ 75%, liquidity ≥ 10M, R:R ≥ 1.5, inside entry zone). Stay in cash and monitor the watchlist below."}</p>
+    </div>`;
+
+    const wlEl = document.getElementById("top5-watchlist");
+    if (wlEl) {
+      const topSet = new Set(top5.map((x) => x.ticker));
+      const wlOnly = (lastResult.watchlist || []).filter((x) => !topSet.has(x.ticker));
+      wlEl.innerHTML = wlOnly.length ? `<div class="card" style="padding:18px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+          <strong style="font-size:16px">👀 ${isAr() ? "قائمة المراقبة (أعلى تقييم — ليست للشراء الآن)" : "Watchlist (Top Scored — Not Buy Now)"}</strong>
+          <span class="pill pill-amber">${isAr() ? "انتظر تحقق الشروط" : "Wait for gates"}</span>
+        </div>
+        <div class="tbl-wrap"><table class="egx-tbl"><thead><tr>
+          <th>${isAr()?"السهم":"Stock"}</th><th class="num">${isAr()?"التقييم":"Score"}</th><th class="num">${isAr()?"التغطية":"Cov"}</th>
+          <th class="num">${isAr()?"السعر":"Price"}</th><th class="num">${isAr()?"الدخول":"Entry"}</th><th class="num">R:R</th>
+          <th>${isAr()?"سبب الانتظار":"Why Waiting"}</th>
+        </tr></thead><tbody>${wlOnly.map((s) => {
+          const ts = s.tradeStatus || C.getTradeStatus(s);
+          return `<tr>
+            <td><button class="font-mono" style="font-weight:800;color:var(--blue)" data-act="detail" data-ticker="${s.ticker}">${s.ticker}</button> <span class="muted" style="font-size:11px">${stockName(s)}</span></td>
+            <td class="num font-mono ltr"><strong>${s.totalScore.toFixed(1)}</strong></td>
+            <td class="num font-mono ltr">${s.fAvailCount}/8</td>
+            <td class="num font-mono ltr">${fmt(s.close)}</td>
+            <td class="num font-mono ltr">${fmt(s.entryLow)}–${fmt(s.entryHigh)}</td>
+            <td class="num font-mono ltr ${s.rr1<1.5?"dn-txt":""}">1:${s.rr1.toFixed(2)}</td>
+            <td><span class="pill pill-amber" style="font-size:10.5px">${isAr()?ts.ar:ts.en}</span></td>
+          </tr>`;
+        }).join("")}</tbody></table></div>
+      </div>` : "";
+    }
   }
 
   // ================= 3. INTERACTIVE HEATMAP =================
@@ -1146,11 +1183,12 @@
           </div>
           <div class="two-col">
             <div>
-              ${(r.top5 || []).map((s) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px">
+              ${(r.top5 || []).length ? (r.top5 || []).map((s) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px">
                 <div><button style="font-weight:800;color:var(--blue)" class="font-mono ltr" data-act="detail" data-ticker="${s.ticker}">#${s.rank} ${s.ticker}</button> <span class="muted">${isAr()?s.nameAr:s.nameEn}</span>
-                <div class="font-mono" style="font-size:11.5px;color:var(--muted)"><span class="ltr">${s.entryLow}–${s.entryHigh} • SL ${s.sl} • TP1 ${s.tp1}${s.rs1M!=null?` • RS1M ${fmtSignedPct(s.rs1M,1)}`:""}</span></div></div>
+                <div class="font-mono" style="font-size:11.5px;color:var(--muted)"><span class="ltr">${s.entryLow}–${s.entryHigh} • SL ${s.sl} • TP1 ${s.tp1} (1:${s.rr1})${s.rs1M!=null?` • RS1M ${fmtSignedPct(s.rs1M,1)}`:""}</span></div></div>
                 <div class="font-mono ltr" style="text-align:end"><strong>${s.totalScore}</strong><div style="font-size:11px">${s.isNew?"🆕":s.rankDelta>0?`⬆️ +${s.rankDelta}`:s.rankDelta<0?`⬇️ ${s.rankDelta}`:"—"}</div></div>
-              </div>`).join("")}
+              </div>`).join("") : `<div class="alert-item warn" style="margin-bottom:8px">⏸ <strong>${isAr()?"مفيش فرصة النهارده":"No buyable opportunity today"}</strong> — ${isAr()?"لا يوجد سهم يستوفي كل شروط الشراء الآن.":"No stock meets all buy gates now."}</div>`}
+              ${(r.watchlist || []).filter(w => !(r.top5||[]).some(t => t.ticker === w.ticker)).slice(0, 4).length ? `<div style="font-size:12px;color:var(--muted);margin-top:8px"><strong>👀 ${isAr()?"مراقبة:":"Watchlist:"}</strong> ${(r.watchlist || []).filter(w => !(r.top5||[]).some(t => t.ticker === w.ticker)).slice(0, 4).map(w => `<span class="font-mono">${w.ticker}</span> (${w.totalScore})`).join(" • ")}</div>` : ""}
             </div>
             <div>
               <strong style="font-size:13.5px;display:block;margin-bottom:8px">🔔 ${isAr()?"تنبيهات الأهداف والوقف":"Price & SL Alerts"}</strong>
@@ -1185,47 +1223,71 @@
     const bt = backtestData || {};
     const profs = bt.profiles || [];
     const eqC = bt.bestEquityCurve || [];
+    const noRegC = bt.noRegimeCurve || [];
     const bnC = bt.bestBenchmarkCurve || [];
     let eqSvg = "";
     if (eqC.length >= 2 && bnC.length >= 2) {
-      const vals = [...eqC.map(x=>x.value), ...bnC.map(x=>x.value)];
+      const vals = [...eqC.map(x=>x.value), ...noRegC.map(x=>x.value), ...bnC.map(x=>x.value)];
       const mn = Math.min(...vals), mx = Math.max(...vals), sp = Math.max(1, mx - mn);
-      const W = 680, H = 190, px = 16, py = 18;
+      const W = 680, H = 200, px = 16, py = 26;
       const xOf = (i, n) => px + (i / (n - 1)) * (W - px * 2);
       const yOf = (v) => H - py - ((v - mn) / sp) * (H - py * 2);
       const dEq = eqC.map((p,i)=>`${i?"L":"M"}${xOf(i,eqC.length).toFixed(1)},${yOf(p.value).toFixed(1)}`).join(" ");
+      const dNo = noRegC.length >= 2 ? noRegC.map((p,i)=>`${i?"L":"M"}${xOf(i,noRegC.length).toFixed(1)},${yOf(p.value).toFixed(1)}`).join(" ") : "";
       const dBn = bnC.map((p,i)=>`${i?"L":"M"}${xOf(i,bnC.length).toFixed(1)},${yOf(p.value).toFixed(1)}`).join(" ");
       eqSvg = `<svg viewBox="0 0 ${W} ${H}" dir="ltr" style="width:100%;height:auto;background:#f8fafd;border:1px solid var(--line2);border-radius:12px;margin-bottom:12px;direction:ltr;unicode-bidi:isolate">
-        <path d="${dBn}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 4"/>
+        <path d="${dBn}" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="4 4"/>
+        ${dNo ? `<path d="${dNo}" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="2 3"/>` : ""}
         <path d="${dEq}" fill="none" stroke="#1e6fd9" stroke-width="2.6" stroke-linecap="round"/>
-        <text x="18" y="16" text-anchor="start" style="direction:ltr;unicode-bidi:isolate" font-size="10.5" font-weight="700" fill="#1e6fd9" font-family="IBM Plex Mono,monospace">● Strategy (net fees+slip)</text>
-        <text x="215" y="16" text-anchor="start" style="direction:ltr;unicode-bidi:isolate" font-size="10.5" font-weight="700" fill="#64748b" font-family="IBM Plex Mono,monospace">-- Equal-Weight EGX (${bt.universeCount} stocks)</text>
+        <text x="16" y="16" text-anchor="start" style="direction:ltr;unicode-bidi:isolate" font-size="10.2" font-weight="700" fill="#1e6fd9" font-family="IBM Plex Mono,monospace">● core.js + Regime</text>
+        <text x="160" y="16" text-anchor="start" style="direction:ltr;unicode-bidi:isolate" font-size="10.2" font-weight="700" fill="#d97706" font-family="IBM Plex Mono,monospace">·· No Regime Filter</text>
+        <text x="315" y="16" text-anchor="start" style="direction:ltr;unicode-bidi:isolate" font-size="10.2" font-weight="700" fill="#64748b" font-family="IBM Plex Mono,monospace">-- EGX30 Proxy (${bt.egx30ProxyReturnPct!=null?`+${bt.egx30ProxyReturnPct}%`:`${bt.universeCount} stk`})</text>
       </svg>`;
     }
 
+    const rc = bt.regimeComparison || {};
+    const rcRows = [rc.withoutFilter, rc.withFilter].filter(Boolean);
+    const cal = bt.egx30ProxyCalibration || {};
+    const gs = bt.gateSensitivity || [];
+
     document.getElementById("backtest-body").innerHTML = profs.length ? `<div class="card" style="padding:18px">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-        <strong style="font-size:16px">🧪 ${isAr()?"الاختبار التاريخي الحقيقي (Yahoo .CA — بالوقف والأهداف والرسوم والانزلاق)":"Real Historical Backtest (SL/TP + Fees + Slippage)"}</strong>
-        <span class="pill pill-indigo font-mono ltr">${bt.startDate} → ${bt.endDate}</span>
+        <strong style="font-size:16px">🧪 ${isAr()?"الاختبار التاريخي الحقيقي (يعمل بكود src/core.js الفعلي + TP1/BE/TP2)":"Real Historical Backtest (Actual src/core.js Engine + TP1/BE/TP2)"}</strong>
+        <span class="pill pill-indigo font-mono ltr">${bt.startDate} → ${bt.endDate} (${bt.universeCount} EGP)</span>
       </div>
-      <div class="alert-item warn" style="margin-bottom:12px">ℹ️ ${bt.limitation || ""}</div>
+      <div class="alert-item warn" style="margin-bottom:12px">ℹ️ ${bt.limitation || ""}${cal.proxy2025Pct!=null?` • معايرة EGX30 Proxy: 2025=${fmtSignedPct(cal.proxy2025Pct,1)} (${cal.published2025Note}) | 2026=${fmtSignedPct(cal.proxy2026Pct,1)} (${cal.published2026Note}).`:""}</div>
       ${eqSvg}
-      <div class="tbl-wrap"><table class="egx-tbl"><thead><tr>
-        <th>${isAr()?"ملف الأوزان":"Weight Profile"}</th><th class="num">${isAr()?"العائد":"Return"}</th>
-        <th class="num">${isAr()?"المعيار":"Bench"}</th><th class="num">Alpha</th>
-        <th class="num">MaxDD</th><th class="num">Win %</th><th class="num">PF</th><th class="num">${isAr()?"صفقات":"Trades"}</th>
+      ${rcRows.length ? `<div style="font-weight:800;font-size:13.5px;margin:8px 0 6px">🛡️ ${isAr()?"مقارنة فلتر إيقاف الشراء في السوق الهابط (قبل vs بعد — بنفس كود core.js)":"Bear-Market Regime Filter Comparison (Before vs After)"}</div>
+      <div class="tbl-wrap" style="margin-bottom:14px"><table class="egx-tbl"><thead><tr>
+        <th>${isAr()?"الوضع":"Mode"}</th><th class="num">${isAr()?"العائد":"Return"}</th><th class="num">EGX30 Proxy</th>
+        <th class="num">Alpha</th><th class="num">MaxDD</th><th class="num">Win %</th><th class="num">PF</th><th class="num">${isAr()?"صفقات":"Trades"}</th>
       </tr></thead><tbody>
-        ${profs.map((p) => `<tr style="${p.key===bt.bestProfile?"background:var(--blue-soft)":""}">
-          <td><strong>${isAr()?p.labelAr:p.key}</strong> ${p.key===bt.bestProfile?`<span class="pill pill-blue" style="font-size:10px">${isAr()?"الأفضل":"Best"}</span>`:""}</td>
+        ${rcRows.map((p) => `<tr style="${p.pauseInBear?"background:var(--blue-soft)":""}">
+          <td><strong>${isAr()?p.labelAr:p.key}</strong></td>
           <td class="num font-mono ltr ${p.totalReturnPct>=0?"up-txt":"dn-txt"}"><strong>${fmtSignedPct(p.totalReturnPct,2)}</strong></td>
-          <td class="num font-mono ltr">${fmtSignedPct(p.benchmarkReturnPct,2)}</td>
+          <td class="num font-mono ltr">${fmtSignedPct(p.egx30ProxyReturnPct ?? p.benchmarkReturnPct,2)}</td>
           <td class="num font-mono ltr ${p.alphaPct>=0?"up-txt":"dn-txt"}">${fmtSignedPct(p.alphaPct,2)}</td>
           <td class="num font-mono ltr dn-txt">${fmt(p.maxDrawdownPct,2)}%</td>
           <td class="num font-mono ltr">${fmt(p.winRatePct,1)}%</td>
           <td class="num font-mono ltr">${fmt(p.profitFactor,2)}</td>
           <td class="num font-mono ltr">${p.totalTrades}</td>
         </tr>`).join("")}
-      </tbody></table></div>
+      </tbody></table></div>` : ""}
+      ${gs.length ? `<div style="font-weight:800;font-size:13.5px;margin:8px 0 6px">📐 ${isAr()?"اختبار حساسية عتبات «اشتري دلوقتي» (التقييم والعائد للمخاطرة R:R)":"Buy-Gate Sensitivity Test (Score & R:R)"}</div>
+      <div class="tbl-wrap"><table class="egx-tbl"><thead><tr>
+        <th>${isAr()?"الشرط":"Gate"}</th><th class="num">${isAr()?"العائد":"Return"}</th>
+        <th class="num">MaxDD</th><th class="num">Win %</th><th class="num">PF</th><th class="num">${isAr()?"صفقات":"Trades"}</th><th class="num">${isAr()?"كاش %":"Cash %"}</th>
+      </tr></thead><tbody>
+        ${gs.map((p) => `<tr style="${p.key==="s65_rr15"?"background:#fff7ed":""}">
+          <td><strong>${isAr()?p.labelAr:p.key}</strong></td>
+          <td class="num font-mono ltr ${p.totalReturnPct>=0?"up-txt":"dn-txt"}"><strong>${fmtSignedPct(p.totalReturnPct,2)}</strong></td>
+          <td class="num font-mono ltr dn-txt">${fmt(p.maxDrawdownPct,2)}%</td>
+          <td class="num font-mono ltr">${fmt(p.winRatePct,1)}%</td>
+          <td class="num font-mono ltr">${fmt(p.profitFactor,2)}</td>
+          <td class="num font-mono ltr">${p.totalTrades}</td>
+          <td class="num font-mono ltr">${fmt(p.cashDaysPct,1)}%</td>
+        </tr>`).join("")}
+      </tbody></table></div>` : ""}
     </div>` : "";
 
     // EGX News, Disclosures & Upcoming Earnings Calendar
@@ -1819,7 +1881,7 @@
   document.getElementById("sel-sector").onchange = (e) => { state.sector = e.target.value; renderAll(); };
   document.getElementById("sel-fx").onchange = (e) => { state.fx = e.target.value; renderAll(); };
   document.querySelectorAll("[data-horizon]").forEach((b) => { b.onclick = () => { state.horizon = b.dataset.horizon; state.wFund = state.horizon==="short"?30:state.horizon==="long"?75:50; renderAll(); }; });
-  [["tog-shariah","shariahOnly"],["tog-mincov","minCov50"],["tog-egponly","egpOnly"],["tog-regime","applyRegime"],["tog-one-per-sec","onePerSector"]].forEach(([id, k]) => {
+  [["tog-shariah","shariahOnly"],["tog-mincov","minCov50"],["tog-egponly","egpOnly"],["tog-regime","applyRegime"],["tog-pause-bear","pauseInBear"],["tog-one-per-sec","onePerSector"]].forEach(([id, k]) => {
     document.getElementById(id).onclick = () => { state[k] = !state[k]; renderAll(); };
   });
 

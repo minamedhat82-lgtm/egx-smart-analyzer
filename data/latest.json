@@ -2969,7 +2969,7 @@
       "sector": "Producer Manufacturing",
       "industry": "Electrical Products",
       "sectorKey": "industrials",
-      "corpActionFlag": false,
+      "corpActionFlag": true,
       "close": 1.0,
       "open": 1.04,
       "high": 1.04,
@@ -3035,9 +3035,18 @@
       "tvRecOsc": 0.0,
       "beta": 0.58,
       "volatilityD": 5.05,
-      "anomalies": [],
+      "anomalies": [
+        {
+          "code": "corp_action",
+          "ar": "تحرك يتجاوز الحد السعري (-33.33%) (حجر حتى 2027-04-01) — غالباً إجراء رأسمالي. المؤشرات الفنية محجورة لحين تعديل السلسلة السعرية",
+          "en": "Move exceeds EGX ±20% limit (-33.33%) (quarantined until 2027-04-01) — likely corporate action. Technicals quarantined"
+        }
+      ],
       "rs1M": 8.23,
-      "rs3M": -1.17
+      "rs3M": -1.17,
+      "corpActionDate": "2026-12-30",
+      "corpActionUntil": "2027-04-01",
+      "corpActionChange": -33.33
     },
     {
       "ticker": "ELKA",
