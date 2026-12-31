@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-31 16:37 القاهرة",
-  "cairoTime": "2026-12-31 16:37",
+  "generatedAt": "2026-12-31 17:06 القاهرة",
+  "cairoTime": "2026-12-31 17:06",
   "dateCairo": "2026-12-31",
   "prevGeneratedAt": "2026-12-30 17:06 القاهرة",
   "hasPrevious": true,
@@ -16,11 +16,11 @@
   "macro": {
     "usdEgp": {
       "pair": "USD/EGP",
-      "rate": 53.27,
-      "change": -0.11,
-      "perf1M": -1.95,
-      "perf3M": 1.91,
-      "perfYTD": 11.79
+      "rate": 53.22,
+      "change": -0.21,
+      "perf1M": -2.04,
+      "perf3M": 1.82,
+      "perfYTD": 11.69
     },
     "tbill12mPct": 26.26,
     "tbillSource": "CBE 364D T-Bill Secondary Market (Dec 23, 2026)"
