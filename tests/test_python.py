@@ -87,7 +87,7 @@ class TestDailyReport(unittest.TestCase):
         # Empty top5 must explicitly state no opportunity today
         empty_rep = dr.build_report(self.latest, None)
         empty_rep["top5"] = []
-        self.assertIn("مفيش فرصة النهارده", dr.format_telegram_html(empty_rep))
+        self.assertIn("مفيش سهم مستوفي الشروط النهارده", dr.format_telegram_html(empty_rep))
         truncated = dr._truncate_html_lines(["<b>line1</b>", "<b>" + ("x" * 50) + "</b>"], limit=20)
         self.assertEqual(truncated, "<b>line1</b>")
 

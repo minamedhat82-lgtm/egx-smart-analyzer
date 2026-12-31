@@ -262,6 +262,51 @@ test("strict buy_now gate blocks low-score, thin-data, illiquid, low-R:R, and be
   assert.strictEqual(onlyActionable.length, 0, "actionableOnly must return empty array when no buy_now");
   const mixedActionable = EGXCore.selectTop5([aGood, aThin, aLowRR], 0, { actionableOnly: true });
   assert.deepStrictEqual(mixedActionable.map((x) => x.ticker), ["GOOD"]);
+  assert.ok(aGood.tradeStatus.ar.includes("مستوفي شروط الفرز"), "buy_now must display honest screen-gate wording");
+  assert.ok(aGood.tradeStatus.ar.includes("لم تثبت"), "buy_now must state unproven profitability");
+});
+
+test("computeOpenPortfolioRisk computes exact fee-aware loss if all stops hit, flags limit & missing SL", () => {
+  const f = EGXCore.DEFAULT_FEES;
+  // Open 1: 100 sh bought @ 100 (cost 10,000 + buyFee), SL @ 90 (proceeds 9,000 - sellFee)
+  const p1 = EGXCore.computePortfolioItem({ ticker: "COMI", date: "2026-12-20", shares: 100, entryPrice: 100, sl: 90, lots: [{ shares: 100, price: 100, date: "2026-12-20" }], sells: [] }, 98, f, "2026-12-31");
+  // Open 2: 200 sh bought @ 50, SL raised above BE @ 55 -> locked profit, 0 loss risk!
+  const p2 = EGXCore.computePortfolioItem({ ticker: "ETEL", date: "2026-12-20", shares: 200, entryPrice: 50, sl: 55, lots: [{ shares: 200, price: 50, date: "2026-12-20" }], sells: [] }, 58, f, "2026-12-31");
+  // Open 3: missing SL -> must NOT count as 0 silently; must increment missingSlCount!
+  const p3 = EGXCore.computePortfolioItem({ ticker: "EFID", date: "2026-12-20", shares: 100, entryPrice: 20, lots: [{ shares: 100, price: 20, date: "2026-12-20" }], sells: [] }, 21, f, "2026-12-31");
+
+  const expectedP1Loss = (10000 + EGXCore.calcThndrFee(10000, f).total) - (9000 - EGXCore.calcThndrFee(9000, f).total);
+  const risk = EGXCore.computeOpenPortfolioRisk([p1, p2, p3], f, 15000, 6); // 6% of 15,000 = 900 EGP
+  approx(risk.totalRiskFromCost, expectedP1Loss, 0.05, "Open risk must include buy+sell Thndr fees");
+  assert.ok(risk.totalLockedProfit > 900, "SL > BE should register locked profit");
+  assert.strictEqual(risk.missingSlCount, 1, "Must flag trade missing SL");
+  assert.strictEqual(risk.overLimit, true, "1,040 / 15,000 (6.9%) > 6% limit must trigger overLimit");
+});
+
+test("computeJournalAnalytics handles empty closed trades as null/N/A and computes real PF, winRate, avgW/L, and recurring mistakes", () => {
+  const emptyAn = EGXCore.computeJournalAnalytics([]);
+  assert.strictEqual(emptyAn.closedCount, 0);
+  assert.strictEqual(emptyAn.winRatePct, null);
+  assert.strictEqual(emptyAn.profitFactor, null);
+
+  const f = EGXCore.DEFAULT_FEES;
+  // Win: buy 100 @ 100, sell 100 @ 104 (TP1 was 120 -> early exit!)
+  const w1 = EGXCore.computePortfolioItem({ ticker: "COMI", date: "2026-12-10", shares: 100, entryPrice: 100, sl: 95, tp1: 120, lots: [{ shares: 100, price: 100, date: "2026-12-10" }], sells: [{ shares: 100, price: 104, date: "2026-12-15" }] }, 104, f, "2026-12-31");
+  // Loss 1: buy 100 @ 100, no SL, sell @ 90
+  const l1 = EGXCore.computePortfolioItem({ ticker: "AMOC", date: "2026-12-10", shares: 100, entryPrice: 100, lots: [{ shares: 100, price: 100, date: "2026-12-10" }], sells: [{ shares: 100, price: 90, date: "2026-12-15" }] }, 90, f, "2026-12-31");
+  // Loss 2: repeat loser AMOC with SL 95 exited @ 92 (slipped >1.5% past SL!)
+  const l2 = EGXCore.computePortfolioItem({ ticker: "AMOC", date: "2026-12-18", shares: 100, entryPrice: 100, sl: 95, lots: [{ shares: 100, price: 100, date: "2026-12-18" }], sells: [{ shares: 100, price: 92, date: "2026-12-22" }] }, 92, f, "2026-12-31");
+
+  const an = EGXCore.computeJournalAnalytics([w1, l1, l2]);
+  assert.strictEqual(an.closedCount, 3);
+  approx(an.winRatePct, 33.33, 0.1);
+  assert.ok(an.profitFactor > 0 && an.profitFactor < 0.3, "PF should be low (<0.3)");
+  assert.ok(an.totalFeesPaid > 0);
+  const codes = an.recurringMistakes.map((m) => m.code);
+  assert.ok(codes.includes("no_sl"), "Should detect no_sl mistake");
+  assert.ok(codes.includes("sl_slip"), "Should detect slipped past SL mistake");
+  assert.ok(codes.includes("early_exit"), "Should detect early TP1 exit");
+  assert.ok(codes.includes("repeat_loser"), "Should detect repeat loser AMOC");
 });
 
 if (!process.exitCode) {

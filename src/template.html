@@ -23,7 +23,7 @@
   <!-- ================= STICKY WHITE TOPBAR (64px) ================= -->
   <header class="topbar no-print">
     <div class="topbar-in">
-      <button class="brand" data-tab="home" aria-label="EGX Phoenix Home">
+      <button class="brand" data-tab="journal" aria-label="EGX Phoenix Home">
         <span class="brand-logo" aria-hidden="true">
           <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
             <path d="M16 4C18.5 8 22 10 27 9.5C24.5 14 21 16 17.5 16.5C21 18.5 23.5 21 25 26C20 24.5 17.5 22.5 16 20C14.5 22.5 12 24.5 7 26C8.5 21 11 18.5 14.5 16.5C11 16 7.5 14 5 9.5C10 10 13.5 8 16 4Z" fill="url(#phxG)"/>
@@ -37,20 +37,20 @@
       </button>
 
       <nav class="nav-links no-scrollbar" aria-label="التنقل الرئيسي">
-        <button class="nav-btn active" data-tab="home" data-i18n="navHome">نبض السوق</button>
-        <button class="nav-btn" data-tab="top5" data-i18n="navTop5">أفضل 5 أسهم</button>
+        <button class="nav-btn active" data-tab="journal"><span data-i18n="navJournal">صفقاتي ومخاطرتي</span><span id="journal-count-badge" class="nav-badge">0</span></button>
+        <button class="nav-btn" data-tab="home" data-i18n="navHome">نبض السوق</button>
+        <button class="nav-btn" data-tab="top5" data-i18n="navTop5">فرز الأسهم</button>
         <button class="nav-btn" data-tab="heatmap" data-i18n="navHeatmap">الخريطة</button>
         <button class="nav-btn" data-tab="screener" data-i18n="navScreener">الفاحص</button>
         <button class="nav-btn" data-tab="charts" data-i18n="navCharts">الشارتات</button>
         <button class="nav-btn" data-tab="report" data-i18n="navReport">التقرير</button>
-        <button class="nav-btn" data-tab="journal"><span data-i18n="navJournal">محفظتي</span><span id="journal-count-badge" class="nav-badge">0</span></button>
         <button class="nav-btn" data-tab="data" data-i18n="navData">الأدوات</button>
       </nav>
 
       <div class="nav-actions">
         <button id="btn-open-fees" class="btn-ghost hide-mob" title="عمولات Thndr">⚖️ <span data-i18n="btnFees">رسوم Thndr</span></button>
         <button id="btn-lang" class="btn-ghost" title="AR / EN">EN</button>
-        <button id="btn-sync-now" class="btn-blue" title="تحديث مباشر من TradingView">
+        <button id="btn-sync-now" class="btn-blue" title="جلب آخر الأسعار المسجّلة من TradingView (قد تكون متأخرة)">
           <span id="sync-icon">🔄</span><span id="sync-lbl" data-i18n="btnSync">تحديث</span>
         </button>
       </div>
@@ -99,7 +99,7 @@
         <!-- Dark CTA Strip (#0B0B10) -->
         <div class="dark-cta">
           <div>
-            <h3 data-i18n="darkCtaTitle">شوف الفرص لحظة بلحظة. <span>ابدأ بخطة واضحة.</span></h3>
+            <h3 data-i18n="darkCtaTitle">راجع صفقاتك ومخاطرتك بدقة. <span>ابدأ بخطة واضحة.</span></h3>
             <p data-i18n="darkCtaSub">اضبط رأس مالك ونسبة المخاطرة، واحسب الكمية المناسبة وعمولة Thndr الرسمية تلقائياً.</p>
           </div>
           <div class="dark-cta-btns">
@@ -140,7 +140,7 @@
           </button>
           <button class="feat-tile c5" data-tab="charts">
             <span class="feat-ico">📊</span>
-            <h4 data-i18n="ft5T">الشارتات المباشرة</h4>
+            <h4 data-i18n="ft5T">الشارتات</h4>
             <p data-i18n="ft5D">رسوم TradingView الكاملة لكل سهم مصري بالمتوسطات والمؤشرات.</p>
           </button>
         </div>
@@ -366,7 +366,7 @@
     <section id="panel-charts" class="hidden w fade-in">
       <div class="sub-hero">
         <div class="breadcrumb"><button data-tab="home">الرئيسية</button><span>›</span><span data-i18n="navCharts">الشارتات</span></div>
-        <h1 data-i18n="chTitle">الشارتات المباشرة للبورصة المصرية</h1>
+        <h1 data-i18n="chTitle">الشارتات للبورصة المصرية</h1>
         <p data-i18n="chSub">شموع TradingView التفاعلية لكل أسهم EGX30 + EGX70 مع المتوسطات المتحركة والمؤشرات.</p>
       </div>
       <div class="chart-ws">
@@ -419,30 +419,38 @@
       <div id="news-body" style="margin-top:16px"></div>
     </section>
 
-    <!-- ================= 7. PORTFOLIO / JOURNAL (DCA, PARTIAL, T+2) ================= -->
+    <!-- ================= 7. PORTFOLIO / RISK & ANALYTICS COCKPIT ================= -->
     <section id="panel-journal" class="hidden w fade-in">
       <div class="sub-hero" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
         <div>
-          <div class="breadcrumb"><button data-tab="home">الرئيسية</button><span>›</span><span data-i18n="navJournal">محفظتي</span></div>
-          <h1 data-i18n="jTitle">محفظتي وصفقاتي</h1>
-          <p data-i18n="jSub">متابعة الصفقات الفعلية والورقية، التعزيز (DCA)، البيع الجزئي، التوزيعات، والتسوية بنظام T+2 (أيام تداول حقيقية فقط).</p>
+          <div class="breadcrumb"><span data-i18n="navJournal">صفقاتي ومخاطرتي</span></div>
+          <h1 data-i18n="jTitle">صفقاتي ومخاطرتي</h1>
+          <p data-i18n="jSub">تسجيل صفقاتك الفعلية والورقية، حساب المخاطرة المفتوحة بالرسوم لو كل الوقف اتضرب، تحليل أدائك، وتسوية T+2 بأيام تداول حقيقية.</p>
+          <div id="journal-price-time" style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:700"></div>
         </div>
         <div class="chip-row">
-          <button id="btn-add-top5-journal" class="btn-blue">+ <span data-i18n="addTop5">إضافة أفضل 5</span></button>
-          <button id="btn-clear-journal" class="btn-ghost" style="color:var(--dn)" data-i18n="clearJournal">مسح الكل</button>
+          <button id="btn-open-buy" class="btn-blue">+ <span data-i18n="btnIBought">اشتريت</span></button>
+          <button id="btn-export-backup-j" class="btn-soft btn-sm">↓ نسخة احتياطية</button>
+          <button id="btn-clear-journal" class="btn-ghost btn-sm" style="color:var(--dn)" data-i18n="clearJournal">مسح الكل</button>
         </div>
       </div>
+
+      <!-- Open Risk Controls & Summary (Item 2) -->
+      <div id="journal-open-risk" style="margin-bottom:14px"></div>
       <div id="journal-kpis" class="kpi-grid-5"></div>
       <div id="journal-risk-warnings"></div>
-      <div id="journal-table-wrap" class="tbl-card"></div>
+      <div id="journal-table-wrap" class="tbl-card" style="margin-bottom:16px"></div>
+
+      <!-- Personal Performance Analytics (Item 4) -->
+      <div id="journal-analytics"></div>
     </section>
 
     <!-- ================= 8. DATA, BACKUP & TELEGRAM PROFILE ================= -->
     <section id="panel-data" class="hidden w fade-in">
       <div class="sub-hero">
-        <div class="breadcrumb"><button data-tab="home">الرئيسية</button><span>›</span><span data-i18n="navData">الأدوات والبيانات</span></div>
+        <div class="breadcrumb"><button data-tab="journal">صفقاتي ومخاطرتي</button><span>›</span><span data-i18n="navData">الأدوات والبيانات</span></div>
         <h1 data-i18n="dataTitle">البيانات والنسخ الاحتياطي وتليجرام</h1>
-        <p data-i18n="dataSub">إدارة مصدر الأسعار المباشرة، النسخ الاحتياطي لمحفظتك، استيراد CSV/JSON، وإعداد تقرير تليجرام اليومي.</p>
+        <p data-i18n="dataSub">إدارة مصدر الأسعار المسجّلة، النسخ الاحتياطي المحلي لمحفظتك، استيراد CSV/JSON، وإعداد تقرير تليجرام اليومي.</p>
       </div>
 
       <div class="two-col">
@@ -458,7 +466,7 @@
             <button id="btn-install-app" class="btn-ghost btn-sm">📲 تثبيت التطبيق</button>
           </div>
           <div style="padding-top:10px;border-top:1px solid var(--line2);display:flex;flex-direction:column;gap:8px">
-            <strong style="font-size:13.5px">💾 النسخ الاحتياطي واستعادة المحفظة</strong>
+            <strong style="font-size:13.5px">💾 النسخ الاحتياطي واستعادة المحفظة (محلياً على جهازك فقط)</strong>
             <div class="chip-row">
               <button id="btn-export-backup" class="btn-soft">↓ تصدير Backup JSON</button>
               <label class="btn-soft" style="cursor:pointer">↑ استعادة JSON<input id="inp-restore-backup" type="file" accept=".json" class="hidden" /></label>
@@ -477,7 +485,7 @@
 
         <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px">
           <h3 style="margin:0;font-size:15.5px;font-weight:800">✈️ إعداد ملف تقرير تليجرام اليومي</h3>
-          <p style="margin:0;font-size:12.5px;color:var(--muted)">انسخ هذا JSON وضعه في ملف <span class="font-mono ltr">config/telegram_profile.json</span> على GitHub ليصلك التقرير بنفس الفلاتر وقائمة المراقبة.</p>
+          <p style="margin:0;font-size:12.5px;color:var(--muted)">انسخ هذا JSON وضعه في ملف <span class="font-mono ltr">config/telegram_profile.json</span> على GitHub ليصلك التقرير بنفس الفلاتر وقائمة المراقبة. <strong>لا ترفع محفظتك أو أي مفاتيح سرية هنا.</strong></p>
           <label class="ctrl-lbl">
             <span>قائمة المراقبة الخاصة (رموز الأسهم مفصولة بفاصلة)</span>
             <input id="inp-tg-watchlist" type="text" placeholder="COMI, ETEL, EFID" class="font-mono ltr" />
@@ -499,43 +507,43 @@
       <div class="foot-grid">
         <div>
           <h4 style="font-size:16px">🦅 فينيكس البورصة المصرية (EGX Phoenix)</h4>
-          <p>منصة تحليلية وتعليمية شاملة للبورصة المصرية (EGX30 + EGX70) — تدفق السيولة، الخريطة الحرارية، الفلترة الذكية، الشارتات المباشرة، وحساب عمولات Thndr الرسمية.</p>
+          <p>أداة تحليل وإدارة صفقات ومخاطر شخصية للبورصة المصرية (EGX30 + EGX70). محفظتك محفوظة محلياً على جهازك ولا تُرفع لأي خادم. ربحية قواعد الفرز لم تثبت تاريخياً.</p>
         </div>
         <div>
           <h4>الأقسام الرئيسية</h4>
+          <button data-tab="journal">صفقاتي ومخاطرتي</button>
           <button data-tab="home">نبض السوق</button>
-          <button data-tab="top5">أفضل 5 أسهم</button>
-          <button data-tab="heatmap">الخريطة الحرارية</button>
+          <button data-tab="top5">فرز الأسهم</button>
           <button data-tab="screener">فاحص كل الأسهم</button>
         </div>
         <div>
           <h4>التحليل والأدوات</h4>
-          <button data-tab="charts">الشارتات المباشرة</button>
-          <button data-tab="report">التقرير والأداء</button>
-          <button data-tab="journal">محفظتي و T+2</button>
+          <button data-tab="charts">الشارتات</button>
+          <button data-tab="heatmap">الخريطة الحرارية</button>
+          <button data-tab="report">التقرير والأبحاث</button>
           <button data-tab="data">النسخ الاحتياطي وتليجرام</button>
         </div>
         <div>
           <h4>روابط مفيدة</h4>
           <a href="https://www.tradingview.com/markets/stocks-egypt/" target="_blank" rel="noopener">TradingView Egypt</a>
           <a href="https://www.mubasher.info/markets/EGX" target="_blank" rel="noopener">معلومات مباشر EGX</a>
-          <a href="./tutorial.html" target="_blank" rel="noopener">فيديو شرح التطبيق</a>
+          <a href="./research/REPORT_AR.md" target="_blank" rel="noopener">تقرير البحث الكمي</a>
         </div>
       </div>
       <div class="foot-bot">
-        <span>إخلاء مسؤولية: أداة تحليلية وتعليمية للمساعدة في اتخاذ القرار وليست توصية مالية مرخصة أو دعوة للشراء أو البيع.</span>
-        <span class="font-mono ltr">EGX Phoenix v3 • Built with live EGX data</span>
+        <span>إخلاء مسؤولية: أداة تحليلية وتعليمية للمساعدة في إدارة المخاطر وليست توصية مالية مرخصة أو دعوة للشراء أو البيع.</span>
+        <span class="font-mono ltr">EGX Phoenix v10 • Local-first Portfolio</span>
       </div>
     </div>
   </footer>
 
   <!-- ================= MOBILE BOTTOM NAVIGATION (6 TABS) ================= -->
   <nav class="bottom-nav no-print" aria-label="التنقل على الموبايل">
-    <button data-tab="home" class="btab-btn active"><span class="ico">🏠</span><span>النبض</span></button>
-    <button data-tab="top5" class="btab-btn"><span class="ico">🏆</span><span>التوب 5</span></button>
-    <button data-tab="heatmap" class="btab-btn"><span class="ico">🔥</span><span>الخريطة</span></button>
+    <button data-tab="journal" class="btab-btn active"><span class="ico">💼</span><span>صفقاتي</span></button>
+    <button data-tab="home" class="btab-btn"><span class="ico">🏠</span><span>النبض</span></button>
+    <button data-tab="top5" class="btab-btn"><span class="ico">🏆</span><span>الفرز</span></button>
     <button data-tab="screener" class="btab-btn"><span class="ico">📋</span><span>الفاحص</span></button>
-    <button data-tab="journal" class="btab-btn"><span class="ico">💼</span><span>محفظتي</span></button>
+    <button data-tab="report" class="btab-btn"><span class="ico">📰</span><span>التقرير</span></button>
     <button data-tab="data" class="btab-btn"><span class="ico">⚙️</span><span>المزيد</span></button>
   </nav>
 
@@ -547,6 +555,33 @@
         <button id="btn-close-detail" class="btn-ghost btn-sm">✕</button>
       </div>
       <div id="detail-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-buy" class="modal-bg hidden no-print">
+    <div class="modal-box sm">
+      <div class="modal-head">
+        <strong style="font-size:15px">➕ اشتريت — تسجيل صفقة جديدة</strong>
+        <button id="btn-close-buy" class="btn-ghost btn-sm">✕</button>
+      </div>
+      <form id="buy-form" class="modal-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <label class="ctrl-lbl"><span>رمز السهم</span><input id="buy-ticker" type="text" list="egx-tickers-dl" placeholder="COMI" required class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>النوع</span><select id="buy-mode"><option value="real">فعلي (حقيقي)</option><option value="paper">ورقي (تجريبي)</option></select></label>
+          <label class="ctrl-lbl"><span>سعر الشراء</span><input id="buy-price" type="number" step="any" min="0.001" required class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>الكمية (أسهم)</span><input id="buy-qty" type="number" step="1" min="1" required class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>وقف الخسارة (SL)</span><input id="buy-sl" type="number" step="any" min="0" placeholder="إلزامي لحساب المخاطرة" class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>تاريخ الشراء</span><input id="buy-date" type="date" class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>الهدف الأول (TP1)</span><input id="buy-tp1" type="number" step="any" min="0" placeholder="اختياري" class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>الهدف الثاني (TP2)</span><input id="buy-tp2" type="number" step="any" min="0" placeholder="اختياري" class="font-mono ltr" /></label>
+        </div>
+        <datalist id="egx-tickers-dl"></datalist>
+        <div id="buy-preview-box" style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--line2);font-size:12.5px"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button type="button" id="btn-cancel-buy" class="btn-ghost btn-sm">إلغاء</button>
+          <button type="submit" class="btn-blue btn-sm">تسجيل الصفقة</button>
+        </div>
+      </form>
     </div>
   </div>
 

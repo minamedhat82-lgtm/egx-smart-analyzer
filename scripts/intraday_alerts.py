@@ -107,7 +107,7 @@ def evaluate_intraday_triggers(plans, quotes, date_str, state_sent, benchmark_re
             and float(p.get("rr1") or 0) >= 1.5
             and (p.get("avgVal30") or 0) >= 10e6
         ):
-            emit("entry", f"🟢 <b>داخل منطقة الدخول (فرصة مستوفية): {html.escape(tk)}</b> ({html.escape(name_ar)})\nالسعر <b>{c}</b> داخل {e_low}–{e_high} | SL {sl} | TP1 {tp1} (1:{p.get('rr1')}) | تقييم {p.get('totalScore')}")
+            emit("entry", f"🟢 <b>مستوفي شروط الفرز (ربحيتها لم تثبت): {html.escape(tk)}</b> ({html.escape(name_ar)})\nآخر سعر مسجّل <b>{c}</b> داخل {e_low}–{e_high} | SL {sl} | TP1 {tp1} (1:{p.get('rr1')}) | تقييم {p.get('totalScore')}")
 
     return alerts, sorted(sent_keys)
 
@@ -174,7 +174,7 @@ def main():
     if not alerts:
         return
 
-    msg = f"⚡ <b>تنبيه لحظي — جلسة البورصة المصرية ({now_cairo.strftime('%H:%M')} القاهرة)</b>\n\n"
+    msg = f"⚡ <b>تنبيه جلسة البورصة المصرية ({now_cairo.strftime('%H:%M')} القاهرة — قد يكون السعر متأخراً)</b>\n\n"
     msg += "\n\n".join(a["html"] for a in alerts)
     msg += "\n\n<i>تنبيه تحليلي آلي — ليس توصية مالية مرخصة.</i>"
 

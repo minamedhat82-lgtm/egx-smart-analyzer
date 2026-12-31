@@ -561,7 +561,15 @@
 
     const inZone = s.close >= s.entryLow && s.close <= s.entryHigh * 1.005;
     if (inZone && failAr.length === 0) {
-      return { code: "buy_now", ar: "اشتري دلوقتي (كل الشروط محققة)", en: "Buy Now (All Gates Passed)", color: "#15803d", failReasons: [], failAr: [], failEn: [] };
+      return {
+        code: "buy_now",
+        ar: "مستوفي شروط الفرز (ربحيتها لم تثبت)",
+        en: "Passes Screen Gates (Unproven Profit)",
+        color: "#0e7490",
+        failReasons: [],
+        failAr: [],
+        failEn: [],
+      };
     }
     if (inZone && failAr.length > 0) {
       return {
@@ -716,6 +724,8 @@
     let settledProceeds = 0;
     let unsettledProceeds = 0;
     let nextSettleDate = null;
+    let totalSellFees = 0;
+    let lastSellPrice = null;
 
     // Moving average cost in time order: a later buy never changes an earlier sale's profit
     const events = [
@@ -734,7 +744,10 @@
       const sold = Math.min(q, held);
       if (sold <= 0) return;
       const frac = sold / held;
-      const netProceeds = sold * Number(ev.price || 0) - calcThndrFee(sold * Number(ev.price || 0), fees).total;
+      const sFee = calcThndrFee(sold * Number(ev.price || 0), fees).total;
+      totalSellFees += sFee;
+      lastSellPrice = Number(ev.price || 0);
+      const netProceeds = sold * Number(ev.price || 0) - sFee;
       realizedNet += netProceeds - (heldGross + heldFee) * frac;
       held -= sold; heldGross *= 1 - frac; heldFee *= 1 - frac;
       const sDate = String(ev.date || todayIso).slice(0, 10);
@@ -750,11 +763,13 @@
     const avgEntry = held > 0 ? heldGross / held : lastAvg;
 
     const dividends = Number(item.dividends || 0);
+    const hasLivePrice = livePrice !== null && livePrice !== undefined && Number.isFinite(Number(livePrice)) && Number(livePrice) > 0;
     const curPrice = remainShares === 0 && sells.length > 0
-      ? Number(sells[sells.length - 1].price)
-      : (livePrice || item.exitPrice || avgEntry);
+      ? Number(lastSellPrice ?? sells[sells.length - 1].price)
+      : (hasLivePrice ? Number(livePrice) : (item.exitPrice || avgEntry));
 
     const remainCost = remainShares > 0 ? heldGross + heldFee : 0;
+    const remainBuyFee = remainShares > 0 ? heldFee : 0;
     const remainSellFee = remainShares > 0 ? calcThndrFee(remainShares * curPrice, fees).total : 0;
     const unrealizedNet = remainShares > 0 ? (remainShares * curPrice - remainSellFee - remainCost) : 0;
     const totalNet = unrealizedNet + realizedNet + dividends;
@@ -768,11 +783,19 @@
       remainShares,
       avgEntry,
       curPrice,
+      hasLivePrice,
       totalBuyFees,
+      totalSellFees,
+      totalFeesPaid: totalBuyFees + totalSellFees,
+      remainCost,
+      remainBuyFee,
+      remainSellFee,
+      lastSellPrice,
       realizedNet,
       unrealizedNet,
       dividends,
       totalNet,
+      totalInvested,
       pnlPct,
       settledProceeds,
       unsettledProceeds,
@@ -962,11 +985,195 @@
     return warnings;
   }
 
+  // Open Portfolio Risk: exact net loss (including buy + sell Thndr fees) if EVERY open Stop Loss hits
+  function computeOpenPortfolioRisk(openItems, fees, capital, maxOpenRiskPct = 6) {
+    const cap = Number(capital || 0);
+    const maxPct = Number(maxOpenRiskPct ?? 6);
+    const f = fees || DEFAULT_FEES;
+    let totalRiskFromCost = 0;
+    let totalRiskFromNow = 0;
+    let totalLockedProfit = 0;
+    let missingSlCount = 0;
+    let breachedSlCount = 0;
+    let totalMarketValue = 0;
+    const perPosition = [];
+
+    (openItems || []).forEach((it) => {
+      const qty = Math.max(0, Number(it.remainShares || 0));
+      if (qty <= 0) return;
+      const curPx = Number(it.curPrice || it.avgEntry || 0);
+      const curFee = calcThndrFee(qty * curPx, f).total;
+      const mktVal = qty * curPx;
+      totalMarketValue += mktVal;
+
+      const sl = Number(it.sl || 0);
+      if (!(sl > 0)) {
+        missingSlCount++;
+        perPosition.push({
+          ticker: it.ticker, remainShares: qty, sl: null, hasSl: false,
+          riskFromCost: null, riskFromNow: null, lockedProfit: 0, breached: false,
+          pctOfCapital: null,
+        });
+        return;
+      }
+
+      const slSellFee = calcThndrFee(qty * sl, f).total;
+      const slNetProceeds = qty * sl - slSellFee;
+      const costBasis = Number(it.remainCost ?? (qty * Number(it.avgEntry || 0) + calcThndrFee(qty * Number(it.avgEntry || 0), f).total));
+      const curNetProceeds = mktVal - curFee;
+
+      const netAtSlFromCost = slNetProceeds - costBasis; // <0 means net loss vs entry cost+fees
+      const riskFromCost = netAtSlFromCost < 0 ? -netAtSlFromCost : 0;
+      const lockedProfit = netAtSlFromCost > 0 ? netAtSlFromCost : 0;
+      const riskFromNow = Math.max(0, curNetProceeds - slNetProceeds);
+      const breached = curPx <= sl;
+
+      totalRiskFromCost += riskFromCost;
+      totalRiskFromNow += riskFromNow;
+      totalLockedProfit += lockedProfit;
+      if (breached) breachedSlCount++;
+
+      perPosition.push({
+        ticker: it.ticker, remainShares: qty, sl, hasSl: true,
+        riskFromCost, riskFromNow, lockedProfit, breached,
+        pctOfCapital: cap > 0 ? (riskFromCost / cap) * 100 : null,
+      });
+    });
+
+    const riskFromCostPct = cap > 0 ? (totalRiskFromCost / cap) * 100 : null;
+    const riskFromNowPct = cap > 0 ? (totalRiskFromNow / cap) * 100 : null;
+    const maxRiskEgp = cap > 0 ? cap * (maxPct / 100) : 0;
+    const overLimit = riskFromCostPct !== null && riskFromCostPct > maxPct;
+
+    return {
+      openCount: perPosition.length,
+      totalMarketValue,
+      totalRiskFromCost,
+      totalRiskFromNow,
+      totalLockedProfit,
+      riskFromCostPct,
+      riskFromNowPct,
+      maxOpenRiskPct: maxPct,
+      maxRiskEgp,
+      overLimit,
+      missingSlCount,
+      breachedSlCount,
+      perPosition,
+    };
+  }
+
+  // Personal Performance Analytics strictly from closed trades (returns null when unavailable — never fabricates!)
+  function computeJournalAnalytics(enrichedItems) {
+    const all = enrichedItems || [];
+    const closed = all.filter((x) => x.status === "closed");
+    const totalFeesPaid = all.reduce((a, x) => a + Number(x.totalFeesPaid || 0), 0);
+
+    if (!closed.length) {
+      return {
+        closedCount: 0,
+        winsCount: 0,
+        lossesCount: 0,
+        breakevenCount: 0,
+        winRatePct: null,
+        avgWinEgp: null,
+        avgWinPct: null,
+        avgLossEgp: null,
+        avgLossPct: null,
+        grossProfitEgp: 0,
+        grossLossEgp: 0,
+        profitFactor: null,
+        profitFactorNoLosses: false,
+        expectancyEgp: null,
+        totalClosedNetEgp: 0,
+        totalFeesPaid,
+        recurringMistakes: [],
+      };
+    }
+
+    const wins = closed.filter((x) => Number(x.totalNet || 0) > 0);
+    const losses = closed.filter((x) => Number(x.totalNet || 0) < 0);
+    const breakeven = closed.length - wins.length - losses.length;
+    const grossProfitEgp = wins.reduce((a, x) => a + Number(x.totalNet || 0), 0);
+    const grossLossEgp = Math.abs(losses.reduce((a, x) => a + Number(x.totalNet || 0), 0));
+    const totalClosedNetEgp = closed.reduce((a, x) => a + Number(x.totalNet || 0), 0);
+
+    const avgWinEgp = wins.length ? grossProfitEgp / wins.length : null;
+    const avgWinPct = wins.length ? wins.reduce((a, x) => a + Number(x.pnlPct || 0), 0) / wins.length : null;
+    const avgLossEgp = losses.length ? -grossLossEgp / losses.length : null;
+    const avgLossPct = losses.length ? losses.reduce((a, x) => a + Number(x.pnlPct || 0), 0) / losses.length : null;
+    const profitFactor = grossLossEgp > 0 ? grossProfitEgp / grossLossEgp : null;
+    const profitFactorNoLosses = grossLossEgp === 0 && grossProfitEgp > 0;
+
+    // Evidence-based recurring mistakes (derived strictly from recorded closed trades)
+    const mistakes = [];
+    const noSlTrades = closed.filter((x) => !(Number(x.sl || 0) > 0));
+    if (noSlTrades.length) {
+      mistakes.push({
+        code: "no_sl", count: noSlTrades.length,
+        ar: `إغلاق ${noSlTrades.length} صفقة بدون تحديد وقف خسارة مسبقاً (${noSlTrades.map((x) => x.ticker).slice(0, 4).join(", ")})`,
+        en: `${noSlTrades.length} closed trade(s) had no stop loss defined`,
+      });
+    }
+    const slippedPastSl = closed.filter((x) => Number(x.sl || 0) > 0 && x.lastSellPrice !== null && Number(x.lastSellPrice) < Number(x.sl) * 0.985);
+    if (slippedPastSl.length) {
+      mistakes.push({
+        code: "sl_slip", count: slippedPastSl.length,
+        ar: `خروج أقل من الوقف المخطط بـ >1.5% في ${slippedPastSl.length} صفقة (${slippedPastSl.map((x) => x.ticker).slice(0, 4).join(", ")})`,
+        en: `${slippedPastSl.length} trade(s) exited >1.5% below planned stop loss`,
+      });
+    }
+    const earlyCut = wins.filter((x) => Number(x.tp1 || 0) > Number(x.avgEntry || 0) && x.lastSellPrice !== null && Number(x.lastSellPrice) < Number(x.avgEntry) + 0.5 * (Number(x.tp1) - Number(x.avgEntry)));
+    if (earlyCut.length) {
+      mistakes.push({
+        code: "early_exit", count: earlyCut.length,
+        ar: `جني ربح مبكر قبل نصف المسافة إلى TP1 في ${earlyCut.length} صفقة (${earlyCut.map((x) => x.ticker).slice(0, 4).join(", ")})`,
+        en: `${earlyCut.length} winning trade(s) exited below 50% of distance to TP1`,
+      });
+    }
+    if (avgLossPct !== null && avgWinPct !== null && Math.abs(avgLossPct) > avgWinPct) {
+      mistakes.push({
+        code: "bad_rr", count: losses.length,
+        ar: `متوسط الخسارة (${avgLossPct.toFixed(1)}%) أكبر من متوسط الربح (+${avgWinPct.toFixed(1)}%)`,
+        en: `Avg loss (${avgLossPct.toFixed(1)}%) exceeds avg win (+${avgWinPct.toFixed(1)}%)`,
+      });
+    }
+    const lossByTk = {};
+    losses.forEach((x) => { lossByTk[x.ticker] = (lossByTk[x.ticker] || 0) + 1; });
+    Object.entries(lossByTk).filter(([, c]) => c >= 2).forEach(([tk, c]) => {
+      mistakes.push({
+        code: "repeat_loser", count: c,
+        ar: `تكرار الخسارة على نفس السهم: ${tk} (${c} مرات)`,
+        en: `Repeated losses on ${tk} (${c} times)`,
+      });
+    });
+
+    return {
+      closedCount: closed.length,
+      winsCount: wins.length,
+      lossesCount: losses.length,
+      breakevenCount: breakeven,
+      winRatePct: (wins.length / closed.length) * 100,
+      avgWinEgp,
+      avgWinPct,
+      avgLossEgp,
+      avgLossPct,
+      grossProfitEgp,
+      grossLossEgp,
+      profitFactor,
+      profitFactorNoLosses,
+      expectancyEgp: totalClosedNetEgp / closed.length,
+      totalClosedNetEgp,
+      totalFeesPaid,
+      recurringMistakes: mistakes,
+    };
+  }
+
   return {
     sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, DEFAULT_BUY_GATE, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS, EGX_HOLIDAYS,
     clamp, normAr, getNormalizedSectorKey, calcThndrFee, getRegimeInfo, isBearMarket, scoreRange,
     isEgxTradingDay, countTradingDaysBetween, addTradingDays, getTradeStatus,
     detectAnomalies, analyzeStock, selectTop5, layoutLadderMarkers, computePortfolioItem,
-    analyzePortfolioRisk, computeMarketMood, computeMoneyFlow, computeSessionStats,
+    analyzePortfolioRisk, computeOpenPortfolioRisk, computeJournalAnalytics,
+    computeMarketMood, computeMoneyFlow, computeSessionStats,
   };
 });

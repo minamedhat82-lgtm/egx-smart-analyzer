@@ -320,7 +320,7 @@ def analyze_stock(s, profile, benchmark=None):
     elif close >= tp1 * 0.97:
         ts_code, ts_ar = "near_tp", "قرب الهدف TP1"
     elif in_zone and not fail_ar:
-        ts_code, ts_ar = "buy_now", "اشتري دلوقتي (كل الشروط محققة)"
+        ts_code, ts_ar = "buy_now", "مستوفي شروط الفرز (ربحيتها لم تثبت)"
     elif in_zone and fail_ar:
         ts_code, ts_ar = "wait", f"استنى ({fail_ar[0]})"
     elif close > entry_high * 1.005:
@@ -566,9 +566,9 @@ def format_telegram_html(report):
     if b.get("regimeChanged"):
         lines.append(f"🚨 <b>تحول في اتجاه السوق:</b> من {_esc(b['prevRegimeAr'])} إلى {_esc(b['regimeAr'])}")
 
-    lines += ["", "<b>2️⃣ فرص الشراء المؤهلة اليوم (اشتري دلوقتي فقط)</b>"]
+    lines += ["", "<b>2️⃣ أسهم مستوفية شروط الفرز (ربحيتها لم تثبت تاريخياً)</b>"]
     if not report["top5"]:
-        lines.append("⏸ <b>مفيش فرصة النهارده</b> — لا يوجد سهم يحقق كل الشروط معاً (التقييم ≥65، البيانات ≥75%، السيولة ≥10M، R:R ≥1.5، داخل منطقة الدخول).")
+        lines.append("⏸ <b>مفيش سهم مستوفي الشروط النهارده</b> — لا يوجد سهم يحقق كل شروط الفرز معاً (التقييم ≥65، البيانات ≥75%، السيولة ≥10M، R:R ≥1.5، داخل منطقة الدخول).")
     else:
         for s in report["top5"]:
             sh = " ☪" if s["shariah"] else ""

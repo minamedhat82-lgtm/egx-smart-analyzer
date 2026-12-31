@@ -19,7 +19,7 @@
 
   const DEFAULT_STATE = {
     lang: "ar",
-    tab: "home",
+    tab: "journal",
     showTab: "top5",
     flowPaused: false,
     hmFilter: "ALL",
@@ -30,6 +30,7 @@
     chartTf: "D",
     capital: 100000,
     riskPct: 1.5,
+    maxOpenRiskPct: 6,
     maxPosPct: 25,
     horizon: "medium",
     wFund: 50,
@@ -52,72 +53,72 @@
 
   const I18N = {
     ar: {
-      brandName: "فينيكس البورصة", navHome: "نبض السوق", navTop5: "أفضل 5 أسهم", navHeatmap: "الخريطة",
-      navScreener: "الفاحص", navCharts: "الشارتات", navReport: "التقرير", navJournal: "محفظتي", navData: "الأدوات",
-      btnFees: "رسوم Thndr", btnSync: "تحديث", pauseMotion: "إيقاف الحركة", resumeMotion: "تشغيل الحركة",
+      brandName: "فينيكس البورصة", navHome: "نبض السوق", navTop5: "فرز الأسهم", navHeatmap: "الخريطة",
+      navScreener: "الفاحص", navCharts: "الشارتات", navReport: "التقرير", navJournal: "صفقاتي ومخاطرتي", navData: "الأدوات",
+      btnFees: "رسوم Thndr", btnSync: "تحديث", btnIBought: "اشتريت", pauseMotion: "إيقاف الحركة", resumeMotion: "تشغيل الحركة",
       openHeatmap: "الخريطة الحرارية", openCharts: "افتح الشارتات", openScreener: "افتح الفاحص ←", allReports: "التقرير الكامل ←",
       settingsLink: "الإعدادات والنسخ الاحتياطي ←",
-      dataNote: "أرقام حقيقية من ماسح TradingView لأسهم EGX30 + EGX70. المحتوى تعليمي وتحليلي وليس توصية مالية مرخصة.",
+      dataNote: "أسعار مسجّلة من ماسح TradingView لأسهم EGX30 + EGX70 (قد تكون متأخرة — ليست بثاً لحظياً بالثانية). ربحية قواعد الفرز لم تثبت تاريخياً.",
       flowHint: "تقدير السيولة الداخلة/الخارجة بناءً على قيمة التداول × اتجاه الحركة اليومية",
-      darkCtaTitle: "شوف الفرص لحظة بلحظة. <span>ابدأ بخطة واضحة.</span>",
-      darkCtaSub: "اضبط رأس مالك ونسبة المخاطرة، واحسب الكمية المناسبة وعمولة Thndr الرسمية تلقائياً.",
+      darkCtaTitle: "إدارة صفقاتك ومخاطرتك. <span>ابدأ بخطة واضحة.</span>",
+      darkCtaSub: "سجّل صفقاتك، احسب أقصى خسارة لو كل الوقف اتضرب بالرسوم، وراجع أخطاءك المتكررة.",
       ft0T: "فاحص الأسهم", ft0D: "تقييم أساسي وفني + بحث عربي ذكي وفلاتر جاهزة لكل أسهم المؤشرين.",
       ft1T: "الخريطة الحرارية", ft1D: "السوق المصري كله في شاشة واحدة مع تجميع حسب القطاع وحجم السيولة.",
-      ft2T: "أفضل 5 أسهم", ft2D: "نقاط دخول، وقف خسارة، أهداف، وحجم صفقة محسوب بعمولات Thndr.",
-      ft3T: "محفظتي و T+2", ft3D: "تعزيز شراء DCA، بيع جزئي، توزيعات أرباح، وتسوية فعلية/ورقية.",
-      ft4T: "التقرير والأداء", ft4D: "تقرير ما بعد الجلسة + سجل أداء أمامي حقيقي ضد EGX30.",
-      ft5T: "الشارتات المباشرة", ft5D: "رسوم TradingView الكاملة لكل سهم مصري بالمتوسطات والمؤشرات.",
-      showTitle: "شاهد ما بداخل المنصة", showSub: "معاينة تفاعلية حية بأرقام الجلسة الأخيرة — اختر أي أداة للتجربة الفورية.",
+      ft2T: "فرز الأسهم", ft2D: "عرض الأسهم المستوفية لشروط الفرز فقط — ربحيتها لم تثبت تاريخياً.",
+      ft3T: "صفقاتي ومخاطرتي", ft3D: "زر اشتريت، بيع جزئي، مخاطرة مفتوحة بالرسوم، وتحليل أخطاء الأداء.",
+      ft4T: "التقرير والأبحاث", ft4D: "تقرير ما بعد الجلسة + نتائج البحث الكمي 2013–2026 بشفافية كاملة.",
+      ft5T: "الشارتات", ft5D: "رسوم TradingView لكل سهم مصري بالمتوسطات والمؤشرات.",
+      showTitle: "شاهد ما بداخل المنصة", showSub: "معاينة تفاعلية بأرقام آخر جلسة مسجّلة — اختر أي أداة للتجربة.",
       topScreensT: "أشهر فلاتر السوق", latestInsT: "أحدث إشارات التقرير", allToolsT: "كل أدوات البورصة المصرية في مكان واحد",
-      top5PageTitle: "أفضل 5 أسهم في البورصة المصرية",
-      top5PageSub: "مرشحة تلقائياً بناءً على التحليل الأساسي (مقارنة بأذون الخزانة) والتحليل الفني والقوة النسبية ضد EGX30، مع حجم الصفقة بعد عمولات Thndr الرسمية.",
+      top5PageTitle: "فرز الأسهم (EGX30 + EGX70)",
+      top5PageSub: "ملاحظة مهمة: ظهور سهم هنا يعني «مستوفي شروط الفرز» فقط — وليس توصية شراء، وربحية القواعد لم تثبت تاريخياً.",
       controlsTitle: "إعدادات رأس المال والمخاطرة والفلترة", resetFilters: "إعادة الافتراضي",
       lblCapital: "رأس المال (ج.م)", lblRisk: "المخاطرة/صفقة", lblMaxPos: "حد أقصى/سهم", lblHorizon: "الأفق الزمني",
       hShort: "قصير", hMed: "متوسط", hLong: "طويل", lblUniverse: "نطاق الأسهم", lblSector: "القطاع",
       lblFx: "التعرض الدولاري", lblLiq: "أدنى سيولة", lblTbill: "عائد الأذون (%)",
       fShariah: "شرعي فقط (EGX33)", fMinCov: "تغطية أساسية ≥ 50%", fEgpOnly: "بالجنيه فقط", fRegime: "تعديل مخاطرة السوق", fPauseBear: "إيقاف الشراء بالسوق الهابط", onePerSec: "سهم/قطاع فقط",
-      hmTitle: "الخريطة الحرارية للبورصة المصرية (EGX)", hmSub: "كل أسهم EGX30 + EGX70 ملونة حسب حركة اليوم — اضغط على أي سهم لعرض الشارت المباشر وخطة الدخول.",
+      hmTitle: "الخريطة الحرارية للبورصة المصرية (EGX)", hmSub: "كل أسهم EGX30 + EGX70 ملونة حسب آخر حركة مسجّلة — اضغط على أي سهم لعرض الشارت وخطة المستوى.",
       scrTitle: "فاحص كل الأسهم المصرية", scrSub: "ابحث بالعربي أو الإنجليزي (ايديتا / EFID / المصرية) ورتّب حسب أي عمود أو اختر فلتر جاهز.",
-      showOnlyEligible: "المؤهلة فقط", chTitle: "الشارتات المباشرة للبورصة المصرية", chSub: "شموع TradingView التفاعلية لكل أسهم EGX30 + EGX70 مع المتوسطات المتحركة والمؤشرات.",
+      showOnlyEligible: "المؤهلة فقط", chTitle: "الشارتات", chSub: "شموع TradingView لكل أسهم EGX30 + EGX70 (قد تكون الأسعار متأخرة).",
       scatterT: "مصفوفة الأساسي مقابل الفني", sectorBarT: "متوسط التقييم حسب القطاع",
-      repTitle: "التقرير اليومي وسجل الأداء الأمامي", repSub: "ملخص التغييرات بعد كل جلسة وتقييم حقيقي لأداء أفضل 5 أسهم مقارنة بـ EGX30 بعد عمولات Thndr.",
-      jTitle: "محفظتي وصفقاتي", jSub: "متابعة الصفقات الفعلية والورقية، التعزيز (DCA)، البيع الجزئي، التوزيعات، والتسوية بنظام T+2.",
-      addTop5: "إضافة أفضل 5", clearJournal: "مسح الكل",
-      dataTitle: "البيانات والنسخ الاحتياطي وتليجرام", dataSub: "إدارة مصدر الأسعار المباشرة، النسخ الاحتياطي لمحفظتك، استيراد CSV/JSON، وإعداد تقرير تليجرام اليومي.",
+      repTitle: "التقرير اليومي ونتائج الاختبار التاريخي", repSub: "ملخص التغييرات بعد كل جلسة وتقييم الأداء مع كامل قيود البيانات.",
+      jTitle: "صفقاتي ومخاطرتي", jSub: "تسجيل صفقاتك الفعلية والورقية، حساب المخاطرة المفتوحة بالرسوم لو كل الوقف اتضرب، تحليل أدائك، وتسوية T+2 بأيام تداول حقيقية.",
+      addTop5: "اشتريت", clearJournal: "مسح الكل",
+      dataTitle: "البيانات والنسخ الاحتياطي وتليجرام", dataSub: "إدارة مصدر الأسعار المسجّلة، النسخ الاحتياطي المحلي لمحفظتك، استيراد CSV/JSON، وإعداد تقرير تليجرام اليومي.",
     },
     en: {
-      brandName: "EGX Phoenix", navHome: "Pulse", navTop5: "Top 5", navHeatmap: "Heatmap",
-      navScreener: "Screener", navCharts: "Charts", navReport: "Report", navJournal: "Portfolio", navData: "Tools",
-      btnFees: "Thndr Fees", btnSync: "Refresh", pauseMotion: "Pause motion", resumeMotion: "Resume motion",
+      brandName: "EGX Phoenix", navHome: "Pulse", navTop5: "Screen", navHeatmap: "Heatmap",
+      navScreener: "Screener", navCharts: "Charts", navReport: "Report", navJournal: "My Trades & Risk", navData: "Tools",
+      btnFees: "Thndr Fees", btnSync: "Refresh", btnIBought: "I Bought", pauseMotion: "Pause motion", resumeMotion: "Resume motion",
       openHeatmap: "Heatmap", openCharts: "Open charts", openScreener: "Open screener →", allReports: "Full report →",
       settingsLink: "Settings & backup →",
-      dataNote: "Live figures from TradingView Scanner for EGX30 + EGX70. Educational analytics only, not licensed financial advice.",
+      dataNote: "Recorded quotes from TradingView Scanner (may be delayed, not tick-by-tick real-time). Screen-gate profitability is unproven.",
       flowHint: "Estimated session inflow/outflow derived from turnover value × daily price direction",
-      darkCtaTitle: "See opportunities move. <span>Trade with a clear plan.</span>",
-      darkCtaSub: "Set your capital and risk per trade, and auto-calculate shares with official Thndr fees.",
+      darkCtaTitle: "Manage trades & risk. <span>Trade with a clear plan.</span>",
+      darkCtaSub: "Log trades, track total open stop-loss risk incl. fees, and review recurring mistakes.",
       ft0T: "Stock Screener", ft0D: "Fundamental & technical scoring with smart Arabic/English search & presets.",
       ft1T: "Market Heatmap", ft1D: "Entire EGX market in one glance, grouped by sector.",
-      ft2T: "Top 5 Picks", ft2D: "Entry zone, stop loss, targets & exact Thndr position sizing.",
-      ft3T: "Portfolio & T+2", ft3D: "DCA lots, partial exits, dividends & T+2 settlement tracking.",
-      ft4T: "Report & Track", ft4D: "Post-session report + real forward Track Record vs EGX30.",
-      ft5T: "Live Charts", ft5D: "Full TradingView charts with moving averages & indicators.",
-      showTitle: "See what is inside", showSub: "Interactive live preview using the latest EGX session — click any tab.",
+      ft2T: "Screen Gates", ft2D: "Stocks passing screen gates only — profitability unproven.",
+      ft3T: "My Trades & Risk", ft3D: "I Bought button, partial exits, fee-aware open risk & performance analytics.",
+      ft4T: "Report & Research", ft4D: "Post-session brief and 2013–2026 quant research audit.",
+      ft5T: "Charts", ft5D: "TradingView charts with moving averages & indicators.",
+      showTitle: "See what is inside", showSub: "Interactive preview using the last recorded session — click any tab.",
       topScreensT: "Top EGX screens", latestInsT: "Latest report signals", allToolsT: "All EGX tools in one place",
-      top5PageTitle: "Top 5 EGX Picks",
-      top5PageSub: "Ranked automatically by fundamental score (vs T-bills), technical trend & relative strength vs EGX30 with Thndr sizing.",
+      top5PageTitle: "EGX Stock Screen",
+      top5PageSub: "Important: passing screen gates is NOT a buy recommendation; profitability is unproven historically.",
       controlsTitle: "Capital, Risk & Filter Settings", resetFilters: "Reset defaults",
       lblCapital: "Capital (EGP)", lblRisk: "Risk / trade", lblMaxPos: "Max / stock", lblHorizon: "Horizon",
       hShort: "Short", hMed: "Medium", hLong: "Long", lblUniverse: "Universe", lblSector: "Sector",
       lblFx: "FX Exposure", lblLiq: "Min Liquidity", lblTbill: "T-Bill Yield (%)",
       fShariah: "Shariah Only (EGX33)", fMinCov: "Fund Cov ≥ 50%", fEgpOnly: "EGP Only", fRegime: "Regime Risk Scaling", fPauseBear: "Pause Buys in Bear Market", onePerSec: "1 / Sector Only",
-      hmTitle: "EGX Market Heatmap", hmSub: "All EGX30 + EGX70 stocks colored by daily move — click any tile for chart & entry plan.",
+      hmTitle: "EGX Market Heatmap", hmSub: "All EGX30 + EGX70 stocks colored by last recorded move — click any tile for chart & levels.",
       scrTitle: "Full EGX Stock Screener", scrSub: "Search in Arabic or English and sort any column or apply quick preset screens.",
-      showOnlyEligible: "Eligible only", chTitle: "Live EGX Charts", chSub: "Interactive TradingView candles for EGX30 + all 101 stocks.",
+      showOnlyEligible: "Eligible only", chTitle: "EGX Charts", chSub: "Interactive TradingView candles (may be delayed).",
       scatterT: "Fundamental vs Technical Matrix", sectorBarT: "Average Score by Sector",
-      repTitle: "Daily Report & Forward Track Record", repSub: "Post-session diff and real equal-weight Top 5 tracking vs EGX30 after Thndr fees.",
-      jTitle: "Portfolio & Trades", jSub: "Real & paper trades, DCA, partial exits, dividends & T+2 settlement.",
-      addTop5: "Add Top 5", clearJournal: "Clear all",
-      dataTitle: "Data, Backup & Telegram", dataSub: "Live sync endpoint, JSON backup/restore, CSV/JSON import & Telegram profile.",
+      repTitle: "Daily Report & Quant Research", repSub: "Post-session diff and honest historical backtest findings.",
+      jTitle: "My Trades & Risk", jSub: "Real & paper trades, fee-aware open stop risk, performance analytics & T+2 settlement.",
+      addTop5: "I Bought", clearJournal: "Clear all",
+      dataTitle: "Data, Backup & Telegram", dataSub: "Recorded price source, local JSON backup/restore, CSV/JSON import & Telegram profile.",
     },
   };
 
@@ -192,9 +193,9 @@
   // Helpers
   const isAr = () => state.lang === "ar";
   const fmt = (n, d = 2) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : Number(n).toFixed(d);
-  const fmtInt = (n) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : Math.round(Number(n)).toLocaleString("en-US");
+  const fmtInt = (n) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : ((Math.round(Number(n)) || 0)).toLocaleString("en-US");
   const fmtM = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? "—" : `${(Number(v) / 1e6).toFixed(1)}M`;
-  const fmtSignedPct = (v, d = 2) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "—" : `${Number(v) > 0 ? "+" : ""}${Number(v).toFixed(d)}%`;
+  const fmtSignedPct = (v, d = 2) => { if (v === null || v === undefined || Number.isNaN(Number(v))) return "—"; const x = Math.abs(Number(v)) < (0.5 * Math.pow(10, -d)) ? 0 : Number(v); return `${x > 0 ? "+" : ""}${x.toFixed(d)}%`; };
   const fmtSignedM = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? "—" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(0)}M`;
   const stockName = (s) => isAr() ? (s.nameAr || s.nameEn || s.ticker) : (s.nameEn || s.nameAr || s.ticker);
   const sectorLabel = (k) => (C.SECTOR_LABELS[k] || { ar: k, en: k })[state.lang];
@@ -702,7 +703,7 @@
       </div>`;
     } else {
       body.innerHTML = `<div class="show-copy">
-        <h3>${isAr() ? "شارتات TradingView مباشرة لكل سهم" : "Full TradingView Charts"}</h3>
+        <h3>${isAr() ? "شارتات TradingView لكل سهم" : "Full TradingView Charts"}</h3>
         <p>${isAr() ? "بدّل بين EGX30 وأي سهم مصري بضغطة واحدة مع الأطر الزمنية اليومي والأسبوعي والشهري والساعة." : "Switch between EGX30 and all 101 stocks across D/W/M/1H timeframes."}</p>
         <button class="btn-blue" style="background:#0e7490" data-tab="charts">${isAr() ? "افتح شاشة الشارتات ←" : "Open Charts →"}</button>
       </div>
@@ -847,7 +848,7 @@
 
   function renderToolsDirectory() {
     const groups = [
-      { c: "c0", ico: "📊", t: isAr() ? "الأسواق والسيولة" : "Markets & Flow", items: [[isAr()?"نبض السوق":"Market Pulse","home"],[isAr()?"الخريطة الحرارية":"Heatmap","heatmap"],[isAr()?"الصاعدون والهابطون":"Gainers & Losers","screener"],[isAr()?"الشارتات المباشرة":"Live Charts","charts"]] },
+      { c: "c0", ico: "📊", t: isAr() ? "الأسواق والسيولة" : "Markets & Flow", items: [[isAr()?"نبض السوق":"Market Pulse","home"],[isAr()?"الخريطة الحرارية":"Heatmap","heatmap"],[isAr()?"الصاعدون والهابطون":"Gainers & Losers","screener"],[isAr()?"الشارتات":"Charts","charts"]] },
       { c: "c2", ico: "🏆", t: isAr() ? "أفضل الفرص والفاحص" : "Picks & Screener", items: [[isAr()?"أفضل 5 أسهم":"Top 5 Picks","top5"],[isAr()?"فاحص كل الأسهم":"All Stocks Screener","screener"],[isAr()?"سهم/قطاع فقط":"Sector Diversified","top5"],[isAr()?"فلتر الشريعة EGX33":"Shariah EGX33","screener"]] },
       { c: "c3", ico: "💼", t: isAr() ? "المحفظة والعمولات" : "Portfolio & Fees", items: [[isAr()?"محفظتي وصفقاتي":"My Portfolio","journal"],[isAr()?"تتبع T+2 و DCA":"T+2 & DCA","journal"],[isAr()?"تقرير ما بعد الجلسة":"Daily Report","report"],[isAr()?"سجل الأداء الحقيقي":"Track Record","report"]] },
     ];
@@ -1091,8 +1092,8 @@
     document.getElementById("screener-tbody").innerHTML = rows.map((s) => {
       const [abg, afg] = avColors(s.ticker);
       const ts = s.tradeStatus || C.getTradeStatus(s);
-      const tsPill = ts.code === "buy_now" ? "pill-up" : ts.code === "invalidated" ? "pill-dn" : ts.code === "near_tp" ? "pill-blue" : "pill-amber";
-      const tsShort = ts.code === "buy_now" ? (isAr()?"اشتري":"Buy") : ts.code === "invalidated" ? (isAr()?"اتلغت":"Invalid") : ts.code === "near_tp" ? (isAr()?"قرب TP1":"TP1") : (isAr()?"استنى":"Wait");
+      const tsPill = ts.code === "buy_now" ? "pill-blue" : ts.code === "invalidated" ? "pill-dn" : ts.code === "near_tp" ? "pill-slate" : "pill-amber";
+      const tsShort = ts.code === "buy_now" ? (isAr()?"مستوفي":"Pass") : ts.code === "invalidated" ? (isAr()?"اتلغت":"Invalid") : ts.code === "near_tp" ? (isAr()?"قرب TP1":"TP1") : (isAr()?"استنى":"Wait");
       return `<tr>
         <td><button style="display:flex;align-items:center;gap:8px;text-align:start" data-act="detail" data-ticker="${s.ticker}">
           <span class="av" style="background:${abg};color:${afg}">${s.ticker.slice(0,2)}</span>
@@ -1273,7 +1274,7 @@
           <td class="num font-mono ltr">${p.totalTrades}</td>
         </tr>`).join("")}
       </tbody></table></div>` : ""}
-      ${gs.length ? `<div style="font-weight:800;font-size:13.5px;margin:8px 0 6px">📐 ${isAr()?"اختبار حساسية عتبات «اشتري دلوقتي» (التقييم والعائد للمخاطرة R:R)":"Buy-Gate Sensitivity Test (Score & R:R)"}</div>
+      ${gs.length ? `<div style="font-weight:800;font-size:13.5px;margin:8px 0 6px">📐 ${isAr()?"اختبار حساسية عتبات «مستوفي شروط الفرز» (التقييم والعائد للمخاطرة R:R)":"Screen-Gate Sensitivity Test (Score & R:R)"}</div>
       <div class="tbl-wrap"><table class="egx-tbl"><thead><tr>
         <th>${isAr()?"الشرط":"Gate"}</th><th class="num">${isAr()?"العائد":"Return"}</th>
         <th class="num">MaxDD</th><th class="num">Win %</th><th class="num">PF</th><th class="num">${isAr()?"صفقات":"Trades"}</th><th class="num">${isAr()?"كاش %":"Cash %"}</th>
@@ -1330,9 +1331,17 @@
     </div>`;
   }
 
-  // ================= 7. PORTFOLIO / JOURNAL =================
+  // ================= 7. PORTFOLIO / RISK & ANALYTICS COCKPIT =================
   function renderPortfolio() {
     const tIso = todayIso();
+    const na = isAr() ? "غير متاح" : "N/A";
+    const ptEl = document.getElementById("journal-price-time");
+    if (ptEl) {
+      ptEl.textContent = snapshot.generatedAt
+        ? (isAr() ? `🕒 آخر سعر مسجّل: ${snapshot.generatedAt} (قد يكون متأخراً — وليس بثاً لحظياً بالثانية)` : `🕒 Last recorded price: ${snapshot.generatedAt} (may be delayed, not real-time)`)
+        : (isAr() ? "🕒 وقت آخر سعر: غير متاح" : "🕒 Last price time: N/A");
+    }
+
     const enriched = journal.map((it) => C.computePortfolioItem(it, lastResult.allMap[it.ticker]?.close ?? null, fees, tIso));
     const open = enriched.filter((x) => x.status === "open");
     const closed = enriched.filter((x) => x.status === "closed");
@@ -1340,14 +1349,57 @@
     const real = enriched.reduce((a, x) => a + x.realizedNet + x.dividends, 0);
     const unsettled = enriched.reduce((a, x) => a + x.unsettledProceeds, 0);
     const nextSd = enriched.map((x) => x.nextSettleDate).filter(Boolean).sort()[0] || null;
-    const wins = closed.filter((x) => x.totalNet > 0).length;
 
+    // Item 2: Open Portfolio Risk (exact fee-aware loss if ALL open stops hit)
+    const maxRiskPct = Number(state.maxOpenRiskPct ?? 6);
+    const risk = C.computeOpenPortfolioRisk(open, fees, state.capital, maxRiskPct);
+    const riskMap = Object.fromEntries(risk.perPosition.map((p) => [p.ticker, p]));
+
+    const riskEl = document.getElementById("journal-open-risk");
+    if (riskEl) {
+      const pctVal = risk.riskFromCostPct !== null ? risk.riskFromCostPct : 0;
+      const barW = Math.min(100, maxRiskPct > 0 ? (pctVal / maxRiskPct) * 100 : 0);
+      const barCol = risk.overLimit ? "#dc2626" : pctVal >= maxRiskPct * 0.75 ? "#d97706" : "#16a34a";
+      const alertsHtml = [
+        risk.overLimit ? `<div class="alert-item dn" style="margin-top:8px">🚨 <strong>${isAr()?"تجاوز الحد الأقصى للمخاطرة المفتوحة!":"Open risk limit exceeded!"}</strong> ${isAr()?`الخسارة المحتملة ${fmtInt(risk.totalRiskFromCost)} ج.م (${pctVal.toFixed(2)}%) أكبر من الحد (${maxRiskPct}% = ${fmtInt(risk.maxRiskEgp)} ج.م). قلّل الحجم أو ارفع الوقف قبل أي شراء جديد.`:`Risk ${fmtInt(risk.totalRiskFromCost)} EGP (${pctVal.toFixed(2)}%) exceeds limit (${maxRiskPct}%).`}</div>` : "",
+        risk.missingSlCount > 0 ? `<div class="alert-item warn" style="margin-top:8px">⚠️ <strong>${isAr()?`${risk.missingSlCount} صفقة مفتوحة بدون وقف خسارة!`:`${risk.missingSlCount} open trade(s) missing Stop Loss!`}</strong> ${isAr()?"المخاطرة الفعلية غير مقاسة بالكامل — اضغط ⚙️ لتحديد الوقف.":"Actual risk is unmeasured — click ⚙️ to set SL."}</div>` : "",
+        risk.breachedSlCount > 0 ? `<div class="alert-item dn" style="margin-top:8px">🛑 <strong>${isAr()?`${risk.breachedSlCount} صفقة وصلت أو كسرت وقف الخسارة وفق آخر سعر مسجّل!`:`${risk.breachedSlCount} trade(s) breached Stop Loss!`}</strong></div>` : "",
+      ].join("");
+
+      riskEl.innerHTML = `<div class="card" style="padding:16px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
+          <div>
+            <strong style="font-size:15.5px">🛡️ ${isAr()?"المخاطرة المفتوحة (لو كل الوقف اتضرب — بالرسوم)":"Open Risk (if all stops hit — incl. fees)"}</strong>
+            <div style="font-size:12px;color:var(--muted)">${isAr()?"محسوبة بالعمولة الرسمية (شراء + بيع Thndr) لكل المراكز المفتوحة":"Includes official Thndr buy + sell fees across open trades"}</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px">
+            <label style="display:flex;align-items:center;gap:4px"><span>${isAr()?"رأس المال:":"Cap:"}</span><input id="jr-cap-inp" type="number" min="100" step="1000" value="${state.capital}" class="font-mono ltr" style="width:98px;padding:4px 8px" /></label>
+            <label style="display:flex;align-items:center;gap:4px"><span>${isAr()?"حد أقصى %:":"Max %:"}</span><input id="jr-maxrisk-inp" type="number" min="0.5" max="50" step="0.5" value="${maxRiskPct}" class="font-mono ltr" style="width:66px;padding:4px 8px" /></label>
+          </div>
+        </div>
+        <div class="kpi-grid-4" style="margin-bottom:8px">
+          <div class="kpi-box"><div class="k-l">${isAr()?"أقصى خسارة من التكلفة":"Loss vs Cost (SL)"}</div><div class="k-v ltr ${risk.totalRiskFromCost>0?"dn-txt":"up-txt"}">${risk.openCount?(risk.totalRiskFromCost>0?`-${fmtInt(risk.totalRiskFromCost)}`:"0"):na}</div><div class="k-s ltr">${risk.riskFromCostPct!==null?`${risk.riskFromCostPct.toFixed(2)}% / ${maxRiskPct}%`:na}</div></div>
+          <div class="kpi-box"><div class="k-l">${isAr()?"هبوط من السعر الحالي للوقف":"Drop from Now to SL"}</div><div class="k-v ltr ${risk.totalRiskFromNow>0?"dn-txt":""}">${risk.openCount?`-${fmtInt(risk.totalRiskFromNow)}`:na}</div><div class="k-s ltr">${risk.riskFromNowPct!==null?`${risk.riskFromNowPct.toFixed(2)}%`:na}</div></div>
+          <div class="kpi-box"><div class="k-l">${isAr()?"قيمة المراكز المفتوحة":"Open Market Value"}</div><div class="k-v ltr">${fmtInt(risk.totalMarketValue)}</div><div class="k-s ltr">${state.capital>0?`${((risk.totalMarketValue/state.capital)*100).toFixed(0)}%`:na}</div></div>
+          <div class="kpi-box"><div class="k-l">${isAr()?"ربح محمي فوق التعادل":"Locked Profit (SL>BE)"}</div><div class="k-v ltr up-txt">${risk.totalLockedProfit>0?`+${fmtInt(risk.totalLockedProfit)}`:"0"}</div><div class="k-s">${risk.missingSlCount>0?(isAr()?`${risk.missingSlCount} بلا وقف`:`${risk.missingSlCount} no SL`):(isAr()?"كل المراكز بوقف":"All have SL")}</div></div>
+        </div>
+        <div class="prog-bar" style="height:8px"><div class="prog-fill" style="width:${barW.toFixed(1)}%;background:${barCol}"></div></div>
+        ${alertsHtml}
+      </div>`;
+      const capI = document.getElementById("jr-cap-inp");
+      const maxI = document.getElementById("jr-maxrisk-inp");
+      if (capI) capI.onchange = (e) => { const v = parseFloat(e.target.value); if (v >= 100) { state.capital = v; renderAll(); } };
+      if (maxI) maxI.onchange = (e) => { const v = parseFloat(e.target.value); if (v >= 0.5 && v <= 50) { state.maxOpenRiskPct = v; renderAll(); } };
+    }
+
+    // Item 4: Personal Performance Analytics (from closed trades ONLY)
+    const an = C.computeJournalAnalytics(enriched);
     document.getElementById("journal-kpis").innerHTML = `
       <div class="kpi-box"><div class="k-l">${isAr()?"مراكز مفتوحة":"Open"}</div><div class="k-v ltr">${open.length}</div></div>
-      <div class="kpi-box"><div class="k-l">${isAr()?"غير محقق":"Unrealized"}</div><div class="k-v ltr ${unreal>=0?"up-txt":"dn-txt"}">${unreal>=0?"+":""}${fmtInt(unreal)}</div></div>
+      <div class="kpi-box"><div class="k-l">${isAr()?"غير محقق (بالرسوم)":"Unrealized (net)"}</div><div class="k-v ltr ${unreal>=0?"up-txt":"dn-txt"}">${unreal>=0?"+":""}${fmtInt(unreal)}</div></div>
       <div class="kpi-box"><div class="k-l">${isAr()?"محقق + توزيعات":"Realized + Div"}</div><div class="k-v ltr ${real>=0?"up-txt":"dn-txt"}">${real>=0?"+":""}${fmtInt(real)}</div></div>
       <div class="kpi-box"><div class="k-l">${isAr()?"تحت التسوية (T+2 تداول)":"Unsettled (T+2 EGX)"}</div><div class="k-v ltr" style="color:var(--blue)">${fmtInt(unsettled)}</div>${nextSd?`<div class="k-s font-mono">${isAr()?"يتسوّى:":"Settles:"} ${nextSd}</div>`:""}</div>
-      <div class="kpi-box"><div class="k-l">${isAr()?"نسبة النجاح":"Win Rate"}</div><div class="k-v ltr">${closed.length?Math.round((wins/closed.length)*100)+"%":"—"}</div></div>
+      <div class="kpi-box"><div class="k-l">${isAr()?"نسبة النجاح (مغلقة)":"Win Rate (closed)"}</div><div class="k-v ltr">${an.winRatePct!==null?Math.round(an.winRatePct)+"%":na}</div><div class="k-s">${an.closedCount} ${isAr()?"مغلقة":"closed"}</div></div>
     `;
 
     // Sector concentration & real 120-day pairwise correlation warnings
@@ -1359,20 +1411,56 @@
 
     const wrap = document.getElementById("journal-table-wrap");
     if (!enriched.length) {
-      wrap.innerHTML = `<div style="padding:32px;text-align:center;color:var(--muted)">${isAr()?"محفظتك فارغة — اضغط «إضافة أفضل 5» أو أضف أي سهم من الفاحص.":"Empty portfolio — click 'Add Top 5' or add stocks from the screener."}</div>`;
-      return;
+      wrap.innerHTML = `<div style="padding:32px;text-align:center;color:var(--muted)">${isAr()?"لا توجد صفقات مسجّلة بعد — اضغط «+ اشتريت» لتسجيل أول صفقة أو استعد نسخة احتياطية من «الأدوات».":"No trades recorded yet — click '+ I Bought' to log your first trade."}</div>`;
+    } else {
+      wrap.innerHTML = `<div class="tbl-wrap"><table class="egx-tbl"><thead><tr>
+        <th>${isAr()?"السهم":"Stock"}</th><th class="num">${isAr()?"الكمية":"Shares"}</th><th class="num">${isAr()?"المتوسط":"Avg"}</th>
+        <th class="num">${isAr()?"آخر سعر":"Last"}</th><th class="num">SL / TP1</th><th class="num">${isAr()?"خسارة الوقف":"SL Risk"}</th>
+        <th class="num">${isAr()?"صافي الربح":"Net PnL"}</th><th>${isAr()?"إدارة":"Act"}</th>
+      </tr></thead><tbody>${enriched.map((j) => {
+        const rp = riskMap[j.ticker];
+        const slRiskTxt = j.status === "closed"
+          ? `<span class="muted">${isAr()?"مغلقة":"Closed"}</span>`
+          : (!rp || !rp.hasSl)
+            ? `<span class="pill pill-warn" style="font-size:10px">${isAr()?"بلا وقف":"No SL"}</span>`
+            : rp.lockedProfit > 0
+              ? `<span class="up-txt">+${fmtInt(rp.lockedProfit)}</span>`
+              : `<span class="dn-txt">-${fmtInt(rp.riskFromCost)}</span>`;
+        return `<tr>
+          <td><strong class="font-mono">${j.ticker}</strong> <span class="pill ${j.mode==="real"?"pill-up":"pill-slate"}" style="padding:1px 6px;font-size:10px">${j.mode==="real"?(isAr()?"فعلي":"Real"):(isAr()?"ورقي":"Paper")}</span>${j.status==="closed"?` <span class="pill pill-slate" style="padding:1px 6px;font-size:10px">${isAr()?"مغلقة":"Closed"}</span>`:""}</td>
+          <td class="num font-mono ltr">${fmtInt(j.remainShares)}</td>
+          <td class="num font-mono ltr">${fmt(j.avgEntry)}</td>
+          <td class="num font-mono ltr">${j.hasLivePrice || j.status==="closed" ? fmt(j.curPrice) : `${fmt(j.curPrice)}*`}</td>
+          <td class="num font-mono ltr" style="font-size:11.5px;white-space:nowrap">${j.sl?`<span class="${rp?.breached?"dn-txt":""}">${fmt(j.sl)}</span>`:na} / ${j.tp1?fmt(j.tp1):na}</td>
+          <td class="num font-mono ltr">${slRiskTxt}</td>
+          <td class="num font-mono ltr ${j.totalNet>=0?"up-txt":"dn-txt"}"><strong>${j.totalNet>=0?"+":""}${fmtInt(j.totalNet)} (${fmtSignedPct(j.pnlPct,1)})</strong></td>
+          <td><div class="chip-row" style="flex-wrap:nowrap"><button class="btn-soft btn-sm" title="${isAr()?"إدارة / بيع جزئي / تعديل الوقف":"Manage / partial exit"}" data-jact="manage" data-id="${j.id}">⚙️</button><button class="btn-ghost btn-sm" style="color:var(--dn)" data-jact="del" data-id="${j.id}">✕</button></div></td>
+        </tr>`;
+      }).join("")}</tbody></table></div>`;
     }
-    wrap.innerHTML = `<div class="tbl-wrap"><table class="egx-tbl"><thead><tr>
-      <th>${isAr()?"السهم":"Stock"}</th><th class="num">${isAr()?"الكمية":"Shares"}</th><th class="num">${isAr()?"المتوسط":"Avg"}</th>
-      <th class="num">${isAr()?"الحالي":"Now"}</th><th class="num">${isAr()?"صافي الربح":"Net PnL"}</th><th>${isAr()?"إدارة":"Act"}</th>
-    </tr></thead><tbody>${enriched.map((j) => `<tr>
-      <td><strong class="font-mono">${j.ticker}</strong> <span class="pill ${j.mode==="real"?"pill-up":"pill-slate"}" style="padding:1px 6px;font-size:10px">${j.mode==="real"?(isAr()?"فعلي":"Real"):(isAr()?"ورقي":"Paper")}</span></td>
-      <td class="num font-mono ltr">${fmtInt(j.remainShares)}</td>
-      <td class="num font-mono ltr">${fmt(j.avgEntry)}</td>
-      <td class="num font-mono ltr">${fmt(j.curPrice)}</td>
-      <td class="num font-mono ltr ${j.totalNet>=0?"up-txt":"dn-txt"}"><strong>${j.totalNet>=0?"+":""}${fmtInt(j.totalNet)} (${fmtSignedPct(j.pnlPct,1)})</strong></td>
-      <td><div class="chip-row" style="flex-wrap:nowrap"><button class="btn-soft btn-sm" data-jact="manage" data-id="${j.id}">⚙️</button><button class="btn-ghost btn-sm" style="color:var(--dn)" data-jact="del" data-id="${j.id}">✕</button></div></td>
-    </tr>`).join("")}</tbody></table></div>`;
+
+    const anEl = document.getElementById("journal-analytics");
+    if (anEl) {
+      const pfTxt = an.profitFactorNoLosses ? "∞ (0 خسائر)" : (an.profitFactor !== null ? fmt(an.profitFactor, 2) : na);
+      anEl.innerHTML = `<div class="card" style="padding:18px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+          <strong style="font-size:16px">📊 ${isAr()?"تحليل أدائي (من الصفقات المغلقة فقط)":"My Performance Analytics (Closed Trades Only)"}</strong>
+          <span class="pill pill-slate font-mono">${an.closedCount} ${isAr()?"صفقة مغلقة":"closed"} (${an.winsCount}W / ${an.lossesCount}L)</span>
+        </div>
+        ${an.closedCount === 0 ? `<div class="muted" style="font-size:13px;padding:6px 0">${isAr()?"غير متاح بعد — أغلق صفقة واحدة على الأقل (عبر زر ⚙️ ثم تسجيل البيع) لحساب نسبة النجاح ومتوسط الربح والخسارة وProfit Factor والأخطاء المتكررة.":"Not available yet — close at least one trade to calculate real win rate, avg win/loss, profit factor, and recurring mistakes."}</div>` : `
+        <div class="kpi-grid-5" style="margin-bottom:12px">
+          <div class="kpi-box"><div class="k-l">${isAr()?"نسبة النجاح":"Win Rate"}</div><div class="k-v ltr">${fmt(an.winRatePct,1)}%</div></div>
+          <div class="kpi-box"><div class="k-l">Profit Factor</div><div class="k-v ltr ${(an.profitFactor||0)>=1.3?"up-txt":an.profitFactor!==null&&an.profitFactor<1?"dn-txt":""}">${pfTxt}</div></div>
+          <div class="kpi-box"><div class="k-l">${isAr()?"متوسط الربح":"Avg Win"}</div><div class="k-v ltr up-txt">${an.avgWinEgp!==null?`+${fmtInt(an.avgWinEgp)}`:na}</div><div class="k-s ltr">${an.avgWinPct!==null?fmtSignedPct(an.avgWinPct,1):na}</div></div>
+          <div class="kpi-box"><div class="k-l">${isAr()?"متوسط الخسارة":"Avg Loss"}</div><div class="k-v ltr dn-txt">${an.avgLossEgp!==null?fmtInt(an.avgLossEgp):na}</div><div class="k-s ltr">${an.avgLossPct!==null?fmtSignedPct(an.avgLossPct,1):na}</div></div>
+          <div class="kpi-box"><div class="k-l">${isAr()?"إجمالي العمولات المدفوعة":"Total Fees Paid"}</div><div class="k-v ltr" style="color:var(--blue)">${fmtInt(an.totalFeesPaid)}</div><div class="k-s">${isAr()?"توقّع/صفقة:":"Exp/trade:"} ${an.expectancyEgp!==null?`${an.expectancyEgp>=0?"+":""}${fmtInt(an.expectancyEgp)}`:na}</div></div>
+        </div>
+        <div>
+          <strong style="font-size:13px;display:block;margin-bottom:6px">🔁 ${isAr()?"الأخطاء المتكررة المرصودة في صفقاتك":"Recurring Mistakes Detected"}</strong>
+          ${an.recurringMistakes.length ? an.recurringMistakes.map((m) => `<div class="alert-item warn" style="margin-bottom:6px">⚠️ ${isAr()?m.ar:m.en}</div>`).join("") : `<div class="muted" style="font-size:12.5px">${isAr()?"لا توجد أخطاء متكررة مرصودة حتى الآن (التزام جيد بالوقف والأهداف).":"No recurring mistakes detected yet."}</div>`}
+        </div>`}
+      </div>`;
+    }
   }
 
   // ================= MODALS (Deep Dive, Trade Manager, Edit, Fees) =================
@@ -1480,6 +1568,15 @@
         <button id="tm-add-sell" class="btn-soft btn-sm" style="width:100%;margin-top:8px;background:var(--up);color:#fff;border-color:var(--up)">${isAr()?"تسجيل البيع":"Record Sell"}</button>
       </div>
       <div class="card" style="padding:12px;background:var(--surface-soft)">
+        <strong style="font-size:12.5px;color:var(--navy)">🎯 ${isAr()?"تعديل الوقف والأهداف (SL / TP1 / TP2)":"Edit SL / TP1 / TP2"}</strong>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">
+          <label class="ctrl-lbl"><span>SL</span><input id="tm-sl" type="number" step="0.01" min="0" value="${item.sl??""}" class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>TP1</span><input id="tm-tp1" type="number" step="0.01" min="0" value="${item.tp1??""}" class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>TP2</span><input id="tm-tp2" type="number" step="0.01" min="0" value="${item.tp2??""}" class="font-mono ltr" /></label>
+        </div>
+        <button id="tm-save-levels" class="btn-soft btn-sm" style="width:100%;margin-top:8px">${isAr()?"حفظ المستويات":"Save levels"}</button>
+      </div>
+      <div class="card" style="padding:12px;background:var(--surface-soft)">
         <strong style="font-size:12.5px;color:var(--amber)">💰 ${isAr()?"تسجيل توزيعات نقدية (ج.م)":"Record Dividend (EGP)"}</strong>
         <div style="display:flex;gap:8px;margin-top:8px"><input id="tm-div" type="number" placeholder="500" class="font-mono" /><button id="tm-add-div" class="btn-soft btn-sm">${isAr()?"أضف":"Add"}</button></div>
       </div>
@@ -1501,12 +1598,68 @@
       if (document.getElementById("tm-be").checked && p > calc.avgEntry * 1.004) item.sl = Number((calc.avgEntry * 1.004).toFixed(2));
       save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم تسجيل البيع":"Recorded sell");
     };
+    document.getElementById("tm-save-levels").onclick = () => {
+      const slV = parseFloat(document.getElementById("tm-sl").value);
+      const t1V = parseFloat(document.getElementById("tm-tp1").value);
+      const t2V = parseFloat(document.getElementById("tm-tp2").value);
+      item.sl = Number.isFinite(slV) && slV > 0 ? slV : null;
+      item.tp1 = Number.isFinite(t1V) && t1V > 0 ? t1V : null;
+      item.tp2 = Number.isFinite(t2V) && t2V > 0 ? t2V : null;
+      save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم تحديث الوقف والأهداف":"Levels saved");
+    };
     document.getElementById("tm-add-div").onclick = () => {
       const d = parseFloat(document.getElementById("tm-div").value);
       if (!(d > 0)) return;
       item.dividends = Number(item.dividends || 0) + d;
       save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تمت إضافة التوزيعات":"Dividend added");
     };
+  }
+
+  function updateBuyPreview() {
+    const box = document.getElementById("buy-preview-box");
+    if (!box) return;
+    const p = parseFloat(document.getElementById("buy-price").value) || 0;
+    const q = parseInt(document.getElementById("buy-qty").value, 10) || 0;
+    const sl = parseFloat(document.getElementById("buy-sl").value) || 0;
+    if (!(p > 0 && q > 0)) {
+      box.innerHTML = isAr() ? "أدخل سعر الشراء والكمية لحساب العمولة والمخاطرة قبل الحفظ." : "Enter buy price and quantity to preview fees & SL risk.";
+      return;
+    }
+    const gross = p * q;
+    const buyFee = C.calcThndrFee(gross, fees).total;
+    const totalCost = gross + buyFee;
+    if (!(sl > 0)) {
+      box.innerHTML = isAr()
+        ? `القيمة: <strong class="font-mono ltr">${fmtInt(gross)}</strong> + عمولة شراء: <strong class="font-mono ltr">${fmt(buyFee, 2)}</strong> = <strong class="font-mono ltr">${fmtInt(totalCost)} ج.م</strong><div class="dn-txt" style="margin-top:4px;font-weight:700">⚠️ لم تحدد وقف خسارة — المخاطرة ستظهر غير مقاسة!</div>`
+        : `Gross: <strong>${fmtInt(gross)}</strong> + buy fee: <strong>${fmt(buyFee, 2)}</strong> = <strong>${fmtInt(totalCost)} EGP</strong> — ⚠️ No Stop Loss set.`;
+      return;
+    }
+    const slFee = C.calcThndrFee(sl * q, fees).total;
+    const netAtSl = (sl * q - slFee) - totalCost;
+    const lossEgp = netAtSl < 0 ? -netAtSl : 0;
+    const pct = state.capital > 0 ? (lossEgp / state.capital) * 100 : 0;
+    const warn = pct > Number(state.riskPct || 1.5) ? ` <span class="dn-txt">(أعلى من مخاطرة الصفقة ${state.riskPct}%)</span>` : "";
+    box.innerHTML = isAr()
+      ? `التكلفة شاملة العمولة: <strong class="font-mono ltr">${fmtInt(totalCost)} ج.م</strong> (عمولة شراء ${fmt(buyFee, 2)})<div style="margin-top:4px">لو اتضرب الوقف (${fmt(sl)}): <strong class="font-mono ltr ${lossEgp>0?"dn-txt":"up-txt"}">${lossEgp>0?`-${fmtInt(lossEgp)} ج.م (${pct.toFixed(2)}% من رأس المال)`:`+${fmtInt(netAtSl)} ج.م`}</strong>${warn}</div>`
+      : `Total cost incl. fee: <strong>${fmtInt(totalCost)} EGP</strong> | At SL ${fmt(sl)}: <strong>${lossEgp>0?`-${fmtInt(lossEgp)} (${pct.toFixed(2)}%)`:`+${fmtInt(netAtSl)}`}</strong>`;
+  }
+
+  function openBuyModal(prefill) {
+    const dl = document.getElementById("egx-tickers-dl");
+    if (dl && !dl.children.length) {
+      dl.innerHTML = lastResult.all.map((x) => `<option value="${x.ticker}">${stockName(x)}</option>`).join("");
+    }
+    const s = prefill && typeof prefill === "object" ? prefill : null;
+    document.getElementById("buy-ticker").value = s ? s.ticker : "";
+    document.getElementById("buy-mode").value = "real";
+    document.getElementById("buy-price").value = s ? Number((s.entryMid || s.close).toFixed(2)) : "";
+    document.getElementById("buy-qty").value = s && s.shares > 0 ? s.shares : "";
+    document.getElementById("buy-sl").value = s && s.stopLoss ? Number(s.stopLoss.toFixed(2)) : "";
+    document.getElementById("buy-tp1").value = s && s.tp1 ? Number(s.tp1.toFixed(2)) : "";
+    document.getElementById("buy-tp2").value = s && s.tp2 ? Number(s.tp2.toFixed(2)) : "";
+    document.getElementById("buy-date").value = todayIso();
+    updateBuyPreview();
+    document.getElementById("modal-buy").classList.remove("hidden");
   }
 
   function openEditModal(s) {
@@ -1698,7 +1851,7 @@
         const pAlerts = checkPortfolioPriceAlerts();
         showToast(pAlerts.length
           ? `${pAlerts[0]}${pAlerts.length > 1 ? ` (+${pAlerts.length - 1})` : ""}`
-          : (isAr() ? `✅ تحديث مباشر (${snapshot.count} سهم) • ${egx}` : `✅ Live (${snapshot.count}) • ${egx}`));
+          : (isAr() ? `✅ تم تحديث آخر أسعار مسجّلة (${snapshot.count} سهم) • ${egx}` : `✅ Updated recorded prices (${snapshot.count}) • ${egx}`));
         done = true;
       } catch {
         showToast(isAr() ? "تعذر الاتصال بـ TradingView — جاري تحميل آخر لقطة" : "TradingView unavailable — loading saved snapshot");
@@ -1833,10 +1986,8 @@
       if (act.dataset.act === "detail") openDetailModal(s);
       else if (act.dataset.act === "edit") { document.getElementById("modal-detail").classList.add("hidden"); openEditModal(s); }
       else if (act.dataset.act === "paper") {
-        if (s.shares <= 0) return showToast(isAr() ? "الكمية صفر — عدّل رأس المال" : "Qty is 0");
-        journal.unshift({ id: Date.now() + "-" + s.ticker, ticker: s.ticker, date: todayIso(), mode: "paper", shares: s.shares, entryPrice: Number(s.entryMid.toFixed(2)), lots: [{ shares: s.shares, price: Number(s.entryMid.toFixed(2)), date: todayIso() }], sells: [], dividends: 0, sl: Number(s.stopLoss.toFixed(2)), tp1: Number(s.tp1.toFixed(2)), tp2: Number(s.tp2.toFixed(2)) });
-        save(LS.journal, journal); renderAll();
-        showToast(isAr() ? `أُضيف ${s.ticker} لمحفظتك` : `Added ${s.ticker}`);
+        document.getElementById("modal-detail").classList.add("hidden");
+        openBuyModal(s);
       }
       return;
     }
@@ -1906,9 +2057,51 @@
   document.getElementById("btn-close-edit").onclick = () => document.getElementById("modal-edit").classList.add("hidden");
   document.getElementById("btn-cancel-edit").onclick = () => document.getElementById("modal-edit").classList.add("hidden");
   document.getElementById("btn-close-fees").onclick = () => document.getElementById("modal-fees").classList.add("hidden");
-  ["modal-detail","modal-trade","modal-edit","modal-fees"].forEach((id) => {
+  ["modal-detail","modal-buy","modal-trade","modal-edit","modal-fees"].forEach((id) => {
     document.getElementById(id).addEventListener("click", (e) => { if (e.target.id === id) e.target.classList.add("hidden"); });
   });
+  document.getElementById("btn-close-buy").onclick = () => document.getElementById("modal-buy").classList.add("hidden");
+  document.getElementById("btn-cancel-buy").onclick = () => document.getElementById("modal-buy").classList.add("hidden");
+  ["buy-price","buy-qty","buy-sl"].forEach((id) => document.getElementById(id).addEventListener("input", updateBuyPreview));
+  document.getElementById("buy-ticker").addEventListener("change", (e) => {
+    const s = lastResult.allMap[String(e.target.value || "").trim().toUpperCase()];
+    if (s) {
+      document.getElementById("buy-price").placeholder = `${Number(s.close.toFixed(3))}`;
+      if (s.stopLoss) document.getElementById("buy-sl").placeholder = `${Number(s.stopLoss.toFixed(2))}`;
+    }
+    updateBuyPreview();
+  });
+  document.getElementById("buy-form").onsubmit = (e) => {
+    e.preventDefault();
+    const ticker = String(document.getElementById("buy-ticker").value || "").trim().toUpperCase();
+    const mode = document.getElementById("buy-mode").value === "paper" ? "paper" : "real";
+    const price = parseFloat(document.getElementById("buy-price").value);
+    const qty = parseInt(document.getElementById("buy-qty").value, 10);
+    const slV = parseFloat(document.getElementById("buy-sl").value);
+    const tp1V = parseFloat(document.getElementById("buy-tp1").value);
+    const tp2V = parseFloat(document.getElementById("buy-tp2").value);
+    const dt = document.getElementById("buy-date").value || todayIso();
+    if (!ticker || !(price > 0) || !(qty > 0)) return showToast(isAr()?"أدخل رمز وسعر وكمية صحيحة":"Enter valid ticker, price & qty");
+    journal.unshift({
+      id: Date.now() + "-" + ticker + Math.random().toString(36).slice(2, 5),
+      ticker,
+      date: dt,
+      mode,
+      shares: qty,
+      entryPrice: Number(price.toFixed(2)),
+      lots: [{ shares: qty, price: Number(price.toFixed(2)), date: dt }],
+      sells: [],
+      dividends: 0,
+      sl: Number.isFinite(slV) && slV > 0 ? Number(slV.toFixed(2)) : null,
+      tp1: Number.isFinite(tp1V) && tp1V > 0 ? Number(tp1V.toFixed(2)) : null,
+      tp2: Number.isFinite(tp2V) && tp2V > 0 ? Number(tp2V.toFixed(2)) : null,
+    });
+    save(LS.journal, journal);
+    document.getElementById("modal-buy").classList.add("hidden");
+    state.tab = "journal";
+    renderAll();
+    showToast(isAr()?`✅ تم تسجيل شراء ${qty} سهم ${ticker}`:`✅ Logged ${qty} ${ticker}`);
+  };
 
   document.getElementById("edit-form").onsubmit = (e) => {
     e.preventDefault(); if (!editingTicker) return;
@@ -1941,14 +2134,8 @@
   };
 
   // Portfolio actions
-  document.getElementById("btn-add-top5-journal").onclick = () => {
-    lastResult.top5.forEach((s) => {
-      if (s.shares > 0 && !journal.some((j) => j.ticker === s.ticker && C.computePortfolioItem(j, s.close, fees, todayIso()).status === "open")) {
-        journal.unshift({ id: Date.now() + "-" + s.ticker + Math.random().toString(36).slice(2,5), ticker: s.ticker, date: todayIso(), mode: "paper", shares: s.shares, entryPrice: Number(s.entryMid.toFixed(2)), lots: [{ shares: s.shares, price: Number(s.entryMid.toFixed(2)), date: todayIso() }], sells: [], dividends: 0, sl: Number(s.stopLoss.toFixed(2)), tp1: Number(s.tp1.toFixed(2)), tp2: Number(s.tp2.toFixed(2)) });
-      }
-    });
-    save(LS.journal, journal); renderAll(); showToast(isAr() ? "تمت إضافة أفضل 5 أسهم لمحفظتك" : "Added Top 5");
-  };
+  document.getElementById("btn-open-buy").onclick = () => openBuyModal(null);
+  document.getElementById("btn-export-backup-j").onclick = exportBackup;
   document.getElementById("btn-clear-journal").onclick = () => { journal = []; save(LS.journal, journal); renderAll(); };
 
   // Data & Telegram
