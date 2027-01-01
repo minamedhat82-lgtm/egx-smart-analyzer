@@ -27,10 +27,17 @@ CAIRO_TZ = ZoneInfo("Africa/Cairo")
 SCANNER_URL = "https://scanner.tradingview.com/egypt/scan"
 
 
+def is_confirmed_egx_holiday(date_str):
+    name = EGX_HOLIDAYS.get(date_str)
+    if not name:
+        return False
+    return "إجازة محتملة" not in name
+
+
 def is_egx_session_open(now_cairo):
     if now_cairo.weekday() in (4, 5):  # Fri=4, Sat=5
         return False
-    if now_cairo.strftime("%Y-%m-%d") in EGX_HOLIDAYS:
+    if is_confirmed_egx_holiday(now_cairo.strftime("%Y-%m-%d")):
         return False
     hm = now_cairo.hour * 60 + now_cairo.minute
     return (10 * 60) <= hm <= (14 * 60 + 35)

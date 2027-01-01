@@ -76,12 +76,59 @@ def build_egx30_proxy(series, weights, start_date=BENCH_START):
     return out
 
 
+def reconcile_splice_scale(arr, bar, max_ratio=1.35, min_ratio=0.70):
+    """Detect scale/split mismatches when splicing a TradingView bar onto prior Yahoo history.
+
+    If the incoming close diverges by >35% or <-30% vs the preceding close, rescale prior
+    bars in that ticker's series by ratio = (open or close) / prev_close so no artificial
+    splice cliff (e.g. ORAS 71.05 -> 730.0 = +927%) remains in ohlc_recent.json.
+    """
+    dt, o, h, l, c, v = bar
+    if not arr:
+        return [bar], None
+
+    if arr[-1][0] == dt:
+        prior = arr[:-1]
+    elif dt > arr[-1][0]:
+        prior = arr
+    else:
+        return arr, None
+
+    info = None
+    if prior:
+        prev_close = float(prior[-1][4])
+        if prev_close > 0 and c > 0 and (c / prev_close > max_ratio or c / prev_close < min_ratio):
+            anchor = float(o) if (o and o > 0) else float(c)
+            ratio = anchor / prev_close
+            prior = [
+                [
+                    r[0],
+                    round(float(r[1]) * ratio, 3),
+                    round(float(r[2]) * ratio, 3),
+                    round(float(r[3]) * ratio, 3),
+                    round(float(r[4]) * ratio, 3),
+                    int(r[5] or 0),
+                ]
+                for r in prior
+            ]
+            info = {
+                "date": dt,
+                "prevClose": round(prev_close, 3),
+                "newClose": round(float(c), 3),
+                "ratio": round(ratio, 4),
+                "reconciled": True,
+            }
+
+    return prior + [bar], info
+
+
 def append_latest_snapshot(ohlc_obj, bench_obj, latest):
     dt = (latest.get("dateCairo") or "").strip()
     if not dt or len(dt) != 10:
         return
     stocks = latest.get("stocks") or []
     series = ohlc_obj.setdefault("series", {})
+    reconciled_tickers = dict(ohlc_obj.get("reconciledTickers") or {})
     for s in stocks:
         tk = (s.get("ticker") or "").upper()
         c = s.get("close")
@@ -92,13 +139,16 @@ def append_latest_snapshot(ohlc_obj, bench_obj, latest):
         l = s.get("low") or min(o, c)
         v = int(s.get("volume") or 0)
         bar = [dt, round(float(o), 3), round(float(h), 3), round(float(l), 3), round(float(c), 3), v]
-        arr = series.setdefault(tk, [])
-        if arr and arr[-1][0] == dt:
-            arr[-1] = bar
-        elif not arr or dt > arr[-1][0]:
-            arr.append(bar)
+        arr = series.get(tk, [])
+        arr, rec_info = reconcile_splice_scale(arr, bar)
+        if rec_info:
+            reconciled_tickers[tk] = rec_info
         if len(arr) > MAX_BARS:
-            series[tk] = arr[-MAX_BARS:]
+            arr = arr[-MAX_BARS:]
+        series[tk] = arr
+    if reconciled_tickers:
+        ohlc_obj["reconciled"] = True
+        ohlc_obj["reconciledTickers"] = reconciled_tickers
     ohlc_obj["updatedAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     ohlc_obj["lastDate"] = dt
 

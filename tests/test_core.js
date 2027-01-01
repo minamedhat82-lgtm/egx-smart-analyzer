@@ -333,7 +333,9 @@ test("computeBenchmarkComparison handles deposits/withdrawals via Modified Dietz
   assert.strictEqual(r.egx30Available, true);
   approx(r.egx30EquivValue, 212500, 100);
   approx(r.myNetGainEgp, 45000, 1);
-  assert.ok(r.tbillEquivValue > 175000 && r.tbillEquivValue < 185000, `T-bill equiv unexpected: ${r.tbillEquivValue}`);
+  approx(r.tbillNetAnnualPct, 19.2, 0.001, "24% gross T-bill must net 19.2% after 20% tax");
+  const expectedNetTbill = 100000 * Math.pow(1.192, 365 / 365) + 50000 * Math.pow(1.192, 184 / 365);
+  approx(r.tbillEquivValue, expectedNetTbill, 10, `T-bill equiv unexpected: ${r.tbillEquivValue}`);
   assert.ok(r.alphaVsEgx30Pct < 0, "195k vs 212.5k EGX30 proxy must be negative alpha");
 
   // Date before benchmark start -> honestly mark egx30Available = false (never extrapolate!)
@@ -404,6 +406,247 @@ test("getPortfolioEventsAndMorningSummary sorts closest to SL, flags earnings/co
   assert.ok(ms.events.some((e) => e.kind === "dividend" && e.ticker === "SAFE"));
   assert.ok(ms.missingEarningsDateTickers.includes("CLOSE"));
   assert.strictEqual(ms.relatedNews.length, 1);
+});
+
+test("computeOpenPortfolioRisk tracks id, breached SL actual loss, and unprotected value/pct", () => {
+  const f = EGXCore.DEFAULT_FEES;
+  // Breached SL: bought 100 @ 100, SL @ 90, crashed to 60 (actual loss ~4,031.6 EGP = 20.16% of 20k capital)
+  const crashed = EGXCore.computePortfolioItem(
+    { id: "t-crash", ticker: "COMI", date: "2026-12-20", shares: 100, entryPrice: 100, sl: 90, lots: [{ shares: 100, price: 100, date: "2026-12-20" }], sells: [] },
+    60, f, "2026-12-31"
+  );
+  // Same ticker COMI, separate trade id, missing SL -> must NOT collide on ticker and must count in unprotectedValue
+  const noSl = EGXCore.computePortfolioItem(
+    { id: "t-nosl", ticker: "COMI", date: "2026-12-22", shares: 50, entryPrice: 60, lots: [{ shares: 50, price: 60, date: "2026-12-22" }], sells: [] },
+    60, f, "2026-12-31"
+  );
+  // Breached raised SL: bought 100 @ 50, SL @ 55, gapped down to 45 -> 0 locked profit, real loss vs cost!
+  const gapBelowRaised = EGXCore.computePortfolioItem(
+    { ticker: "ETEL", date: "2026-12-20", shares: 100, entryPrice: 50, sl: 55, lots: [{ shares: 100, price: 50, date: "2026-12-20" }], sells: [] },
+    45, f, "2026-12-31"
+  );
+
+  const risk1 = EGXCore.computeOpenPortfolioRisk([crashed, noSl], f, 20000, 6);
+  const expectedActualLoss = (10000 + EGXCore.calcThndrFee(10000, f).total) - (6000 - EGXCore.calcThndrFee(6000, f).total);
+  approx(risk1.totalRiskFromCost, expectedActualLoss, 0.05, "Breached SL must use actual curPx loss, not understated SL");
+  assert.strictEqual(risk1.breachedSlCount, 1);
+  assert.strictEqual(risk1.overLimit, true, "20%+ actual loss must trigger overLimit");
+  assert.strictEqual(risk1.missingSlCount, 1);
+  assert.strictEqual(risk1.hasUnmeasuredRisk, true);
+  approx(risk1.unprotectedValue, 3000, 0.01);
+  approx(risk1.unprotectedPct, 15, 0.01);
+  assert.deepStrictEqual(risk1.perPosition.map((p) => p.id), ["t-crash", "t-nosl"]);
+
+  const risk2 = EGXCore.computeOpenPortfolioRisk([gapBelowRaised], f, 20000, 6);
+  assert.strictEqual(risk2.perPosition[0].id, null);
+  assert.strictEqual(risk2.perPosition[0].breached, true);
+  assert.strictEqual(risk2.totalLockedProfit, 0, "Gapped below raised SL must have 0 locked profit");
+  assert.ok(risk2.totalRiskFromCost > 500, "Gapped below entry must register real loss risk");
+  assert.strictEqual(risk2.hasUnmeasuredRisk, false);
+  assert.strictEqual(risk2.unprotectedValue, 0);
+  assert.strictEqual(risk2.unprotectedPct, 0);
+});
+
+test("analyzePortfolioRisk flags 100% single-sector concentration with 2+ stocks but not single-stock portfolio", () => {
+  const secMap = { COMI: "banks", HDBK: "banks", CIEB: "banks" };
+  const threeBanks = [
+    { ticker: "COMI", remainShares: 100, curPrice: 100 },
+    { ticker: "HDBK", remainShares: 100, curPrice: 80 },
+    { ticker: "CIEB", remainShares: 100, curPrice: 20 },
+  ];
+  const warns = EGXCore.analyzePortfolioRisk(threeBanks, secMap, {});
+  const secWarn = warns.find((w) => w.type === "sector");
+  assert.ok(secWarn, "3 stocks all in 1 sector (100% banks) must trigger sector concentration warning");
+  assert.strictEqual(secWarn.pct, 100);
+  assert.strictEqual(secWarn.sectorKey, "banks");
+
+  const oneStock = [{ ticker: "COMI", remainShares: 100, curPrice: 100 }];
+  const oneWarns = EGXCore.analyzePortfolioRisk(oneStock, secMap, {});
+  assert.strictEqual(oneWarns.filter((w) => w.type === "sector").length, 0, "Single open position should not warn on sector concentration");
+});
+
+test("computeBenchmarkComparison clamps profit withdrawals >= 0, uses cumulative return on clamp, and ignores future cashflows", () => {
+  const bench = [
+    { date: "2025-01-02", value: 100 },
+    { date: "2025-07-02", value: 100 },
+    { date: "2026-01-02", value: 150 },
+  ];
+  // Profit withdrawal exceeding hypothetical benchmark balance: deposit 100k, double to 200k, withdraw 150k while EGX30 is flat, then EGX30 rises +50%
+  const r = EGXCore.computeBenchmarkComparison({
+    currentPortfolioValue: 60000,
+    cashflows: [
+      { date: "2025-01-02", type: "deposit", amount: 100000 },
+      { date: "2025-07-02", type: "withdrawal", amount: 150000 },
+      { date: "2026-06-01", type: "deposit", amount: 999999 }, // future-dated -> must be ignored!
+    ],
+    benchPoints: bench,
+    tbillAnnualPct: 24,
+    todayIso: "2026-01-02",
+  });
+  assert.strictEqual(r.hasData, true);
+  assert.strictEqual(r.totalDeposited, 100000, "Future deposit after todayIso must be filtered out");
+  assert.strictEqual(r.totalWithdrawn, 150000);
+  assert.strictEqual(r.egx30EquivValue, 0, "EGX30 hypothetical balance must clamp at 0, never negative");
+  assert.strictEqual(r.tbillEquivValue, 0, "T-bill hypothetical balance must clamp at 0, never negative");
+  approx(r.egx30ReturnPct, 50, 0.01, "Rising index (+50%) must show +50% cumulative return when clamped");
+  approx(r.tbillReturnPct, 19.2, 0.05, "After-tax 1Y T-bill return must equal +19.2%");
+  approx(r.tbillNetAnnualPct, 19.2, 0.001);
+
+  // All cashflows in the future -> hasData: false
+  const futureOnly = EGXCore.computeBenchmarkComparison({
+    currentPortfolioValue: 50000,
+    cashflows: [{ date: "2027-05-01", type: "deposit", amount: 50000 }],
+    benchPoints: bench,
+    tbillAnnualPct: 24,
+    todayIso: "2026-01-02",
+  });
+  assert.strictEqual(futureOnly.hasData, false);
+
+  // Non-clamped partial withdrawal on rising index: deposit 100k @100, withdraw 50k @120 (bal 120k->70k), end @150 (bal 87.5k)
+  const benchUp = [
+    { date: "2025-01-02", value: 100 },
+    { date: "2025-07-02", value: 120 },
+    { date: "2026-01-02", value: 150 },
+  ];
+  const rPart = EGXCore.computeBenchmarkComparison({
+    currentPortfolioValue: 90000,
+    cashflows: [
+      { date: "2025-01-02", type: "deposit", amount: 100000 },
+      { date: "2025-07-02", type: "withdrawal", amount: 50000 },
+    ],
+    benchPoints: benchUp,
+    tbillAnnualPct: 24,
+    todayIso: "2026-01-02",
+  });
+  approx(rPart.egx30EquivValue, 87500, 1);
+  assert.ok(rPart.egx30ReturnPct > 45 && rPart.egx30ReturnPct < 55, `Expected ~50% return, got ${rPart.egx30ReturnPct}`);
+});
+
+test("computePortfolioItem clamps out-of-order/excess sells and computeJournalAnalytics uses maxSellPrice & avgSellPrice", () => {
+  const f = EGXCore.DEFAULT_FEES;
+  // Out-of-order sell dated BEFORE buy: must not leave phantom -5,000 EGP unrealized loss!
+  const outOfOrder = EGXCore.computePortfolioItem({
+    ticker: "COMI",
+    lots: [{ shares: 100, price: 100, date: "2026-12-20" }],
+    sells: [{ shares: 50, price: 100, date: "2026-12-10" }],
+  }, 100, f, "2026-12-31");
+  assert.strictEqual(outOfOrder.totalSoldShares, 0);
+  assert.strictEqual(outOfOrder.remainShares, 100);
+  assert.strictEqual(outOfOrder.avgSellPrice, null);
+  assert.ok(outOfOrder.unrealizedNet > -100 && outOfOrder.unrealizedNet < 0, `Flat trade should only reflect fees, got ${outOfOrder.unrealizedNet}`);
+
+  // Excess sell (sell 150 on 100 bought): clamped to 100 shares cleanly
+  const excessSell = EGXCore.computePortfolioItem({
+    ticker: "ETEL",
+    lots: [{ shares: 100, price: 100, date: "2026-12-10" }],
+    sells: [{ shares: 150, price: 110, date: "2026-12-15" }],
+  }, 110, f, "2026-12-31");
+  assert.strictEqual(excessSell.totalSoldShares, 100);
+  assert.strictEqual(excessSell.remainShares, 0);
+  assert.strictEqual(excessSell.remainCost, 0);
+  assert.strictEqual(excessSell.status, "closed");
+  approx(excessSell.avgSellPrice, 110, 0.001);
+  approx(excessSell.maxSellPrice, 110, 0.001);
+  approx(excessSell.minSellPrice, 110, 0.001);
+
+  // TP1 + BE partial exit: sell 50% @ TP1 (120), move SL to BE and exit remaining 50% @ 100.5 -> MUST NOT flag early_exit!
+  const tp1Be = EGXCore.computePortfolioItem({
+    ticker: "TMGH",
+    sl: 95,
+    tp1: 120,
+    lots: [{ shares: 100, price: 100, date: "2026-12-10" }],
+    sells: [
+      { shares: 50, price: 120, date: "2026-12-15" },
+      { shares: 50, price: 100.5, date: "2026-12-18" },
+    ],
+  }, 100.5, f, "2026-12-31");
+  approx(tp1Be.avgSellPrice, 110.25, 0.001);
+  approx(tp1Be.maxSellPrice, 120, 0.001);
+  approx(tp1Be.minSellPrice, 100.5, 0.001);
+  const anTp1Be = EGXCore.computeJournalAnalytics([tp1Be]);
+  assert.ok(!anTp1Be.recurringMistakes.some((m) => m.code === "early_exit"), "TP1+BE partial exit must not trigger early_exit false positive");
+
+  // Hidden SL slippage: 90% dumped at 90 (below SL 95), 10% sold at 96 -> lastSellPrice=96 but avgSellPrice=90.6 < 95*0.985 -> MUST flag sl_slip!
+  const hiddenSlip = EGXCore.computePortfolioItem({
+    ticker: "AMOC",
+    sl: 95,
+    tp1: 120,
+    lots: [{ shares: 100, price: 100, date: "2026-12-10" }],
+    sells: [
+      { shares: 90, price: 90, date: "2026-12-14" },
+      { shares: 10, price: 96, date: "2026-12-16" },
+    ],
+  }, 96, f, "2026-12-31");
+  approx(hiddenSlip.avgSellPrice, 90.6, 0.001);
+  const anSlip = EGXCore.computeJournalAnalytics([hiddenSlip]);
+  assert.ok(anSlip.recurringMistakes.some((m) => m.code === "sl_slip"), "Heavy SL slippage masked by tiny final fill must still trigger sl_slip");
+});
+
+test("getPortfolioEventsAndMorningSummary avoids noisy first-word Arabic matches and matches via tickers/regex/full normAr", () => {
+  const openItems = [
+    { ticker: "EGAL", mode: "real", remainShares: 100, curPrice: 100, sl: 90, totalNet: 0, pnlPct: 0 },
+    { ticker: "COMI", mode: "real", remainShares: 100, curPrice: 80, sl: 75, totalNet: 0, pnlPct: 0 },
+    { ticker: "CAIR", mode: "real", remainShares: 100, curPrice: 10, sl: 9, totalNet: 0, pnlPct: 0 },
+  ];
+  const allMap = {
+    EGAL: { ticker: "EGAL", close: 100, nameAr: "مصر للألومنيوم" },
+    COMI: { ticker: "COMI", close: 80, nameAr: "البنك التجاري الدولي" },
+    CAIR: { ticker: "CAIR", close: 10, nameAr: "القاهرة" },
+  };
+  const newsItems = [
+    { title: "مصر توقع اتفاقية استثمار جديدة", tickers: [], link: "https://ex/1" }, // generic "مصر" -> must NOT match EGAL
+    { title: "البنك المركزي يثبت أسعار الفائدة", tickers: [], link: "https://ex/2" }, // generic "البنك" -> must NOT match COMI
+    { title: "القاهرة تستضيف قمة اقتصادية", tickers: [], link: "https://ex/3" }, // generic "القاهرة" -> must NOT match CAIR
+    { title: "ECONOMIC growth forecast revised", tickers: [], link: "https://ex/4" }, // substring COMI inside ECONOMIC -> must NOT match COMI
+    { title: "أرباح مصر للالومنيوم تقفز 40% هذا الربع", tickers: [], link: "https://ex/5" }, // full normAr name -> MUST match EGAL
+    { title: "COMI announces quarterly dividend", tickers: [], link: "https://ex/6" }, // \bCOMI\b -> MUST match COMI
+  ];
+  const ms = EGXCore.getPortfolioEventsAndMorningSummary({ openItems, allMap, newsItems, todayIso: "2026-12-31" });
+  const egal = ms.closestToSl.find((x) => x.ticker === "EGAL");
+  const comi = ms.closestToSl.find((x) => x.ticker === "COMI");
+  const cair = ms.closestToSl.find((x) => x.ticker === "CAIR");
+  assert.deepStrictEqual(egal.news.map((n) => n.link), ["https://ex/5"]);
+  assert.deepStrictEqual(comi.news.map((n) => n.link), ["https://ex/6"]);
+  assert.strictEqual(cair.news.length, 0);
+});
+
+test("rebound entry mode never inverts entryLow > close or stopLoss >= close when close < pivotS1", () => {
+  // Synthetic stock below SMA20 (-6.6%) AND below monthly pivotS1 (like ARCC/LCSW)
+  const s = {
+    ticker: "REBT",
+    close: 55.45,
+    currency: "EGP",
+    avgVal30: 25e6,
+    atr: 1.65,
+    sma20: 59.38,
+    sma50: 62.0,
+    sma200: 65.0,
+    pivotS1: 60.73,
+    pivotR1: 68.0,
+    pivotR2: 74.0,
+  };
+  const a = EGXCore.analyzeStock(s, { capital: 100000 });
+  assert.strictEqual(a.entryMode, "rebound");
+  assert.ok(a.entryLow <= s.close, `rebound entryLow (${a.entryLow}) must be <= close (${s.close})`);
+  assert.ok(a.stopLoss < s.close, `rebound stopLoss (${a.stopLoss}) must be < close (${s.close})`);
+  assert.notStrictEqual(a.tradeStatus.code, "invalidated", "Stock below pivotS1 must not be falsely invalidated");
+
+  // Extreme ATR in short horizon still guarantees stopLoss < close
+  const extreme = EGXCore.analyzeStock({ ...s, atr: 18 }, { capital: 100000, horizon: "short" });
+  assert.strictEqual(extreme.entryMode, "rebound");
+  assert.ok(extreme.entryLow <= s.close);
+  assert.ok(extreme.stopLoss < s.close, `Extreme-ATR rebound stopLoss (${extreme.stopLoss}) must stay < close (${s.close})`);
+
+  // Real latest.json regression check on ARCC, LCSW, SCEM
+  const snap = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "latest.json"), "utf8"));
+  for (const tk of ["ARCC", "LCSW", "SCEM"]) {
+    const raw = snap.stocks.find((x) => x.ticker === tk);
+    if (!raw) continue;
+    const res = EGXCore.analyzeStock(raw, { capital: 100000, benchmark: snap.benchmark });
+    assert.ok(res.entryLow <= raw.close, `${tk} entryLow (${res.entryLow}) > close (${raw.close})`);
+    assert.ok(res.stopLoss < raw.close, `${tk} stopLoss (${res.stopLoss}) >= close (${raw.close})`);
+    assert.notStrictEqual(res.tradeStatus.code, "invalidated", `${tk} must not be falsely invalidated`);
+  }
 });
 
 if (!process.exitCode) {

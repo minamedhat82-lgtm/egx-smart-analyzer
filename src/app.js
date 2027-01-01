@@ -19,11 +19,16 @@
     alerts: "egx_v1_custom_alerts",
     workerUrl: "egx_v1_worker_url",
     workerToken: "egx_v1_worker_token",
+    workerSyncMeta: "egx_v1_worker_sync_meta",
   };
+  try {
+    if (localStorage.getItem("undefined") !== null) localStorage.removeItem("undefined");
+  } catch {}
 
   const DEFAULT_STATE = {
     lang: "ar",
     tab: "journal",
+    journalView: "real",
     showTab: "top5",
     flowPaused: false,
     hmFilter: "ALL",
@@ -61,7 +66,7 @@
       navScreener: "الفاحص", navCharts: "الشارتات", navReport: "التقرير", navJournal: "صفقاتي ومخاطرتي", navData: "الأدوات",
       btnFees: "رسوم Thndr", btnSync: "تحديث", btnIBought: "اشتريت", pauseMotion: "إيقاف الحركة", resumeMotion: "تشغيل الحركة",
       openHeatmap: "الخريطة الحرارية", openCharts: "افتح الشارتات", openScreener: "افتح الفاحص ←", allReports: "التقرير الكامل ←",
-      settingsLink: "الإعدادات والنسخ الاحتياطي ←",
+      settingsLink: "الإعدادات والنسخ الاحتياطي ←", quickTools: "أدوات سريعة",
       dataNote: "أسعار مسجّلة من ماسح TradingView لأسهم EGX30 + EGX70 (قد تكون متأخرة — ليست بثاً لحظياً بالثانية). ربحية قواعد الفرز لم تثبت تاريخياً.",
       flowHint: "تقدير السيولة الداخلة/الخارجة بناءً على قيمة التداول × اتجاه الحركة اليومية",
       darkCtaTitle: "إدارة صفقاتك ومخاطرتك. <span>ابدأ بخطة واضحة.</span>",
@@ -95,7 +100,7 @@
       navScreener: "Screener", navCharts: "Charts", navReport: "Report", navJournal: "My Trades & Risk", navData: "Tools",
       btnFees: "Thndr Fees", btnSync: "Refresh", btnIBought: "I Bought", pauseMotion: "Pause motion", resumeMotion: "Resume motion",
       openHeatmap: "Heatmap", openCharts: "Open charts", openScreener: "Open screener →", allReports: "Full report →",
-      settingsLink: "Settings & backup →",
+      settingsLink: "Settings & backup →", quickTools: "Quick Tools",
       dataNote: "Recorded quotes from TradingView Scanner (may be delayed, not tick-by-tick real-time). Screen-gate profitability is unproven.",
       flowHint: "Estimated session inflow/outflow derived from turnover value × daily price direction",
       darkCtaTitle: "Manage trades & risk. <span>Trade with a clear plan.</span>",
@@ -162,6 +167,7 @@
 
   let state = load(LS.state, DEFAULT_STATE);
   if (!["home","top5","heatmap","screener","charts","report","journal","data"].includes(state.tab)) state.tab = "home";
+  if (!["real","paper","all"].includes(state.journalView)) state.journalView = "real";
   let fees = load(LS.fees, C.DEFAULT_FEES);
   let overrides = loadRaw(LS.overrides, {});
   let journal = loadRaw(LS.journal, []);
@@ -251,6 +257,7 @@
     const tIso = todayIso();
     const map = (lastResult && lastResult.allMap) || {};
     const openPos = journal
+      .filter((it) => (it.mode || "real") === "real")
       .map((it) => ({ it, c: C.computePortfolioItem(it, map[it.ticker]?.close ?? null, fees, tIso) }))
       .filter((x) => x.c.status === "open")
       .map(({ it, c }) => ({
@@ -444,6 +451,7 @@
   // Helpers
   const isAr = () => state.lang === "ar";
   const fmt = (n, d = 2) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : Number(n).toFixed(d);
+  const fmtPx = (n) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : (Math.abs(Number(n)) < 3 ? fmt(n, 3) : fmt(n, 2));
   const fmtInt = (n) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : ((Math.round(Number(n)) || 0)).toLocaleString("en-US");
   const fmtM = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? "—" : `${(Number(v) / 1e6).toFixed(1)}M`;
   const fmtSignedPct = (v, d = 2) => { if (v === null || v === undefined || Number.isNaN(Number(v))) return "—"; const x = Math.abs(Number(v)) < (0.5 * Math.pow(10, -d)) ? 0 : Number(v); return `${x > 0 ? "+" : ""}${x.toFixed(d)}%`; };
@@ -1593,7 +1601,36 @@
         : (isAr() ? "🕒 وقت آخر سعر: غير متاح" : "🕒 Last price time: N/A");
     }
 
-    const enriched = journal.map((it) => C.computePortfolioItem(it, lastResult.allMap[it.ticker]?.close ?? null, fees, tIso));
+    const viewMode = ["real", "paper", "all"].includes(state.journalView) ? state.journalView : "real";
+    const allEnriched = journal.map((it) => C.computePortfolioItem(it, lastResult.allMap[it.ticker]?.close ?? null, fees, tIso));
+    const realEnriched = allEnriched.filter((x) => (x.mode || "real") === "real");
+    const paperEnriched = allEnriched.filter((x) => x.mode === "paper");
+    const enriched = viewMode === "real" ? realEnriched : viewMode === "paper" ? paperEnriched : allEnriched;
+    const isPaperView = viewMode === "paper";
+    const paperBadge = isPaperView
+      ? ` <span class="pill pill-warn" style="font-size:11px">📝 ${isAr() ? "محاكاة ورقية" : "Paper Simulation"}</span>`
+      : (viewMode === "all" && paperEnriched.length > 0
+        ? ` <span class="pill pill-slate" style="font-size:11px">${isAr() ? `يشمل ${paperEnriched.length} محاكاة ورقية` : `Incl. ${paperEnriched.length} paper`}</span>`
+        : "");
+
+    const vbEl = document.getElementById("journal-view-bar");
+    if (vbEl) {
+      vbEl.innerHTML = `<div class="card" style="padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+        <div class="chip-row">
+          <button type="button" class="chip-btn ${viewMode === "real" ? "active" : ""}" data-jview="real">${isAr() ? "فعلي" : "Real"} (${realEnriched.length})</button>
+          <button type="button" class="chip-btn ${viewMode === "paper" ? "active" : ""}" data-jview="paper">${isAr() ? "ورقي" : "Paper"} (${paperEnriched.length})</button>
+          <button type="button" class="chip-btn ${viewMode === "all" ? "active" : ""}" data-jview="all">${isAr() ? "الكل" : "All"} (${allEnriched.length})</button>
+        </div>
+        <div style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          ${isPaperView
+            ? `<span class="pill pill-warn" style="font-size:11px">📝 ${isAr() ? "محاكاة ورقية" : "Paper Simulation"}</span><span>${isAr() ? "عرض الصفقات الورقية فقط — لا تُرسل لتنبيهات Worker الفعلية" : "Showing paper trades only — never synced to live Worker alerts"}</span>`
+            : viewMode === "real"
+              ? `<span>${isAr() ? "المخاطرة والأداء والـ Worker تُحسب على الصفقات الفعلية فقط" : "Risk, analytics & Worker sync use Real trades only"}</span>`
+              : `<span>${isAr() ? "عرض مدمج (فعلي + ورقي) — تنبيهات Worker تبقى للصفقات الفعلية فقط" : "Combined view — Worker alerts still sync Real trades only"}</span>`}
+        </div>
+      </div>`;
+    }
+
     const open = enriched.filter((x) => x.status === "open");
     const closed = enriched.filter((x) => x.status === "closed");
     const unreal = open.reduce((a, x) => a + x.unrealizedNet, 0);
@@ -1604,7 +1641,10 @@
     // Item 2: Open Portfolio Risk (exact fee-aware loss if ALL open stops hit)
     const maxRiskPct = Number(state.maxOpenRiskPct ?? 6);
     const risk = C.computeOpenPortfolioRisk(open, fees, state.capital, maxRiskPct);
-    const riskMap = Object.fromEntries(risk.perPosition.map((p) => [p.ticker, p]));
+    const riskMap = Object.fromEntries(risk.perPosition.map((p) => [p.id || p.ticker, p]));
+    const hasUnmeasured = Boolean(risk.hasUnmeasuredRisk || risk.missingSlCount > 0);
+    const unprotVal = Number(risk.unprotectedValue || 0);
+    const unprotPct = risk.unprotectedPct != null ? risk.unprotectedPct : (state.capital > 0 && unprotVal > 0 ? (unprotVal / state.capital) * 100 : null);
 
     const riskEl = document.getElementById("journal-open-risk");
     if (riskEl) {
@@ -1613,14 +1653,14 @@
       const barCol = risk.overLimit ? "#dc2626" : pctVal >= maxRiskPct * 0.75 ? "#d97706" : "#16a34a";
       const alertsHtml = [
         risk.overLimit ? `<div class="alert-item dn" style="margin-top:8px">🚨 <strong>${isAr()?"تجاوز الحد الأقصى للمخاطرة المفتوحة!":"Open risk limit exceeded!"}</strong> ${isAr()?`الخسارة المحتملة ${fmtInt(risk.totalRiskFromCost)} ج.م (${pctVal.toFixed(2)}%) أكبر من الحد (${maxRiskPct}% = ${fmtInt(risk.maxRiskEgp)} ج.م). قلّل الحجم أو ارفع الوقف قبل أي شراء جديد.`:`Risk ${fmtInt(risk.totalRiskFromCost)} EGP (${pctVal.toFixed(2)}%) exceeds limit (${maxRiskPct}%).`}</div>` : "",
-        risk.missingSlCount > 0 ? `<div class="alert-item warn" style="margin-top:8px">⚠️ <strong>${isAr()?`${risk.missingSlCount} صفقة مفتوحة بدون وقف خسارة!`:`${risk.missingSlCount} open trade(s) missing Stop Loss!`}</strong> ${isAr()?"المخاطرة الفعلية غير مقاسة بالكامل — اضغط ⚙️ لتحديد الوقف.":"Actual risk is unmeasured — click ⚙️ to set SL."}</div>` : "",
+        hasUnmeasured ? `<div class="alert-item warn" style="margin-top:8px">⚠️ <strong>${isAr()?`مخاطرة غير مقاسة — ${risk.missingSlCount} صفقة مفتوحة بدون وقف خسارة!`:`Unmeasured risk — ${risk.missingSlCount} open trade(s) missing Stop Loss!`}</strong>${unprotVal > 0 ? ` ${isAr() ? `قيمة غير محمية: <span class="font-mono ltr">${fmtInt(unprotVal)} ج.م</span>${unprotPct !== null ? ` (<span class="font-mono ltr">${unprotPct.toFixed(1)}%</span> من رأس المال)` : ""}.` : `Unprotected value: <span class="font-mono ltr">${fmtInt(unprotVal)} EGP</span>${unprotPct !== null ? ` (<span class="font-mono ltr">${unprotPct.toFixed(1)}%</span> of capital)` : ""}.`}` : ""} ${isAr()?"المخاطرة الفعلية غير مقاسة بالكامل — اضغط ⚙️ لتحديد الوقف.":"Actual risk is unmeasured — click ⚙️ to set SL."}</div>` : "",
         risk.breachedSlCount > 0 ? `<div class="alert-item dn" style="margin-top:8px">🛑 <strong>${isAr()?`${risk.breachedSlCount} صفقة وصلت أو كسرت وقف الخسارة وفق آخر سعر مسجّل!`:`${risk.breachedSlCount} trade(s) breached Stop Loss!`}</strong></div>` : "",
       ].join("");
 
       riskEl.innerHTML = `<div class="card" style="padding:16px">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
           <div>
-            <strong style="font-size:15.5px">🛡️ ${isAr()?"المخاطرة المفتوحة (لو كل الوقف اتضرب — بالرسوم)":"Open Risk (if all stops hit — incl. fees)"}</strong>
+            <strong style="font-size:15.5px">🛡️ ${isAr()?"المخاطرة المفتوحة (لو كل الوقف اتضرب — بالرسوم)":"Open Risk (if all stops hit — incl. fees)"}${paperBadge}</strong>
             <div style="font-size:12px;color:var(--muted)">${isAr()?"محسوبة بالعمولة الرسمية (شراء + بيع Thndr) لكل المراكز المفتوحة":"Includes official Thndr buy + sell fees across open trades"}</div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px">
@@ -1629,10 +1669,10 @@
           </div>
         </div>
         <div class="kpi-grid-4" style="margin-bottom:8px">
-          <div class="kpi-box"><div class="k-l">${isAr()?"أقصى خسارة من التكلفة":"Loss vs Cost (SL)"}</div><div class="k-v ltr ${risk.totalRiskFromCost>0?"dn-txt":"up-txt"}">${risk.openCount?(risk.totalRiskFromCost>0?`-${fmtInt(risk.totalRiskFromCost)}`:"0"):na}</div><div class="k-s ltr">${risk.riskFromCostPct!==null?`${risk.riskFromCostPct.toFixed(2)}% / ${maxRiskPct}%`:na}</div></div>
+          <div class="kpi-box"><div class="k-l">${isAr()?"أقصى خسارة من التكلفة":"Loss vs Cost (SL)"}</div><div class="k-v ltr ${risk.totalRiskFromCost>0?"dn-txt":"up-txt"}">${risk.openCount?(risk.totalRiskFromCost>0?`-${fmtInt(risk.totalRiskFromCost)}`:"0"):na}</div><div class="k-s ltr">${risk.riskFromCostPct!==null?`${risk.riskFromCostPct.toFixed(2)}% / ${maxRiskPct}%${hasUnmeasured?(isAr()?" (+ غير مقاس)":" (+ unmeasured)"):""}`:na}</div></div>
           <div class="kpi-box"><div class="k-l">${isAr()?"هبوط من السعر الحالي للوقف":"Drop from Now to SL"}</div><div class="k-v ltr ${risk.totalRiskFromNow>0?"dn-txt":""}">${risk.openCount?`-${fmtInt(risk.totalRiskFromNow)}`:na}</div><div class="k-s ltr">${risk.riskFromNowPct!==null?`${risk.riskFromNowPct.toFixed(2)}%`:na}</div></div>
           <div class="kpi-box"><div class="k-l">${isAr()?"قيمة المراكز المفتوحة":"Open Market Value"}</div><div class="k-v ltr">${fmtInt(risk.totalMarketValue)}</div><div class="k-s ltr">${state.capital>0?`${((risk.totalMarketValue/state.capital)*100).toFixed(0)}%`:na}</div></div>
-          <div class="kpi-box"><div class="k-l">${isAr()?"ربح محمي فوق التعادل":"Locked Profit (SL>BE)"}</div><div class="k-v ltr up-txt">${risk.totalLockedProfit>0?`+${fmtInt(risk.totalLockedProfit)}`:"0"}</div><div class="k-s">${risk.missingSlCount>0?(isAr()?`${risk.missingSlCount} بلا وقف`:`${risk.missingSlCount} no SL`):(isAr()?"كل المراكز بوقف":"All have SL")}</div></div>
+          <div class="kpi-box"><div class="k-l">${isAr()?"ربح محمي فوق التعادل":"Locked Profit (SL>BE)"}</div><div class="k-v ltr up-txt">${risk.totalLockedProfit>0?`+${fmtInt(risk.totalLockedProfit)}`:"0"}</div><div class="k-s">${hasUnmeasured?(isAr()?`${risk.missingSlCount} بلا وقف (${fmtInt(unprotVal)})`:`${risk.missingSlCount} no SL (${fmtInt(unprotVal)})`):(isAr()?"كل المراكز بوقف":"All have SL")}</div></div>
         </div>
         <div class="prog-bar" style="height:8px"><div class="prog-fill" style="width:${barW.toFixed(1)}%;background:${barCol}"></div></div>
         ${alertsHtml}
@@ -1681,7 +1721,7 @@
               ? `<span class="pill pill-warn" style="font-size:10px">${isAr()?"بلا وقف":"No SL"}</span>`
               : `<span class="pill ${p.distToSlPct <= 3 ? "pill-dn" : p.distToSlPct <= 6 ? "pill-amber" : "pill-up"}" style="font-size:10px">${isAr()?`يبعد ${fmt(p.distToSlPct,1)}%`:`${fmt(p.distToSlPct,1)}% away`}</span>`;
           return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:var(--surface-soft);font-size:12px">
-            <span class="font-mono"><strong>${p.ticker}</strong> <span class="muted">(${fmt(p.curPrice,2)} / SL: ${p.sl?fmt(p.sl,2):na})</span></span>
+            <span class="font-mono"><strong>${p.ticker}</strong> <span class="muted">(${fmtPx(p.curPrice)} / SL: ${p.sl?fmtPx(p.sl):na})</span></span>
             ${badge}
           </div>`;
         }).join("");
@@ -1693,7 +1733,7 @@
           : "";
         morningEl.innerHTML = `<div class="card" style="padding:14px 16px">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px">
-            <strong style="font-size:14.5px">🌅 ${isAr()?"الملخص الصباحي وتحذيرات الأحداث (داخل التطبيق)":"Morning Summary & Event Warnings (In-App)"}</strong>
+            <strong style="font-size:14.5px">🌅 ${isAr()?"الملخص الصباحي وتحذيرات الأحداث (داخل التطبيق)":"Morning Summary & Event Warnings (In-App)"}${paperBadge}</strong>
             <span class="muted" style="font-size:11px">${isAr()?"مبني على آخر سعر مسجّل — ليس بثاً لحظياً":"Based on last recorded quote"}</span>
           </div>
           <div class="two-col" style="gap:10px">
@@ -1707,14 +1747,19 @@
 
     const wrap = document.getElementById("journal-table-wrap");
     if (!enriched.length) {
-      wrap.innerHTML = `<div style="padding:32px;text-align:center;color:var(--muted)">${isAr()?"لا توجد صفقات مسجّلة بعد — اضغط «+ اشتريت» لتسجيل أول صفقة أو استعد نسخة احتياطية من «الأدوات».":"No trades recorded yet — click '+ I Bought' to log your first trade."}</div>`;
+      const emptyMsg = viewMode === "real" && paperEnriched.length > 0
+        ? (isAr() ? `لا توجد صفقات فعلية بعد (لديك ${paperEnriched.length} صفقة في تبويب «ورقي») — اضغط «+ اشتريت» لتسجيل أول صفقة فعلية.` : `No real trades yet (${paperEnriched.length} in Paper tab) — click '+ I Bought' to log a real trade.`)
+        : viewMode === "paper"
+          ? (isAr() ? "لا توجد صفقات محاكاة ورقية بعد — يمكنك تسجيل صفقة ورقية من «+ اشتريت» واختيار النوع «ورقي»." : "No paper simulation trades yet.")
+          : (isAr() ? "لا توجد صفقات مسجّلة بعد — اضغط «+ اشتريت» لتسجيل أول صفقة أو استعد نسخة احتياطية من «الأدوات»." : "No trades recorded yet — click '+ I Bought' to log your first trade.");
+      wrap.innerHTML = `<div style="padding:32px;text-align:center;color:var(--muted)">${emptyMsg}</div>`;
     } else {
       wrap.innerHTML = `<div class="tbl-wrap"><table class="egx-tbl"><thead><tr>
         <th>${isAr()?"السهم":"Stock"}</th><th class="num">${isAr()?"الكمية":"Shares"}</th><th class="num">${isAr()?"المتوسط":"Avg"}</th>
         <th class="num">${isAr()?"آخر سعر":"Last"}</th><th class="num">SL / TP1</th><th class="num">${isAr()?"خسارة الوقف":"SL Risk"}</th>
         <th class="num">${isAr()?"صافي الربح":"Net PnL"}</th><th>${isAr()?"إدارة":"Act"}</th>
       </tr></thead><tbody>${enriched.map((j) => {
-        const rp = riskMap[j.ticker];
+        const rp = riskMap[j.id] || riskMap[j.ticker];
         const rawItem = journal.find((x) => x.id === j.id) || {};
         const hasPlan = Boolean((rawItem.reason || "").trim() || (rawItem.exitPlan || "").trim());
         const rev = rawItem.review || null;
@@ -1726,12 +1771,13 @@
             : rp.lockedProfit > 0
               ? `<span class="up-txt">+${fmtInt(rp.lockedProfit)}</span>`
               : `<span class="dn-txt">-${fmtInt(rp.riskFromCost)}</span>`;
+        const isPaperRow = j.mode === "paper";
         return `<tr>
-          <td><strong class="font-mono">${j.ticker}</strong>${planDot} <span class="pill ${j.mode==="real"?"pill-up":"pill-slate"}" style="padding:1px 6px;font-size:10px">${j.mode==="real"?(isAr()?"فعلي":"Real"):(isAr()?"ورقي":"Paper")}</span>${j.status==="closed"?` <span class="pill pill-slate" style="padding:1px 6px;font-size:10px">${isAr()?"مغلقة":"Closed"}</span>`:""}</td>
+          <td><strong class="font-mono">${j.ticker}</strong>${planDot} <span class="pill ${isPaperRow?"pill-warn":"pill-up"}" style="padding:1px 6px;font-size:10px">${isPaperRow?(isAr()?"محاكاة ورقية":"Paper Sim"):(isAr()?"فعلي":"Real")}</span>${j.status==="closed"?` <span class="pill pill-slate" style="padding:1px 6px;font-size:10px">${isAr()?"مغلقة":"Closed"}</span>`:""}</td>
           <td class="num font-mono ltr">${fmtInt(j.remainShares)}</td>
-          <td class="num font-mono ltr">${fmt(j.avgEntry)}</td>
-          <td class="num font-mono ltr">${j.hasLivePrice || j.status==="closed" ? fmt(j.curPrice) : `${fmt(j.curPrice)}*`}</td>
-          <td class="num font-mono ltr" style="font-size:11.5px;white-space:nowrap">${j.sl?`<span class="${rp?.breached?"dn-txt":""}">${fmt(j.sl)}</span>`:na} / ${j.tp1?fmt(j.tp1):na}</td>
+          <td class="num font-mono ltr">${fmtPx(j.avgEntry)}</td>
+          <td class="num font-mono ltr">${j.hasLivePrice || j.status==="closed" ? fmtPx(j.curPrice) : `${fmtPx(j.curPrice)}*`}</td>
+          <td class="num font-mono ltr" style="font-size:11.5px;white-space:nowrap">${j.sl?`<span class="${rp?.breached?"dn-txt":""}">${fmtPx(j.sl)}</span>`:na} / ${j.tp1?fmtPx(j.tp1):na}</td>
           <td class="num font-mono ltr">${slRiskTxt}</td>
           <td class="num font-mono ltr ${j.totalNet>=0?"up-txt":"dn-txt"}"><strong>${j.totalNet>=0?"+":""}${fmtInt(j.totalNet)} (${fmtSignedPct(j.pnlPct,1)})</strong></td>
           <td><div class="chip-row" style="flex-wrap:nowrap"><button class="btn-soft btn-sm" title="${isAr()?"شارت السهم بالدخول والوقف والأهداف":"Chart w/ Entry/SL/TP"}" data-jact="chart" data-id="${j.id}">📈</button><button class="btn-soft btn-sm" title="${isAr()?"إدارة / بيع جزئي / خطة ومراجعة":"Manage / plan / review"}" data-jact="manage" data-id="${j.id}">⚙️</button><button class="btn-ghost btn-sm" style="color:var(--dn)" data-jact="del" data-id="${j.id}">✕</button></div></td>
@@ -1748,7 +1794,7 @@
       const adherenceTxt = reviewedClosed.length ? `${Math.round((adheredCount / reviewedClosed.length) * 100)}% (${adheredCount}/${reviewedClosed.length})` : na;
       anEl.innerHTML = `<div class="card" style="padding:18px">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-          <strong style="font-size:16px">📊 ${isAr()?"تحليل أدائي (من الصفقات المغلقة فقط)":"My Performance Analytics (Closed Trades Only)"}</strong>
+          <strong style="font-size:16px">📊 ${isAr()?"تحليل أدائي (من الصفقات المغلقة فقط)":"My Performance Analytics (Closed Trades Only)"}${paperBadge}</strong>
           <span class="pill pill-slate font-mono" style="white-space:normal;text-align:center">${an.closedCount} ${isAr()?"صفقة مغلقة":"closed"} (${an.winsCount}W / ${an.lossesCount}L) • ${isAr()?"الخطة:":"Plan:"} ${adherenceTxt}</span>
         </div>
         ${an.closedCount === 0 ? `<div class="muted" style="font-size:13px;padding:6px 0">${isAr()?"غير متاح بعد — أغلق صفقة واحدة على الأقل (عبر زر ⚙️ ثم تسجيل البيع) لحساب نسبة النجاح ومتوسط الربح والخسارة وProfit Factor والأخطاء المتكررة.":"Not available yet — close at least one trade to calculate real win rate, avg win/loss, profit factor, and recurring mistakes."}</div>` : `
@@ -1774,13 +1820,15 @@
       const autoEquity = totalNetContributed + real + unreal;
       const hasOverride = state.actualEquityOverride !== null && state.actualEquityOverride !== undefined && state.actualEquityOverride !== "" && Number.isFinite(Number(state.actualEquityOverride));
       const curEquity = hasOverride ? Number(state.actualEquityOverride) : autoEquity;
+      const tbillGross = state.tbillRate ?? C.DEFAULT_TBILL_PCT;
       const cmp = C.computeBenchmarkComparison({
         currentPortfolioValue: curEquity,
         cashflows,
         benchPoints: benchDaily?.points || [],
-        tbillAnnualPct: state.tbillPct ?? C.DEFAULT_TBILL_PCT,
+        tbillAnnualPct: tbillGross,
         todayIso: tIso,
       });
+      const tbillNet = cmp.tbillNetAnnualPct ?? (tbillGross * 0.8);
       const cfRows = [...cashflows].sort((a, b) => b.date.localeCompare(a.date)).map((c) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid var(--line2);font-size:12px">
         <span class="font-mono ltr">${c.date}</span>
         <span class="pill ${c.type==="deposit"?"pill-up":"pill-dn"}" style="font-size:10px">${c.type==="deposit"?(isAr()?"إيداع":"Deposit"):(isAr()?"سحب":"Withdraw")}</span>
@@ -1791,7 +1839,7 @@
       bmEl.innerHTML = `<div class="card" style="padding:18px">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
           <div>
-            <strong style="font-size:16px">⚖️ ${isAr()?"مقارنة عائدي بعد الرسوم مع EGX30 وأذون الخزانة":"My Net Return vs EGX30 Proxy & T-Bills"}</strong>
+            <strong style="font-size:16px">⚖️ ${isAr()?"مقارنة عائدي بعد الرسوم مع EGX30 وأذون الخزانة":"My Net Return vs EGX30 Proxy & T-Bills"}${paperBadge}</strong>
             <div class="muted" style="font-size:12px">${isAr()?"تحاكي وضع نفس إيداعاتك وسحوباتك بنفس التواريخ في مؤشر تقريبي لـ EGX30 وأذون الخزانة (طريقة Modified Dietz).":"Simulates identical cashflows & dates in EGX30 proxy and T-Bills (Modified Dietz)."}</div>
           </div>
           <label style="display:flex;align-items:center;gap:4px;font-size:12px"><span>${isAr()?"إجمالي المحفظة الآن (اختياري):":"Actual Total Equity:"}</span><input id="bm-eq-override" type="number" step="100" placeholder="${Math.round(autoEquity)}" value="${hasOverride?state.actualEquityOverride:""}" class="font-mono ltr" style="width:110px;padding:4px 8px" /></label>
@@ -1800,7 +1848,7 @@
         <div class="kpi-grid-4" style="margin-bottom:10px">
           <div class="kpi-box"><div class="k-l">${isAr()?"عائدي الصافي (بعد الرسوم)":"My Net Return"}</div><div class="k-v ltr ${cmp.myNetGainEgp>=0?"up-txt":"dn-txt"}">${cmp.myReturnPct!==null?fmtSignedPct(cmp.myReturnPct,1):na}</div><div class="k-s ltr">${cmp.myNetGainEgp>=0?"+":""}${fmtInt(cmp.myNetGainEgp)} EGP</div></div>
           <div class="kpi-box"><div class="k-l">${isAr()?"مؤشر تقريبي لـ EGX30":"EGX30 Proxy"}</div><div class="k-v ltr">${cmp.egx30Available&&cmp.egx30ReturnPct!==null?fmtSignedPct(cmp.egx30ReturnPct,1):na}</div><div class="k-s ltr">${cmp.egx30Available?`${fmtInt(cmp.egx30EquivValue)} EGP`:(isAr()?"التاريخ أقدم من 2024":"Date N/A")}</div></div>
-          <div class="kpi-box"><div class="k-l">${isAr()?`أذون الخزانة (${state.tbillPct??C.DEFAULT_TBILL_PCT}%)`:`T-Bills (${state.tbillPct??C.DEFAULT_TBILL_PCT}%)`}</div><div class="k-v ltr">${cmp.tbillReturnPct!==null?fmtSignedPct(cmp.tbillReturnPct,1):na}</div><div class="k-s ltr">${fmtInt(cmp.tbillEquivValue)} EGP</div></div>
+          <div class="kpi-box"><div class="k-l">${isAr()?`أذون الخزانة (صافي ${fmt(tbillNet,1)}% بعد 20% ضريبة)`:`T-Bills (${fmt(tbillNet,1)}% net after 20% tax)`}</div><div class="k-v ltr">${cmp.tbillReturnPct!==null?fmtSignedPct(cmp.tbillReturnPct,1):na}</div><div class="k-s ltr">${fmtInt(cmp.tbillEquivValue)} EGP</div></div>
           <div class="kpi-box"><div class="k-l">${isAr()?"الفرق (ألفا)":"Alpha"}</div><div class="k-v ltr ${(cmp.alphaVsEgx30Pct||0)>=0?"up-txt":"dn-txt"}">${cmp.alphaVsEgx30Pct!==null?fmtSignedPct(cmp.alphaVsEgx30Pct,1):na}</div><div class="k-s ltr">${isAr()?"vs أذون:":"vs T-Bill:"} ${cmp.alphaVsTbillPct!==null?fmtSignedPct(cmp.alphaVsTbillPct,1):na}</div></div>
         </div>
         <div class="muted" style="font-size:11.5px;margin-bottom:8px">${isAr()?`الفترة: ${cmp.startDate} → ${cmp.endDate} (${cmp.daysSpan} يوم) • صافي الإيداعات: ${fmtInt(cmp.netContributed)} ج.م • التقييم المستخدم: ${fmtInt(cmp.currentValue)} ج.م (${hasOverride?"مُدخل يدوياً":"محسوب من الصفقات + صافي الإيداعات"}).`:`Period: ${cmp.startDate} → ${cmp.endDate} • Net Contributed: ${fmtInt(cmp.netContributed)} EGP`}</div>`}
@@ -1974,7 +2022,13 @@
   function openDetailModal(s, tradeOverlay) {
     if (!s) return;
     const myTrade = tradeOverlay || (() => {
-      const jt = journal.find((x) => x.ticker === s.ticker && (C.computePortfolioItem(x, s.close, fees, todayIso()).remainShares > 0));
+      const jt = journal.find((x) => {
+        if (x.ticker !== s.ticker) return false;
+        const m = x.mode || "real";
+        if (state.journalView === "real" && m !== "real") return false;
+        if (state.journalView === "paper" && m !== "paper") return false;
+        return C.computePortfolioItem(x, s.close, fees, todayIso()).remainShares > 0;
+      });
       if (!jt) return null;
       const cc = C.computePortfolioItem(jt, s.close, fees, todayIso());
       return { isMyTrade: true, entry: cc.avgEntry, sl: jt.sl, tp1: jt.tp1, tp2: jt.tp2 };
@@ -2054,13 +2108,13 @@
     document.getElementById("trade-modal-body").innerHTML = `
       <div class="chip-row" style="justify-content:space-between">
         <button id="tm-mode" class="btn-soft btn-sm">${isAr()?`النوع: ${item.mode==="real"?"فعلي ✅":"ورقي 📝"} (اضغط للتبديل)`:`Mode: ${item.mode}`}</button>
-        <span class="font-mono ltr" style="font-size:12px">Avg: <strong>${fmt(calc.avgEntry)}</strong> | Div: <strong>${fmtInt(calc.dividends)}</strong></span>
+        <span class="font-mono ltr" style="font-size:12px">Avg: <strong>${fmtPx(calc.avgEntry)}</strong> | Div: <strong>${fmtInt(calc.dividends)}</strong></span>
       </div>
       <div class="card" style="padding:12px;background:var(--surface-soft)">
         <strong style="font-size:12.5px;color:var(--blue)">+ ${isAr()?"تعزيز شراء (DCA)":"Add DCA Lot"}</strong>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
           <input id="tm-buy-qty" type="number" placeholder="${isAr()?"الكمية":"Qty"}" class="font-mono" />
-          <input id="tm-buy-px" type="number" step="0.01" value="${fmt(calc.curPrice,2)}" class="font-mono" />
+          <input id="tm-buy-px" type="number" step="any" value="${Number.isFinite(Number(calc.curPrice)) ? fmtPx(calc.curPrice) : ""}" class="font-mono" />
         </div>
         <button id="tm-add-lot" class="btn-blue btn-sm" style="width:100%;margin-top:8px">${isAr()?"إضافة وحساب المتوسط":"Add & recalculate avg"}</button>
       </div>
@@ -2068,7 +2122,7 @@
         <strong style="font-size:12.5px;color:var(--up)">− ${isAr()?"بيع جزئي / إغلاق (T+2)":"Partial / Full Exit (T+2)"}</strong>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
           <input id="tm-sell-qty" type="number" value="${calc.remainShares}" class="font-mono" />
-          <input id="tm-sell-px" type="number" step="0.01" value="${fmt(calc.curPrice,2)}" class="font-mono" />
+          <input id="tm-sell-px" type="number" step="any" value="${Number.isFinite(Number(calc.curPrice)) ? fmtPx(calc.curPrice) : ""}" class="font-mono" />
         </div>
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:8px"><input id="tm-be" type="checkbox" checked style="width:auto" /> ${isAr()?"رفع وقف الخسارة لنقطة التعادل بعد البيع":"Move SL to breakeven"}</label>
         <button id="tm-add-sell" class="btn-soft btn-sm" style="width:100%;margin-top:8px;background:var(--up);color:#fff;border-color:var(--up)">${isAr()?"تسجيل البيع":"Record Sell"}</button>
@@ -2184,8 +2238,8 @@
     const pct = state.capital > 0 ? (lossEgp / state.capital) * 100 : 0;
     const warn = pct > Number(state.riskPct || 1.5) ? ` <span class="dn-txt">(أعلى من مخاطرة الصفقة ${state.riskPct}%)</span>` : "";
     box.innerHTML = isAr()
-      ? `التكلفة شاملة العمولة: <strong class="font-mono ltr">${fmtInt(totalCost)} ج.م</strong> (عمولة شراء ${fmt(buyFee, 2)})<div style="margin-top:4px">لو اتضرب الوقف (${fmt(sl)}): <strong class="font-mono ltr ${lossEgp>0?"dn-txt":"up-txt"}">${lossEgp>0?`-${fmtInt(lossEgp)} ج.م (${pct.toFixed(2)}% من رأس المال)`:`+${fmtInt(netAtSl)} ج.م`}</strong>${warn}</div>`
-      : `Total cost incl. fee: <strong>${fmtInt(totalCost)} EGP</strong> | At SL ${fmt(sl)}: <strong>${lossEgp>0?`-${fmtInt(lossEgp)} (${pct.toFixed(2)}%)`:`+${fmtInt(netAtSl)}`}</strong>`;
+      ? `التكلفة شاملة العمولة: <strong class="font-mono ltr">${fmtInt(totalCost)} ج.م</strong> (عمولة شراء ${fmt(buyFee, 2)})<div style="margin-top:4px">لو اتضرب الوقف (${fmtPx(sl)}): <strong class="font-mono ltr ${lossEgp>0?"dn-txt":"up-txt"}">${lossEgp>0?`-${fmtInt(lossEgp)} ج.م (${pct.toFixed(2)}% من رأس المال)`:`+${fmtInt(netAtSl)} ج.م`}</strong>${warn}</div>`
+      : `Total cost incl. fee: <strong>${fmtInt(totalCost)} EGP</strong> | At SL ${fmtPx(sl)}: <strong>${lossEgp>0?`-${fmtInt(lossEgp)} (${pct.toFixed(2)}%)`:`+${fmtInt(netAtSl)}`}</strong>`;
   }
 
   function openBuyModal(prefill) {
@@ -2194,14 +2248,19 @@
       dl.innerHTML = lastResult.all.map((x) => `<option value="${x.ticker}">${stockName(x)}</option>`).join("");
     }
     const s = prefill && typeof prefill === "object" ? prefill : null;
+    const pxVal = (v) => (v != null && Number.isFinite(Number(v)) && Number(v) > 0) ? fmtPx(v) : "";
     document.getElementById("buy-ticker").value = s ? s.ticker : "";
     document.getElementById("buy-mode").value = "real";
-    document.getElementById("buy-price").value = s ? Number((s.entryMid || s.close).toFixed(2)) : "";
+    document.getElementById("buy-price").value = s ? pxVal(s.entryMid || s.close) : "";
     document.getElementById("buy-qty").value = s && s.shares > 0 ? s.shares : "";
-    document.getElementById("buy-sl").value = s && s.stopLoss ? Number(s.stopLoss.toFixed(2)) : "";
-    document.getElementById("buy-tp1").value = s && s.tp1 ? Number(s.tp1.toFixed(2)) : "";
-    document.getElementById("buy-tp2").value = s && s.tp2 ? Number(s.tp2.toFixed(2)) : "";
+    document.getElementById("buy-sl").value = s && s.stopLoss ? pxVal(s.stopLoss) : "";
+    document.getElementById("buy-tp1").value = s && s.tp1 ? pxVal(s.tp1) : "";
+    document.getElementById("buy-tp2").value = s && s.tp2 ? pxVal(s.tp2) : "";
     document.getElementById("buy-date").value = todayIso();
+    const br = document.getElementById("buy-reason");
+    const bep = document.getElementById("buy-exit-plan");
+    if (br) br.value = "";
+    if (bep) bep.value = "";
     updateBuyPreview();
     document.getElementById("modal-buy").classList.remove("hidden");
   }
@@ -2311,14 +2370,30 @@
       }
       const base = byTk[sym] || { ticker: sym, indices: [], shariah: false, fxExposure: "domestic" };
       const avgVol30 = d.average_volume_30d_calc || d.average_volume_10d_calc || base.avgVol30 || 0;
+      const tvPe = rNum(d.price_earnings_ttm, 2);
+      const tvPb = rNum(d.price_book_fq, 2);
+      const tvRoe = rNum(d.return_on_equity_fq, 2);
+      const tvDe = rNum(d.debt_to_equity_fq, 2);
+      const tvNm = rNum(d.net_margin_ttm, 2);
+      const tvDiv = rNum(d.dividends_yield_current, 2);
+      const tvNig = rNum(d.net_income_yoy_growth_ttm, 2);
+      const tvRevg = rNum(d.total_revenue_yoy_growth_ttm, 2);
       stocks.push({
         ...base, ticker: sym, close,
         open: rNum(d.open,3), high: rNum(d.high,3), low: rNum(d.low,3), change: rNum(d.change,2),
         volume: rNum(d.volume,0), valueTraded: rNum(d["Value.Traded"],0),
         avgVol30: rNum(avgVol30,0), avgVal30: avgVol30 ? Math.round(avgVol30 * close) : base.avgVal30,
-        pe: rNum(d.price_earnings_ttm,2), pb: rNum(d.price_book_fq,2), roe: rNum(d.return_on_equity_fq,2),
-        de: rNum(d.debt_to_equity_fq,2), netMargin: rNum(d.net_margin_ttm,2), divYield: rNum(d.dividends_yield_current,2),
-        netIncomeGrowth: rNum(d.net_income_yoy_growth_ttm,2), revGrowth: rNum(d.total_revenue_yoy_growth_ttm,2),
+        pe: tvPe !== null ? tvPe : (base.pe ?? null),
+        peSource: tvPe !== null ? "TTM" : (base.peSource ?? null),
+        pb: tvPb !== null ? tvPb : (base.pb ?? null),
+        roe: tvRoe !== null ? tvRoe : (base.roe ?? null),
+        roeSource: tvRoe !== null ? "FQ" : (base.roeSource ?? null),
+        de: tvDe !== null ? tvDe : (base.de ?? null),
+        netMargin: tvNm !== null ? tvNm : (base.netMargin ?? null),
+        nmSource: tvNm !== null ? "TTM" : (base.nmSource ?? null),
+        divYield: tvDiv !== null ? tvDiv : (base.divYield ?? null),
+        netIncomeGrowth: tvNig !== null ? tvNig : (base.netIncomeGrowth ?? null),
+        revGrowth: tvRevg !== null ? tvRevg : (base.revGrowth ?? null),
         high52: rNum(d.price_52_week_high,3), low52: rNum(d.price_52_week_low,3),
         perfW: rNum(d["Perf.W"],2), perf1M: rNum(d["Perf.1M"],2), perf3M: rNum(d["Perf.3M"],2), perfYTD: rNum(d["Perf.YTD"],2),
         rsi: rNum(d.RSI,2), macd: rNum(d["MACD.macd"],4), macdSignal: rNum(d["MACD.signal"],4),
@@ -2357,12 +2432,13 @@
     if (!journal.length) return [];
     const hits = [];
     journal.forEach((it) => {
+      if ((it.mode || "real") !== "real") return;
       const s = lastResult.allMap[it.ticker];
       if (!s) return;
       const p = C.computePortfolioItem(it, s.close, fees, todayIso());
       if (p.status !== "open") return;
-      if (it.sl && s.close <= it.sl) hits.push(isAr() ? `🛑 ${it.ticker} كسر الوقف (${fmt(s.close)})` : `🛑 ${it.ticker} hit SL (${fmt(s.close)})`);
-      else if (it.tp1 && s.close >= it.tp1) hits.push(isAr() ? `🎯 ${it.ticker} وصل TP1 (${fmt(s.close)})` : `🎯 ${it.ticker} hit TP1 (${fmt(s.close)})`);
+      if (it.sl && s.close <= it.sl) hits.push(isAr() ? `🛑 ${it.ticker} كسر الوقف (${fmtPx(s.close)})` : `🛑 ${it.ticker} hit SL (${fmtPx(s.close)})`);
+      else if (it.tp1 && s.close >= it.tp1) hits.push(isAr() ? `🎯 ${it.ticker} وصل TP1 (${fmtPx(s.close)})` : `🎯 ${it.ticker} hit TP1 (${fmtPx(s.close)})`);
       else if (s.close >= s.entryLow && s.close <= s.entryHigh) hits.push(isAr() ? `🟢 ${it.ticker} داخل منطقة الدخول` : `🟢 ${it.ticker} in entry zone`);
     });
     return hits;
@@ -2485,6 +2561,10 @@
     applyI18n();
     populateSectorDropdown();
     computeAll();
+    const dl = document.getElementById("egx-tickers-dl");
+    if (dl && !dl.children.length && lastResult.all.length) {
+      dl.innerHTML = lastResult.all.map((x) => `<option value="${x.ticker}">${stockName(x)}</option>`).join("");
+    }
     syncControlsUI();
     renderHome();
     if (state.tab === "top5") renderTop5();
@@ -2507,6 +2587,14 @@
   document.addEventListener("click", (e) => {
     const tabBtn = e.target.closest("[data-tab]");
     if (tabBtn && !tabBtn.closest("#modal-detail")) { switchTab(tabBtn.dataset.tab); return; }
+
+    const jv = e.target.closest("[data-jview]");
+    if (jv && ["real", "paper", "all"].includes(jv.dataset.jview)) {
+      state.journalView = jv.dataset.jview;
+      save(LS.state, state);
+      renderPortfolio();
+      return;
+    }
 
     const jp = e.target.closest("[data-jump-preset]");
     if (jp) { state.scrPreset = jp.dataset.jumpPreset; state.showOnlyEligible = false; document.getElementById("chk-show-filtered").checked = false; document.querySelectorAll("#scr-presets .chip-btn").forEach(b=>b.classList.toggle("active",b.dataset.preset===state.scrPreset)); switchTab("screener"); return; }
@@ -2548,7 +2636,18 @@
           showToast(isAr() ? "بيانات السهم غير متاحة للرسم" : "Stock data unavailable for chart");
         }
       } else if (ja.dataset.jact === "manage") openTradeModal(ja.dataset.id);
-      else if (ja.dataset.jact === "del") { journal = journal.filter((x) => x.id !== ja.dataset.id); save(LS.journal, journal); renderAll(); scheduleAutoSync(); }
+      else if (ja.dataset.jact === "del") {
+        const target = journal.find((x) => x.id === ja.dataset.id);
+        if (!target) return;
+        const msg = isAr()
+          ? `هل أنت متأكد من حذف صفقة ${target.ticker} نهائياً؟`
+          : `Are you sure you want to delete trade ${target.ticker}?`;
+        if (!window.confirm(msg)) return;
+        journal = journal.filter((x) => x.id !== ja.dataset.id);
+        save(LS.journal, journal);
+        renderAll();
+        scheduleAutoSync();
+      }
       return;
     }
 
@@ -2566,13 +2665,15 @@
   document.getElementById("btn-sync-now").onclick = () => syncLiveData(true);
   document.getElementById("btn-open-fees").onclick = openFeesModal;
   document.getElementById("btn-mob-fees").onclick = openFeesModal;
+  const dataFeesBtn = document.getElementById("btn-data-fees");
+  if (dataFeesBtn) dataFeesBtn.onclick = openFeesModal;
   document.getElementById("btn-flow-toggle").onclick = () => { state.flowPaused = !state.flowPaused; renderMoneyFlow(lastSession.flow); };
   document.getElementById("c7-prev").onclick = () => document.getElementById("home-c7").scrollBy({ left: isAr()?260:-260, behavior: "smooth" });
   document.getElementById("c7-next").onclick = () => document.getElementById("home-c7").scrollBy({ left: isAr()?-260:260, behavior: "smooth" });
 
   // Top 5 controls
   document.getElementById("btn-toggle-ctrl").onclick = () => document.getElementById("controls-panel").classList.toggle("ctrl-panel-mob-hidden");
-  document.getElementById("btn-reset-filters").onclick = () => { state = { ...DEFAULT_STATE, lang: state.lang, tab: state.tab }; renderAll(); };
+  document.getElementById("btn-reset-filters").onclick = () => { state = { ...DEFAULT_STATE, lang: state.lang, tab: state.tab, journalView: state.journalView }; renderAll(); };
   document.getElementById("btn-export-csv").onclick = () => exportCSV(lastResult.eligible);
   document.getElementById("btn-print").onclick = () => window.print();
   document.getElementById("inp-capital").oninput = (e) => { const v = parseFloat(e.target.value); if (v >= 100) { state.capital = v; renderAll(); } };
@@ -2619,8 +2720,8 @@
   document.getElementById("buy-ticker").addEventListener("change", (e) => {
     const s = lastResult.allMap[String(e.target.value || "").trim().toUpperCase()];
     if (s) {
-      document.getElementById("buy-price").placeholder = `${Number(s.close.toFixed(3))}`;
-      if (s.stopLoss) document.getElementById("buy-sl").placeholder = `${Number(s.stopLoss.toFixed(2))}`;
+      document.getElementById("buy-price").placeholder = fmtPx(s.close);
+      if (s.stopLoss) document.getElementById("buy-sl").placeholder = fmtPx(s.stopLoss);
     }
     updateBuyPreview();
   });
@@ -2663,6 +2764,7 @@
     save(LS.journal, journal);
     document.getElementById("modal-buy").classList.add("hidden");
     state.tab = "journal";
+    if (state.journalView !== "all" && state.journalView !== mode) state.journalView = mode;
     renderAll();
     scheduleAutoSync();
     showToast(isAr()?`✅ تم تسجيل شراء ${qty} سهم ${ticker}`:`✅ Logged ${qty} ${ticker}`);
@@ -2701,7 +2803,17 @@
   // Portfolio actions
   document.getElementById("btn-open-buy").onclick = () => openBuyModal(null);
   document.getElementById("btn-export-backup-j").onclick = exportBackup;
-  document.getElementById("btn-clear-journal").onclick = () => { journal = []; save(LS.journal, journal); renderAll(); scheduleAutoSync(); };
+  document.getElementById("btn-clear-journal").onclick = () => {
+    if (!journal.length) return;
+    const msg = isAr()
+      ? `هل أنت متأكد من مسح كل الصفقات المسجّلة (${journal.length} صفقة)؟ لا يمكن التراجع بدون نسخة احتياطية.`
+      : `Are you sure you want to delete ALL ${journal.length} logged trade(s)? This cannot be undone without a backup.`;
+    if (!window.confirm(msg)) return;
+    journal = [];
+    save(LS.journal, journal);
+    renderAll();
+    scheduleAutoSync();
+  };
 
   // Data & Telegram
   document.getElementById("btn-export-backup").onclick = exportBackup;

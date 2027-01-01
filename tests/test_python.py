@@ -215,5 +215,81 @@ class TestIntradayAndCorpActions(unittest.TestCase):
             self.assertGreater(snap["stocks"][0]["corpActionUntil"], "2027-03-01")
 
 
+    def test_tentative_vs_confirmed_egx_holidays(self):
+        import datetime
+        import intraday_alerts as ia
+        self.assertIn("2027-05-02", meta.EGX_HOLIDAYS)
+        # Confirmed holidays MUST block session open
+        self.assertFalse(ia.is_egx_session_open(datetime.datetime(2027, 1, 7, 11, 0, tzinfo=ia.CAIRO_TZ)))
+        self.assertFalse(ia.is_egx_session_open(datetime.datetime(2027, 5, 2, 11, 0, tzinfo=ia.CAIRO_TZ)))
+        self.assertFalse(ia.is_egx_session_open(datetime.datetime(2027, 5, 3, 11, 0, tzinfo=ia.CAIRO_TZ)))
+        # Tentative cabinet-shift dates ("إجازة محتملة") MUST NOT hard-block live session alerts
+        self.assertTrue(ia.is_egx_session_open(datetime.datetime(2027, 1, 28, 11, 0, tzinfo=ia.CAIRO_TZ)))
+        self.assertTrue(ia.is_egx_session_open(datetime.datetime(2027, 7, 1, 11, 0, tzinfo=ia.CAIRO_TZ)))
+        self.assertTrue(ia.is_egx_session_open(datetime.datetime(2027, 10, 7, 11, 0, tzinfo=ia.CAIRO_TZ)))
+
+
+class TestOhlcSpliceAndNewsMatching(unittest.TestCase):
+    def test_oras_splice_scale_reconciliation(self):
+        import update_recent_ohlc as uro
+        ohlc_obj = {
+            "series": {
+                "ORAS": [
+                    ["2026-12-29", 70.0, 71.5, 69.5, 71.05, 1000],
+                    ["2026-12-30", 71.05, 71.05, 71.05, 71.05, 0],
+                ],
+                "COMI": [
+                    ["2026-12-30", 128.0, 128.25, 127.21, 127.21, 761680],
+                ],
+            }
+        }
+        bench_obj = {"points": []}
+        latest = {
+            "dateCairo": "2026-12-31",
+            "stocks": [
+                {"ticker": "ORAS", "open": 730.0, "high": 734.0, "low": 726.11, "close": 730.0, "volume": 106470},
+                {"ticker": "COMI", "open": 127.21, "high": 128.7, "low": 127.21, "close": 128.6, "volume": 1775883},
+            ],
+        }
+        uro.append_latest_snapshot(ohlc_obj, bench_obj, latest)
+        self.assertTrue(ohlc_obj.get("reconciled"))
+        self.assertIn("ORAS", ohlc_obj.get("reconciledTickers", {}))
+        self.assertNotIn("COMI", ohlc_obj.get("reconciledTickers", {}))
+        oras_bars = ohlc_obj["series"]["ORAS"]
+        prev_c, cur_c = oras_bars[-2][4], oras_bars[-1][4]
+        self.assertLess(abs(cur_c / prev_c - 1.0), 0.01, f"Expected reconciled ORAS splice, got {prev_c} -> {cur_c}")
+        # Re-running with same snapshot is idempotent (no double rescaling)
+        uro.append_latest_snapshot(ohlc_obj, bench_obj, latest)
+        self.assertAlmostEqual(ohlc_obj["series"]["ORAS"][-2][4], prev_c, places=3)
+
+        # Verify actual data/ohlc_recent.json has no >25% splice jump for ORAS between 2026-12-30 and 2026-12-31
+        with open(os.path.join(ROOT, "data", "ohlc_recent.json"), encoding="utf-8") as f:
+            real_ohlc = json.load(f)
+        self.assertTrue(real_ohlc.get("reconciled"))
+        by_dt = {r[0]: r[4] for r in real_ohlc["series"]["ORAS"]}
+        self.assertIn("2026-12-30", by_dt)
+        self.assertIn("2026-12-31", by_dt)
+        self.assertLess(abs(by_dt["2026-12-31"] / by_dt["2026-12-30"] - 1.0), 0.25)
+
+    def test_curated_arabic_alias_news_matching(self):
+        import fetch_news as fn
+        self.assertIn("ELEC", fn.match_tickers('أخر حق لمشتري سهم الكابلات الكهربائية في اكتتاب زيادة رأس المال'))
+        self.assertIn("CCAP", fn.match_tickers('حق اكتتاب القلعة يكسب 24% في أسبوع نزيف البورصة'))
+        self.assertIn("EFIH", fn.match_tickers('الرقابة المالية تعلن عدم ممانعتها لنشر تقرير إفصاح نظام الإثابة بـ"إي فاينانس"'))
+        self.assertIn("ABUK", fn.match_tickers('نتائج أعمال أبو قير للأسمدة تفوق التوقعات'))
+        self.assertIn("EGAL", fn.match_tickers('صادرات مصر للألومنيوم تقفز في الربع الثالث'))
+        self.assertIn("COMI", fn.match_tickers('ارتفاع أرباح التجاري الدولي بنسبة 20%'))
+        self.assertIn("FWRY", fn.match_tickers('سهم فوري يقود تعاملات التكنولوجيا المالية'))
+        # Avoid false positives on generic words or inflected non-company adjectives
+        self.assertEqual(fn.match_tickers('البورصة المصرية تعلن إجراءات فورية لتنظيم التداول'), [])
+        self.assertEqual(fn.match_tickers('مع ظهور نتائج الأعمال.. البورصة تستهل بتراجع جماعي للمؤشرات'), [])
+
+        # Verify re-tagged data/news.json significantly exceeds previous 9/40 baseline
+        with open(os.path.join(ROOT, "data", "news.json"), encoding="utf-8") as f:
+            news = json.load(f)
+        matched = sum(1 for it in news.get("items", []) if it.get("tickers"))
+        self.assertGreaterEqual(matched, 20, f"Expected >=20 matched news items, got {matched}")
+
+
 if __name__ == "__main__":
     unittest.main()

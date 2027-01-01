@@ -690,7 +690,7 @@ td.ltr, th.ltr { display: table-cell; }
 .col-2 { grid-column: span 2; } .col-3 { grid-column: span 3; } .col-4 { grid-column: span 4; } .col-6 { grid-column: span 6; } .col-12 { grid-column: span 12; }
 .ctrl-lbl { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .ctrl-lbl-row { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--muted); }
-.inp, select, input[type="number"], input[type="text"], textarea {
+.inp, select, input[type="number"], input[type="text"], input[type="date"], input[type="url"], input[type="password"], textarea {
   width: 100%;
   padding: 8px 11px;
   border-radius: 10px;

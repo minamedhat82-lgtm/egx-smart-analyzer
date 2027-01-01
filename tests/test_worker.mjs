@@ -329,6 +329,116 @@ await test("Stale TradingView quotes unchanged >45m mid-session warn once & reco
   assert.ok(tgSent[1].includes("عاد مصدر أسعار TradingView"));
 });
 
+// 8. Tightened morning window (09:25-09:50 Cairo) prevents early Winter 09:15 trigger
+await test("Tightened morning window accepts 09:25-09:50 Cairo and rejects 09:15 / 09:55", async () => {
+  // Winter 2027-01-12 (UTC+2)
+  assert.strictEqual(isMorningWindow(getCairoClock(new Date("2027-01-12T07:15:00Z"))), false, "09:15 Cairo must not trigger");
+  assert.strictEqual(isMorningWindow(getCairoClock(new Date("2027-01-12T07:20:00Z"))), false, "09:20 Cairo must not trigger");
+  assert.strictEqual(isMorningWindow(getCairoClock(new Date("2027-01-12T07:25:00Z"))), true, "09:25 Cairo must trigger");
+  assert.strictEqual(isMorningWindow(getCairoClock(new Date("2027-01-12T07:30:00Z"))), true, "09:30 Cairo must trigger");
+  assert.strictEqual(isMorningWindow(getCairoClock(new Date("2027-01-12T07:50:00Z"))), true, "09:50 Cairo must trigger");
+  assert.strictEqual(isMorningWindow(getCairoClock(new Date("2027-01-12T07:55:00Z"))), false, "09:55 Cairo must not trigger");
+});
+
+// 9. Tentative cabinet-shift holiday does NOT hard-block, while confirmed 2027-05-02 Easter DOES hard-block
+await test("Tentative holiday does not hard-block alerts while confirmed 2027-05-02 Coptic Easter blocks", async () => {
+  const tent = evaluateHolidayCalendar(SHARED_HOLIDAYS, "2027-01-28");
+  assert.strictEqual(tent.isTentativeHoliday, true);
+  assert.strictEqual(tent.isHoliday, false, "Tentative cabinet-shift date must not hard-block");
+
+  const easter = evaluateHolidayCalendar(SHARED_HOLIDAYS, "2027-05-02");
+  assert.strictEqual(easter.isHoliday, true, "Confirmed 2027-05-02 Coptic Easter must hard-block");
+  assert.strictEqual(easter.isTentativeHoliday, false);
+
+  const tgSent = [];
+  const kv = makeMockKV({
+    user_rules: {
+      positions: [{ id: "p1", ticker: "COMI", remainShares: 100, avgEntry: 125, sl: 120, tp1: 140, openedAt: "2027-01-20" }],
+      alerts: [],
+    },
+  });
+  const env = makeEnv(kv);
+  const mockFetch = async (url, init) => {
+    if (String(url).includes("egx_holidays.json")) return jsonResponse(SHARED_HOLIDAYS);
+    if (String(url).includes("scanner.tradingview.com")) {
+      return jsonResponse({ data: [{ s: "EGX:COMI", d: [119, 121, 122, 118.5, 119.5, 118.5, 120, 118.5, 500000, 400000, 1.2, "delayed_streaming_900"] }] });
+    }
+    if (String(url).includes("api.telegram.org")) { tgSent.push(JSON.parse(init.body).text); return jsonResponse({ ok: true }); }
+    return jsonResponse({});
+  };
+
+  // On tentative date 2027-01-28 (Thursday, 11:00 Cairo = 09:00Z), SL alert MUST still fire!
+  const resTent = await runAlertsCheck(env, false, { now: new Date("2027-01-28T09:00:00Z"), fetchFn: mockFetch });
+  assert.strictEqual(resTent.sent, 1, "SL alert must fire on tentative holiday date");
+  assert.strictEqual(tgSent.length, 1);
+
+  // On confirmed 2027-05-02 (Sunday, Summer UTC+3 -> 11:00 Cairo = 08:00Z), alerts MUST be blocked!
+  const resEaster = await runAlertsCheck(env, false, { now: new Date("2027-05-02T08:00:00Z"), fetchFn: mockFetch });
+  assert.strictEqual(resEaster.reason, "holiday");
+  assert.strictEqual(tgSent.length, 1, "No Telegram alert should fire on confirmed Coptic Easter");
+});
+
+// 10. Paper positions are ignored in both runMorningSummary and runAlertsCheck, and TP2 triggers & deduplicates
+await test("Paper positions are ignored in morning & intraday checks, and TP2 fires once per key", async () => {
+  const tgSent = [];
+  const kv = makeMockKV({
+    user_rules: {
+      positions: [
+        { id: "paper1", ticker: "ETEL", mode: "paper", remainShares: 500, avgEntry: 100, sl: 95, tp1: 110, tp2: 120, openedAt: "2027-01-10" },
+        { id: "real1", ticker: "COMI", mode: "real", remainShares: 100, avgEntry: 120, sl: 110, tp1: 135, tp2: 150, openedAt: "2027-01-10" },
+      ],
+      alerts: [],
+    },
+  });
+  const env = makeEnv(kv);
+  const fetchedTvTickers = [];
+  const mockFetch = async (url, init) => {
+    if (String(url).includes("egx_holidays.json")) return jsonResponse(SHARED_HOLIDAYS);
+    if (String(url).includes("data/latest.json")) return jsonResponse({ generatedAt: "2027-01-11", stocks: [{ ticker: "COMI", close: 130 }, { ticker: "ETEL", close: 90 }] });
+    if (String(url).includes("data/news.json")) return jsonResponse({ items: [] });
+    if (String(url).includes("scanner.tradingview.com")) {
+      const reqBody = JSON.parse(init.body);
+      fetchedTvTickers.push(...reqBody.symbols.tickers);
+      return jsonResponse({
+        data: [
+          { s: "EGX:COMI", d: [152, 134, 153, 133, 152.5, 151, 153, 150, 900000, 700000, 1.3, "delayed_streaming_900"] },
+        ],
+      });
+    }
+    if (String(url).includes("api.telegram.org")) { tgSent.push(JSON.parse(init.body).text); return jsonResponse({ ok: true }); }
+    return jsonResponse({});
+  };
+
+  // Morning summary at 09:30 Cairo (07:30Z) must include COMI (real) and exclude ETEL (paper)
+  const mRes = await runMorningSummary(env, false, { now: new Date("2027-01-12T07:30:00Z"), fetchFn: mockFetch });
+  assert.strictEqual(mRes.sent, true);
+  assert.ok(tgSent[0].includes("COMI"), "Morning summary should include real position COMI");
+  assert.ok(!tgSent[0].includes("ETEL"), "Morning summary must exclude paper position ETEL");
+
+  // Intraday check at 11:00 Cairo (09:00Z): ETEL (paper) must not even be queried; COMI triggers TP1 + TP2
+  const aRes = await runAlertsCheck(env, false, { now: new Date("2027-01-12T09:00:00Z"), fetchFn: mockFetch });
+  assert.deepStrictEqual(fetchedTvTickers, ["EGX:COMI"], "Paper ticker ETEL must not be queried");
+  assert.strictEqual(aRes.sent, 2, "Both TP1 and TP2 should fire for COMI");
+  assert.ok(tgSent[1].includes("TP1") && tgSent[1].includes("TP2") && tgSent[1].includes("150.00"), `Expected TP1 & TP2 in msg: ${tgSent[1]}`);
+
+  // Re-running same day deduplicates TP1 and TP2 via KV keys
+  const aRes2 = await runAlertsCheck(env, false, { now: new Date("2027-01-12T09:05:00Z"), fetchFn: mockFetch });
+  assert.strictEqual(aRes2.sent, 0, "TP2 must deduplicate on repeat check");
+
+  // Paper-only portfolio returns no_positions in morning summary & empty in alerts check
+  const kvPaperOnly = makeMockKV({
+    user_rules: {
+      positions: [{ id: "paperOnly", ticker: "ETEL", mode: "paper", remainShares: 100, avgEntry: 100, sl: 95, openedAt: "2027-01-10" }],
+      alerts: [],
+    },
+  });
+  const envPaperOnly = makeEnv(kvPaperOnly);
+  const mPaper = await runMorningSummary(envPaperOnly, false, { now: new Date("2027-01-12T07:30:00Z"), fetchFn: mockFetch });
+  const aPaper = await runAlertsCheck(envPaperOnly, false, { now: new Date("2027-01-12T09:00:00Z"), fetchFn: mockFetch });
+  assert.strictEqual(mPaper.reason, "no_positions");
+  assert.strictEqual(aPaper.reason, "empty");
+});
+
 if (!process.exitCode) {
   console.log(`\nALL ${passed} Worker alert tests passed.`);
 }

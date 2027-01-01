@@ -24,7 +24,7 @@ const HOLIDAY_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 
 function corsHeaders(env, origin) {
   const allowed = (env.ALLOWED_ORIGIN || "").trim();
-  const useOrigin = allowed ? (origin === allowed ? allowed : allowed) : "*";
+  const useOrigin = allowed ? (origin === allowed ? origin : allowed) : "*";
   return {
     "Access-Control-Allow-Origin": useOrigin,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -95,7 +95,7 @@ export function isEgxWorkday(weekday) {
 }
 
 export function isMorningWindow(clock) {
-  return isEgxWorkday(clock.weekday) && clock.minutesOfDay >= 555 && clock.minutesOfDay <= 595; // 09:15 - 09:55 Cairo
+  return isEgxWorkday(clock.weekday) && clock.minutesOfDay >= 565 && clock.minutesOfDay <= 590; // 09:25 - 09:50 Cairo
 }
 
 export function isSessionWindow(clock) {
@@ -104,9 +104,11 @@ export function isSessionWindow(clock) {
 
 export function evaluateHolidayCalendar(cal, dateIso) {
   if (!cal || typeof cal !== "object" || !cal.holidays || typeof cal.holidays !== "object") {
-    return { loaded: false, isHoliday: false, holidayName: null, validThrough: null, daysRemaining: null, expiringSoon: true, expired: true };
+    return { loaded: false, isHoliday: false, isTentativeHoliday: false, holidayName: null, validThrough: null, daysRemaining: null, expiringSoon: true, expired: true };
   }
   const holidayName = cal.holidays[dateIso] || null;
+  const isTentativeHoliday = Boolean(holidayName && String(holidayName).includes("إجازة محتملة"));
+  const isHoliday = Boolean(holidayName) && !isTentativeHoliday;
   const dates = Object.keys(cal.holidays).sort();
   const validThrough = String(cal.validThrough || (dates.length ? dates[dates.length - 1] : ""));
   const warnDays = Number(cal.warnDaysBeforeExpiry || 45);
@@ -115,7 +117,8 @@ export function evaluateHolidayCalendar(cal, dateIso) {
     : null;
   return {
     loaded: true,
-    isHoliday: Boolean(holidayName),
+    isHoliday,
+    isTentativeHoliday,
     holidayName,
     validThrough: validThrough || null,
     daysRemaining,
@@ -324,7 +327,8 @@ export async function runMorningSummary(env, force = false, opts = {}) {
   const fetchFn = opts.fetchFn || fetch;
   const clock = getCairoClock(opts.now || new Date());
   const rules = await env.EGX_KV.get("user_rules", { type: "json" });
-  if (!rules || !Array.isArray(rules.positions) || !rules.positions.length) {
+  const realPositions = (rules && Array.isArray(rules.positions) ? rules.positions : []).filter((p) => p && p.mode !== "paper");
+  if (!realPositions.length) {
     return { sent: false, reason: "no_positions" };
   }
   if (!force && !isEgxWorkday(clock.weekday)) return { sent: false, reason: "weekend" };
@@ -354,7 +358,7 @@ export async function runMorningSummary(env, force = false, opts = {}) {
     "",
   ];
 
-  const prox = rules.positions.map((p) => {
+  const prox = realPositions.map((p) => {
     const s = sMap[p.ticker] || {};
     const px = Number(s.close || p.avgEntry || 0);
     const sl = Number(p.sl || 0) > 0 ? Number(p.sl) : null;
@@ -415,7 +419,7 @@ export async function runAlertsCheck(env, force = false, opts = {}) {
   }
 
   const alerts = Array.isArray(rules.alerts) ? rules.alerts : [];
-  const positions = Array.isArray(rules.positions) ? rules.positions : [];
+  const positions = (Array.isArray(rules.positions) ? rules.positions : []).filter((p) => p && p.mode !== "paper");
   const tickers = [...new Set([...alerts.map((a) => a.ticker), ...positions.map((p) => p.ticker)].filter(Boolean))];
   if (!tickers.length) return { checked: 0, sent: 0, reason: "empty" };
 
@@ -525,6 +529,17 @@ export async function runAlertsCheck(env, force = false, opts = {}) {
           : `أعلى سعر (${range.high.toFixed(2)}) لمس الهدف الأول TP1 (${tp1.toFixed(2)}) ثم عاد لـ ${range.close.toFixed(2)}`;
         msgs.push(`🎯 ${p.ticker} (${p.remainShares || "?"} سهم): ${detail}`);
         sentMap[tpKey] = 1;
+      }
+    }
+    if (Number(p.tp2) > 0) {
+      const tp2 = Number(p.tp2);
+      const tp2Key = `tp2:${posId}:${tp2}`;
+      if (!sentMap[tp2Key] && range.high >= tp2) {
+        const detail = range.close >= tp2
+          ? `السعر ${range.close.toFixed(2)} وصل الهدف الثاني TP2 (${tp2.toFixed(2)})`
+          : `أعلى سعر (${range.high.toFixed(2)}) لمس الهدف الثاني TP2 (${tp2.toFixed(2)}) ثم عاد لـ ${range.close.toFixed(2)}`;
+        msgs.push(`🚀 ${p.ticker} (${p.remainShares || "?"} سهم): ${detail}`);
+        sentMap[tp2Key] = 1;
       }
     }
   }

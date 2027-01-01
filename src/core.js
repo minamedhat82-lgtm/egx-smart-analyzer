@@ -464,7 +464,8 @@
       entryHigh = Math.max(anchor + 0.2 * atr, s.close - 0.1 * atr);
     } else if (nearSma20Pct < -3.5) {
       entryMode = "rebound";
-      entryLow = Math.max(s.pivotS1 || s.close * 0.97, s.close * 0.985);
+      const s1Support = (s.pivotS1 && s.pivotS1 < s.close) ? s.pivotS1 : s.close * 0.97;
+      entryLow = Math.min(s.close, Math.max(s1Support, s.close * 0.985));
       entryHigh = s.close + 0.35 * atr;
     } else {
       entryLow = s.close - 0.45 * atr;
@@ -481,8 +482,12 @@
     let stopCand = entryMid - atrMult * atr;
     const supports = [s.pivotS1, s.sma50, s.bbLower].filter((v) => v && v < entryMid * 0.975 && v > entryMid * (1 - maxStopPct));
     if (supports.length > 0) stopCand = (stopCand + Math.max(...supports) * 0.99) / 2;
-    const stopPct = clamp((entryMid - stopCand) / entryMid, minStopPct, maxStopPct);
-    const stopLoss = Math.max(0.01, entryMid * (1 - stopPct));
+    let stopPct = clamp((entryMid - stopCand) / entryMid, minStopPct, maxStopPct);
+    let stopLoss = Math.max(0.01, entryMid * (1 - stopPct));
+    if (entryMode === "rebound" && stopLoss >= s.close) {
+      stopLoss = Math.max(0.01, s.close * (1 - minStopPct));
+      stopPct = entryMid > 0 ? clamp((entryMid - stopLoss) / entryMid, minStopPct, maxStopPct) : stopPct;
+    }
     const riskPerShare = Math.max(0.001, entryMid - stopLoss);
 
     // Real chart-resistance TP1/TP2 (NO synthetic 1.8x R:R inflation!)
@@ -768,29 +773,33 @@
       ? item.lots
       : [{ shares: item.shares, price: item.entryPrice, date: item.date }];
     const sells = Array.isArray(item.sells) ? item.sells : [];
-    const totalBoughtShares = lots.reduce((s, l) => s + Number(l.shares || 0), 0);
-    const totalBuyGross = lots.reduce((s, l) => s + Number(l.shares || 0) * Number(l.price || 0), 0);
-    const totalBuyFees = lots.reduce((s, l) => s + calcThndrFee(Number(l.shares || 0) * Number(l.price || 0), fees).total, 0);
-
-    const totalSoldShares = sells.reduce((s, x) => s + Number(x.shares || 0), 0);
-    const remainShares = Math.max(0, totalBoughtShares - totalSoldShares);
+    const totalBoughtShares = lots.reduce((s, l) => s + Math.max(0, Number(l.shares || 0)), 0);
+    const totalBuyGross = lots.reduce((s, l) => s + Math.max(0, Number(l.shares || 0)) * Number(l.price || 0), 0);
+    const totalBuyFees = lots.reduce((s, l) => s + calcThndrFee(Math.max(0, Number(l.shares || 0)) * Number(l.price || 0), fees).total, 0);
 
     let realizedNet = 0;
     let settledProceeds = 0;
     let unsettledProceeds = 0;
     let nextSettleDate = null;
     let totalSellFees = 0;
+    let effectiveSoldShares = 0;
+    let soldGross = 0;
     let lastSellPrice = null;
+    let maxSellPrice = null;
+    let minSellPrice = null;
 
-    // Moving average cost in time order: a later buy never changes an earlier sale's profit
+    // Moving average cost in chronological order: a later buy never changes an earlier sale's profit,
+    // and out-of-order or excess sells are clamped to currently held shares so heldGross/remainShares stay consistent.
     const events = [
-      ...lots.map((l) => ({ ...l, buy: true })),
-      ...sells.map((x) => ({ ...x, buy: false })),
-    ].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || (a.ts || 0) - (b.ts || 0) || Number(b.buy) - Number(a.buy));
+      ...lots.map((l, idx) => ({ ...l, buy: true, _idx: idx, _sortDate: String(l.date || item.date || "").slice(0, 10) })),
+      ...sells.map((x, idx) => ({ ...x, buy: false, _idx: idx, _sortDate: String(x.date || todayIso || "9999-12-31").slice(0, 10) })),
+    ].sort((a, b) => a._sortDate.localeCompare(b._sortDate) || (a.ts || 0) - (b.ts || 0) || Number(b.buy) - Number(a.buy) || a._idx - b._idx);
+
     let held = 0, heldGross = 0, heldFee = 0, lastAvg = Number(item.entryPrice || 0);
     events.forEach((ev) => {
       const q = Math.max(0, Number(ev.shares || 0));
-      const gross = q * Number(ev.price || 0);
+      const px = Number(ev.price || 0);
+      const gross = q * px;
       if (ev.buy) {
         held += q; heldGross += gross; heldFee += calcThndrFee(gross, fees).total;
         if (held > 0) lastAvg = heldGross / held;
@@ -799,12 +808,24 @@
       const sold = Math.min(q, held);
       if (sold <= 0) return;
       const frac = sold / held;
-      const sFee = calcThndrFee(sold * Number(ev.price || 0), fees).total;
+      const sFee = calcThndrFee(sold * px, fees).total;
       totalSellFees += sFee;
-      lastSellPrice = Number(ev.price || 0);
-      const netProceeds = sold * Number(ev.price || 0) - sFee;
+      effectiveSoldShares += sold;
+      soldGross += sold * px;
+      lastSellPrice = px;
+      if (maxSellPrice === null || px > maxSellPrice) maxSellPrice = px;
+      if (minSellPrice === null || px < minSellPrice) minSellPrice = px;
+      const netProceeds = sold * px - sFee;
       realizedNet += netProceeds - (heldGross + heldFee) * frac;
-      held -= sold; heldGross *= 1 - frac; heldFee *= 1 - frac;
+      held -= sold;
+      if (held <= 1e-9) {
+        held = 0;
+        heldGross = 0;
+        heldFee = 0;
+      } else {
+        heldGross *= (1 - frac);
+        heldFee *= (1 - frac);
+      }
       const sDate = String(ev.date || todayIso).slice(0, 10);
       const tDays = countTradingDaysBetween(sDate, String(todayIso || "").slice(0, 10));
       if (fees.isT0 || tDays >= 2) {
@@ -815,12 +836,16 @@
         if (!nextSettleDate || sd < nextSettleDate) nextSettleDate = sd;
       }
     });
+
+    const totalSoldShares = effectiveSoldShares;
+    const remainShares = Math.max(0, held);
     const avgEntry = held > 0 ? heldGross / held : lastAvg;
+    const avgSellPrice = effectiveSoldShares > 0 ? soldGross / effectiveSoldShares : null;
 
     const dividends = Number(item.dividends || 0);
     const hasLivePrice = livePrice !== null && livePrice !== undefined && Number.isFinite(Number(livePrice)) && Number(livePrice) > 0;
-    const curPrice = remainShares === 0 && sells.length > 0
-      ? Number(lastSellPrice ?? sells[sells.length - 1].price)
+    const curPrice = remainShares === 0 && effectiveSoldShares > 0
+      ? Number(lastSellPrice)
       : (hasLivePrice ? Number(livePrice) : (item.exitPrice || avgEntry));
 
     const remainCost = remainShares > 0 ? heldGross + heldFee : 0;
@@ -846,6 +871,9 @@
       remainBuyFee,
       remainSellFee,
       lastSellPrice,
+      avgSellPrice,
+      maxSellPrice,
+      minSellPrice,
       realizedNet,
       unrealizedNet,
       dividends,
@@ -1010,24 +1038,25 @@
   // Portfolio sector concentration & real 120-day pairwise correlation warnings
   function analyzePortfolioRisk(openItems, sectorKeyByTicker, highCorrPairs) {
     const warnings = [];
-    const totalVal = (openItems || []).reduce((s, x) => s + Math.max(0, (x.remainShares || 0) * (x.curPrice || 0)), 0);
+    const activeItems = (openItems || []).filter((x) => Math.max(0, (x.remainShares || 0) * (x.curPrice || 0)) > 0);
+    const totalVal = activeItems.reduce((s, x) => s + Math.max(0, (x.remainShares || 0) * (x.curPrice || 0)), 0);
     if (totalVal <= 0) return warnings;
 
     const secVals = {};
-    (openItems || []).forEach((x) => {
+    activeItems.forEach((x) => {
       const sk = (sectorKeyByTicker && sectorKeyByTicker[x.ticker]) || "services_retail";
       secVals[sk] = (secVals[sk] || 0) + Math.max(0, (x.remainShares || 0) * (x.curPrice || 0));
     });
     Object.entries(secVals).forEach(([sk, v]) => {
       const pct = (v / totalVal) * 100;
-      if (pct >= 40 && Object.keys(secVals).length > 1) {
+      if (pct >= 40 && activeItems.length > 1) {
         const lbl = (SECTOR_LABELS[sk] || { ar: sk, en: sk });
         warnings.push({ type: "sector", pct: Math.round(pct), sectorKey: sk, ar: `تركّز قطاعي مرتفع: ${lbl.ar} يمثل ${Math.round(pct)}% من المحفظة المفتوحة`, en: `High sector concentration: ${lbl.en} is ${Math.round(pct)}% of open portfolio` });
       }
     });
 
     if (highCorrPairs && typeof highCorrPairs === "object") {
-      const tks = [...new Set((openItems || []).map((x) => x.ticker))];
+      const tks = [...new Set(activeItems.map((x) => x.ticker))];
       for (let i = 0; i < tks.length; i++) {
         for (let j = i + 1; j < tks.length; j++) {
           const r = highCorrPairs[`${tks[i]}:${tks[j]}`] ?? highCorrPairs[`${tks[j]}:${tks[i]}`];
@@ -1051,6 +1080,7 @@
     let missingSlCount = 0;
     let breachedSlCount = 0;
     let totalMarketValue = 0;
+    let unprotectedValue = 0;
     const perPosition = [];
 
     (openItems || []).forEach((it) => {
@@ -1064,7 +1094,9 @@
       const sl = Number(it.sl || 0);
       if (!(sl > 0)) {
         missingSlCount++;
+        unprotectedValue += mktVal;
         perPosition.push({
+          id: it.id || null,
           ticker: it.ticker, remainShares: qty, sl: null, hasSl: false,
           riskFromCost: null, riskFromNow: null, lockedProfit: 0, breached: false,
           pctOfCapital: null,
@@ -1077,11 +1109,15 @@
       const costBasis = Number(it.remainCost ?? (qty * Number(it.avgEntry || 0) + calcThndrFee(qty * Number(it.avgEntry || 0), f).total));
       const curNetProceeds = mktVal - curFee;
 
-      const netAtSlFromCost = slNetProceeds - costBasis; // <0 means net loss vs entry cost+fees
-      const riskFromCost = netAtSlFromCost < 0 ? -netAtSlFromCost : 0;
-      const lockedProfit = netAtSlFromCost > 0 ? netAtSlFromCost : 0;
+      const breached = curPx > 0 && curPx <= sl;
+      // When SL is already breached (curPx < sl), evaluate loss at Math.min(curPx, sl) so real losses are never understated
+      const effExitPx = (curPx > 0 && curPx < sl) ? Math.min(curPx, sl) : sl;
+      const effExitProceeds = effExitPx === sl ? slNetProceeds : (qty * effExitPx - calcThndrFee(qty * effExitPx, f).total);
+
+      const netAtExitFromCost = effExitProceeds - costBasis; // <0 means net loss vs entry cost+fees
+      const riskFromCost = netAtExitFromCost < 0 ? -netAtExitFromCost : 0;
+      const lockedProfit = netAtExitFromCost > 0 ? netAtExitFromCost : 0;
       const riskFromNow = Math.max(0, curNetProceeds - slNetProceeds);
-      const breached = curPx <= sl;
 
       totalRiskFromCost += riskFromCost;
       totalRiskFromNow += riskFromNow;
@@ -1089,6 +1125,7 @@
       if (breached) breachedSlCount++;
 
       perPosition.push({
+        id: it.id || null,
         ticker: it.ticker, remainShares: qty, sl, hasSl: true,
         riskFromCost, riskFromNow, lockedProfit, breached,
         pctOfCapital: cap > 0 ? (riskFromCost / cap) * 100 : null,
@@ -1097,6 +1134,8 @@
 
     const riskFromCostPct = cap > 0 ? (totalRiskFromCost / cap) * 100 : null;
     const riskFromNowPct = cap > 0 ? (totalRiskFromNow / cap) * 100 : null;
+    const unprotectedPct = cap > 0 ? (unprotectedValue / cap) * 100 : null;
+    const hasUnmeasuredRisk = missingSlCount > 0;
     const maxRiskEgp = cap > 0 ? cap * (maxPct / 100) : 0;
     const overLimit = riskFromCostPct !== null && riskFromCostPct > maxPct;
 
@@ -1108,6 +1147,9 @@
       totalLockedProfit,
       riskFromCostPct,
       riskFromNowPct,
+      unprotectedValue,
+      unprotectedPct,
+      hasUnmeasuredRisk,
       maxOpenRiskPct: maxPct,
       maxRiskEgp,
       overLimit,
@@ -1169,7 +1211,13 @@
         en: `${noSlTrades.length} closed trade(s) had no stop loss defined`,
       });
     }
-    const slippedPastSl = closed.filter((x) => Number(x.sl || 0) > 0 && x.lastSellPrice !== null && Number(x.lastSellPrice) < Number(x.sl) * 0.985);
+    const slippedPastSl = closed.filter((x) => {
+      if (!(Number(x.sl || 0) > 0)) return false;
+      const exitPx = x.avgSellPrice !== null && x.avgSellPrice !== undefined
+        ? Number(x.avgSellPrice)
+        : (x.lastSellPrice !== null && x.lastSellPrice !== undefined ? Number(x.lastSellPrice) : null);
+      return exitPx !== null && exitPx < Number(x.sl) * 0.985;
+    });
     if (slippedPastSl.length) {
       mistakes.push({
         code: "sl_slip", count: slippedPastSl.length,
@@ -1177,7 +1225,13 @@
         en: `${slippedPastSl.length} trade(s) exited >1.5% below planned stop loss`,
       });
     }
-    const earlyCut = wins.filter((x) => Number(x.tp1 || 0) > Number(x.avgEntry || 0) && x.lastSellPrice !== null && Number(x.lastSellPrice) < Number(x.avgEntry) + 0.5 * (Number(x.tp1) - Number(x.avgEntry)));
+    const earlyCut = wins.filter((x) => {
+      if (!(Number(x.tp1 || 0) > Number(x.avgEntry || 0))) return false;
+      const peakExit = x.maxSellPrice !== null && x.maxSellPrice !== undefined
+        ? Number(x.maxSellPrice)
+        : (x.lastSellPrice !== null && x.lastSellPrice !== undefined ? Number(x.lastSellPrice) : null);
+      return peakExit !== null && peakExit < Number(x.avgEntry) + 0.5 * (Number(x.tp1) - Number(x.avgEntry));
+    });
     if (earlyCut.length) {
       mistakes.push({
         code: "early_exit", count: earlyCut.length,
@@ -1236,16 +1290,29 @@
   }
 
   function computeBenchmarkComparison({ currentPortfolioValue, cashflows, benchPoints, tbillAnnualPct = DEFAULT_TBILL_PCT, todayIso }) {
-    const cfs = (Array.isArray(cashflows) ? cashflows : [])
+    const tbillGrossPct = Math.max(0, Number(tbillAnnualPct || 0));
+    const tbillNetAnnualPct = Number((tbillGrossPct * 0.80).toFixed(4));
+    const netTbillRate = tbillGrossPct * 0.80 / 100;
+
+    const rawCfs = (Array.isArray(cashflows) ? cashflows : [])
       .filter((c) => c && c.date && Number(c.amount) > 0 && (c.type === "deposit" || c.type === "withdrawal"))
-      .map((c) => ({ ...c, amount: Number(c.amount), signed: c.type === "deposit" ? Number(c.amount) : -Number(c.amount) }))
-      .sort((a, b) => a.date.localeCompare(b.date));
+      .map((c) => ({
+        ...c,
+        date: String(c.date).slice(0, 10),
+        amount: Number(c.amount),
+        signed: c.type === "deposit" ? Number(c.amount) : -Number(c.amount),
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.type === b.type ? 0 : (a.type === "deposit" ? -1 : 1)));
+
+    const endDate = todayIso ? String(todayIso).slice(0, 10) : (rawCfs.length ? rawCfs[rawCfs.length - 1].date : null);
+    // Filter out future-dated cashflows strictly after endDate
+    const cfs = endDate ? rawCfs.filter((c) => c.date <= endDate) : rawCfs;
 
     if (!cfs.length || currentPortfolioValue === null || currentPortfolioValue === undefined || !Number.isFinite(Number(currentPortfolioValue))) {
       return {
         hasData: false,
         startDate: null,
-        endDate: todayIso || null,
+        endDate: endDate || null,
         daysSpan: 0,
         totalDeposited: 0,
         totalWithdrawn: 0,
@@ -1257,6 +1324,7 @@
         egx30ReturnPct: null,
         egx30Available: false,
         egx30UnavailableReason: null,
+        tbillNetAnnualPct,
         tbillEquivValue: null,
         tbillReturnPct: null,
         alphaVsEgx30Pct: null,
@@ -1264,22 +1332,26 @@
       };
     }
 
-    const endDate = todayIso || cfs[cfs.length - 1].date;
     const startDate = cfs[0].date;
     const t0 = Date.parse(`${startDate}T00:00:00Z`);
     const tEnd = Math.max(t0, Date.parse(`${endDate}T00:00:00Z`));
-    const daysSpan = Math.max(1, Math.round((tEnd - t0) / 86400000));
+    const elapsedDays = Math.max(0, (tEnd - t0) / 86400000);
+    const daysSpan = Math.max(1, Math.round(elapsedDays));
 
     let totalDeposited = 0;
     let totalWithdrawn = 0;
     let weightedCapital = 0;
     let tbillEquiv = 0;
-    const tbRate = Math.max(0, Number(tbillAnnualPct || 0)) / 100;
+    let tbillClamped = false;
+    let prevTbTime = t0;
 
     const benchEnd = _lookupBenchVal(benchPoints, endDate);
     let egx30Available = benchEnd !== null && benchEnd > 0;
     let egx30UnavailableReason = egx30Available ? null : "no_bench_data";
     let egx30Equiv = 0;
+    let egx30Clamped = false;
+    let prevBenchVal = null;
+    let benchStart = null;
 
     for (const cf of cfs) {
       if (cf.type === "deposit") totalDeposited += cf.amount;
@@ -1290,8 +1362,20 @@
       const weight = cf.date === startDate ? 1 : (dRem / daysSpan);
       weightedCapital += cf.signed * weight;
 
-      // Compound each cashflow in T-Bills from its exact date to endDate
-      tbillEquiv += cf.signed * Math.pow(1 + tbRate, dRem / 365);
+      // Chronological after-tax T-bill simulation (Egypt 20% withholding tax), clamping withdrawals at >= 0
+      const dtDays = Math.max(0, (ti - prevTbTime) / 86400000);
+      if (tbillEquiv > 0 && dtDays > 0) {
+        tbillEquiv *= Math.pow(1 + netTbillRate, dtDays / 365);
+      }
+      if (cf.type === "deposit") {
+        tbillEquiv += cf.amount;
+      } else if (cf.amount > tbillEquiv) {
+        tbillClamped = true;
+        tbillEquiv = 0;
+      } else {
+        tbillEquiv -= cf.amount;
+      }
+      prevTbTime = ti;
 
       if (egx30Available) {
         const bv = _lookupBenchVal(benchPoints, cf.date);
@@ -1299,10 +1383,33 @@
           egx30Available = false;
           egx30UnavailableReason = "date_before_history";
         } else {
-          egx30Equiv += cf.signed * (benchEnd / bv);
+          if (benchStart === null) benchStart = bv;
+          if (prevBenchVal !== null && egx30Equiv > 0) {
+            egx30Equiv *= (bv / prevBenchVal);
+          }
+          if (cf.type === "deposit") {
+            egx30Equiv += cf.amount;
+          } else if (cf.amount > egx30Equiv) {
+            egx30Clamped = true;
+            egx30Equiv = 0;
+          } else {
+            egx30Equiv -= cf.amount;
+          }
+          prevBenchVal = bv;
         }
       }
     }
+
+    // Compound remaining balances from the last cashflow date to endDate
+    const tailDays = Math.max(0, (tEnd - prevTbTime) / 86400000);
+    if (tbillEquiv > 0 && tailDays > 0) {
+      tbillEquiv *= Math.pow(1 + netTbillRate, tailDays / 365);
+    }
+    if (egx30Available && prevBenchVal !== null && egx30Equiv > 0) {
+      egx30Equiv *= (benchEnd / prevBenchVal);
+    }
+    tbillEquiv = Math.max(0, tbillEquiv);
+    egx30Equiv = Math.max(0, egx30Equiv);
 
     const netContributed = totalDeposited - totalWithdrawn;
     const curVal = Number(currentPortfolioValue);
@@ -1310,8 +1417,14 @@
     const denom = weightedCapital > 0 ? weightedCapital : (totalDeposited > 0 ? totalDeposited : 0);
 
     const myReturnPct = denom > 0 ? (myNetGainEgp / denom) * 100 : null;
-    const tbillReturnPct = denom > 0 ? ((tbillEquiv - netContributed) / denom) * 100 : null;
-    const egx30ReturnPct = (egx30Available && denom > 0) ? ((egx30Equiv - netContributed) / denom) * 100 : null;
+    const tbillReturnPct = (!tbillClamped && weightedCapital > 0)
+      ? ((tbillEquiv - netContributed) / weightedCapital) * 100
+      : (Math.pow(1 + netTbillRate, elapsedDays / 365) - 1) * 100;
+    const egx30ReturnPct = egx30Available
+      ? ((!egx30Clamped && weightedCapital > 0)
+          ? ((egx30Equiv - netContributed) / weightedCapital) * 100
+          : (benchStart > 0 ? ((benchEnd / benchStart) - 1) * 100 : null))
+      : null;
 
     return {
       hasData: true,
@@ -1328,6 +1441,7 @@
       egx30ReturnPct,
       egx30Available,
       egx30UnavailableReason,
+      tbillNetAnnualPct,
       tbillEquivValue: tbillEquiv,
       tbillReturnPct,
       alphaVsEgx30Pct: (myReturnPct !== null && egx30ReturnPct !== null) ? (myReturnPct - egx30ReturnPct) : null,
@@ -1450,12 +1564,20 @@
         missingDates.push(j.ticker);
       }
 
+      const tickerUp = String(j.ticker || "").toUpperCase();
+      const escapedTicker = tickerUp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const tickerRe = escapedTicker ? new RegExp(`\\b${escapedTicker}\\b`, "i") : null;
+      const GENERIC_AR_NAMES = new Set(["مصر", "بنك", "البنك", "القاهره", "المصريه", "مجموعه", "شركه", "الشركه", "العربيه", "الدوليه"]);
+      const fullNameArNorm = s?.nameAr ? normAr(s.nameAr) : "";
+      const canMatchFullNameAr = fullNameArNorm.length >= 6 && !GENERIC_AR_NAMES.has(fullNameArNorm);
+
       const matchedNews = news.filter((n) => {
         const tks = Array.isArray(n.tickers) ? n.tickers.map((x) => String(x).toUpperCase()) : [];
-        if (tks.includes(j.ticker)) return true;
+        if (tickerUp && tks.includes(tickerUp)) return true;
         const title = String(n.title || "");
-        if (s?.nameAr && s.nameAr.length >= 4 && title.includes(s.nameAr.split(" ")[0])) return true;
-        return new RegExp(`\\b${j.ticker}\\b`, "i").test(title);
+        if (tickerRe && tickerRe.test(title)) return true;
+        if (canMatchFullNameAr && normAr(title).includes(fullNameArNorm)) return true;
+        return false;
       }).slice(0, 3);
 
       return {

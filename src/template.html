@@ -435,6 +435,9 @@
         </div>
       </div>
 
+      <!-- Real vs Paper View Switcher -->
+      <div id="journal-view-bar" style="margin-bottom:10px"></div>
+
       <!-- Auto-Sync Status, Unsynced Warning & Shared Holiday Calendar Notice -->
       <div id="journal-sync-bar" style="margin-bottom:10px"></div>
 
@@ -462,6 +465,16 @@
         <div class="breadcrumb"><button data-tab="journal">صفقاتي ومخاطرتي</button><span>›</span><span data-i18n="navData">الأدوات والبيانات</span></div>
         <h1 data-i18n="dataTitle">البيانات والنسخ الاحتياطي وتليجرام</h1>
         <p data-i18n="dataSub">إدارة مصدر الأسعار المسجّلة، النسخ الاحتياطي المحلي لمحفظتك، استيراد CSV/JSON، وإعداد تقرير تليجرام اليومي.</p>
+      </div>
+
+      <!-- Quick Tools Row (ensures mobile access to Heatmap, Charts, and Thndr Fees) -->
+      <div class="card" style="padding:12px 16px;margin-bottom:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+        <strong style="font-size:13.5px">🧰 <span data-i18n="quickTools">أدوات سريعة</span></strong>
+        <div class="chip-row">
+          <button type="button" class="btn-soft btn-sm" data-tab="heatmap">🔥 <span data-i18n="openHeatmap">الخريطة الحرارية</span></button>
+          <button type="button" class="btn-soft btn-sm" data-tab="charts">📈 <span data-i18n="navCharts">الشارتات</span></button>
+          <button type="button" id="btn-data-fees" class="btn-soft btn-sm">⚖️ <span data-i18n="btnFees">عمولات Thndr</span></button>
+        </div>
       </div>
 
       <div class="two-col">
@@ -568,7 +581,7 @@
       </div>
       <div class="foot-bot">
         <span>إخلاء مسؤولية: أداة تحليلية وتعليمية للمساعدة في إدارة المخاطر وليست توصية مالية مرخصة أو دعوة للشراء أو البيع.</span>
-        <span class="font-mono ltr">EGX Phoenix v12 • Local-first Portfolio</span>
+        <span class="font-mono ltr">EGX Phoenix v13 • Local-first Portfolio</span>
       </div>
     </div>
   </footer>
@@ -606,10 +619,10 @@
           <label class="ctrl-lbl"><span>النوع</span><select id="buy-mode"><option value="real">فعلي (حقيقي)</option><option value="paper">ورقي (تجريبي)</option></select></label>
           <label class="ctrl-lbl"><span>سعر الشراء</span><input id="buy-price" type="number" step="any" min="0.001" required class="font-mono ltr" /></label>
           <label class="ctrl-lbl"><span>الكمية (أسهم)</span><input id="buy-qty" type="number" step="1" min="1" required class="font-mono ltr" /></label>
-          <label class="ctrl-lbl"><span>وقف الخسارة (SL)</span><input id="buy-sl" type="number" step="any" min="0" placeholder="إلزامي لحساب المخاطرة" class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>وقف الخسارة (SL)</span><input id="buy-sl" type="number" step="any" min="0" dir="auto" placeholder="إلزامي لحساب المخاطرة" class="font-mono" /></label>
           <label class="ctrl-lbl"><span>تاريخ الشراء</span><input id="buy-date" type="date" class="font-mono ltr" /></label>
-          <label class="ctrl-lbl"><span>الهدف الأول (TP1)</span><input id="buy-tp1" type="number" step="any" min="0" placeholder="اختياري" class="font-mono ltr" /></label>
-          <label class="ctrl-lbl"><span>الهدف الثاني (TP2)</span><input id="buy-tp2" type="number" step="any" min="0" placeholder="اختياري" class="font-mono ltr" /></label>
+          <label class="ctrl-lbl"><span>الهدف الأول (TP1)</span><input id="buy-tp1" type="number" step="any" min="0" dir="auto" placeholder="اختياري" class="font-mono" /></label>
+          <label class="ctrl-lbl"><span>الهدف الثاني (TP2)</span><input id="buy-tp2" type="number" step="any" min="0" dir="auto" placeholder="اختياري" class="font-mono" /></label>
         </div>
         <label class="ctrl-lbl"><span>سبب الصفقة قبل الشراء (اختياري ومُوصى به)</span><input id="buy-reason" type="text" placeholder="مثال: ارتداد من دعم 120 بحجم تداول مرتفع" /></label>
         <label class="ctrl-lbl"><span>خطة الخروج (متى أبيع/أقلّل؟)</span><input id="buy-exit-plan" type="text" placeholder="مثال: بيع 50% عند TP1 ورفع الوقف للتعادل" /></label>

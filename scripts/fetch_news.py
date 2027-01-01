@@ -42,19 +42,96 @@ def norm_ar(s):
     return s
 
 
+# Curated short Arabic aliases frequently used in Egyptian financial press (avoiding generic stopwords)
+CURATED_ALIASES = {
+    "ELEC": ["الكابلات الكهربائية"],
+    "CCAP": ["القلعة"],
+    "EFIH": ["إي فاينانس", "اي فاينانس"],
+    "COMI": ["التجاري الدولي", "البنك التجاري الدولي"],
+    "TMGH": ["طلعت مصطفى"],
+    "ETEL": ["المصرية للاتصالات"],
+    "EAST": ["الشرقية للدخان", "إيسترن كومباني"],
+    "ABUK": ["أبو قير", "أبوقير"],
+    "SWDY": ["السويدي"],
+    "HRHO": ["هيرميس", "إي إف جي"],
+    "PHDC": ["بالم هيلز"],
+    "FWRY": ["فوري"],
+    "EFID": ["إيديتا"],
+    "JUFO": ["جهينة"],
+    "ORAS": ["أوراسكوم للإنشاء", "أوراسكوم كونستراكشون"],
+    "SKPC": ["سيدي كرير"],
+    "AMOC": ["أموك"],
+    "EGAL": ["مصر للألومنيوم", "مصر للألمنيوم"],
+    "MFPC": ["موبكو"],
+    "EMFD": ["إعمار مصر"],
+    "HELI": ["مصر الجديدة"],
+    "MASR": ["مدينة مصر"],
+    "ESRS": ["حديد عز"],
+    "ADIB": ["أبو ظبي الإسلامي", "أبوظبي الإسلامي"],
+    "CIEB": ["كريدي أجريكول"],
+    "HDBK": ["بنك التعمير", "التعمير والإسكان"],
+    "FAIT": ["بنك فيصل", "فيصل الإسلامي"],
+    "BTFH": ["بلتون"],
+    "VALU": ["فاليو"],
+    "ACTF": ["أكت فاينانشال"],
+    "CLHO": ["كليوباترا"],
+    "ISPH": ["ابن سينا"],
+    "ORWE": ["النساجون"],
+    "ORHD": ["أوراسكوم للتنمية"],
+    "OCDI": ["سوديك"],
+    "GBCO": ["جي بي كورب"],
+    "RMDA": ["راميدا"],
+    "RAYA": ["راية القابضة"],
+    "TAQA": ["طاقة عربية"],
+    "PHAR": ["إيبيكو"],
+    "DSCW": ["دايس للملابس"],
+    "LCSW": ["ليسيكو"],
+    "ETRS": ["إيجيترانس"],
+    "PRDC": ["بايونيرز بروبرتيز"],
+    "CNFN": ["كونتكت المالية"],
+    "ALCN": ["الإسكندرية لتداول الحاويات", "الإسكندرية للحاويات"],
+}
+
+STOPWORD_TERMS = {
+    "العربيه", "الدوليه", "المصريه", "الاستثمار", "التنميه", "الاسكان",
+    "للادويه", "القابضه", "الماليه", "الصناعيه", "العقاري", "التعمير",
+    "الشركه", "البورصه", "مصر", "العامه",
+}
+
+
+def _build_match_terms():
+    by_tk = {}
+    for tk, name in ARABIC_NAMES.items():
+        parts = [p.strip() for p in re.split(r"[()\-]", name) if len(p.strip()) >= 4]
+        cleaned = []
+        for p in parts:
+            pn = norm_ar(p)
+            pn = re.sub(r"^(شركه|مجموعه|مصرف|بنك|المصريه ل|الشركه)\s+", "", pn).strip()
+            if len(pn) >= 5 and pn not in STOPWORD_TERMS:
+                cleaned.append(pn)
+        by_tk[tk] = list(dict.fromkeys(cleaned[:2]))
+
+    for tk, aliases in CURATED_ALIASES.items():
+        bucket = by_tk.setdefault(tk, [])
+        for alias in aliases:
+            an = norm_ar(alias).strip()
+            if len(an) >= 4 and an not in STOPWORD_TERMS and an not in bucket:
+                bucket.append(an)
+
+    return [(tk, terms) for tk, terms in by_tk.items() if terms]
+
+
 # Build short distinctive Arabic matching tokens per ticker
-MATCH_TERMS = []
-for tk, name in ARABIC_NAMES.items():
-    parts = [p.strip() for p in re.split(r"[()\-]", name) if len(p.strip()) >= 4]
-    cleaned = []
-    for p in parts:
-        # Remove generic prefixes
-        pn = norm_ar(p)
-        pn = re.sub(r"^(شركه|مجموعه|مصرف|بنك|المصريه ل|الشركه)\s+", "", pn).strip()
-        if len(pn) >= 5 and pn not in ("العربيه", "الدوليه", "المصريه", "الاستثمار", "التنميه", "الاسكان", "للادويه"):
-            cleaned.append(pn)
-    # Also add specific recognizable aliases
-    MATCH_TERMS.append((tk, cleaned[:2]))
+MATCH_TERMS = _build_match_terms()
+
+
+def _term_in_text(term, t_norm):
+    if not term:
+        return False
+    # Multi-word phrases are specific enough for substring matching; single words use Arabic letter boundaries
+    if " " in term:
+        return term in t_norm
+    return bool(re.search(rf"(?<![\u0621-\u064A])(?:[وبفكل])?{re.escape(term)}(?![\u0621-\u064A])", t_norm))
 
 
 def detect_category(title):
@@ -72,7 +149,7 @@ def match_tickers(title):
         if re.search(rf"\b{re.escape(tk)}\b", title):
             hits.append(tk)
             continue
-        if any(term and term in t_norm for term in terms):
+        if any(_term_in_text(term, t_norm) for term in terms):
             hits.append(tk)
     return list(dict.fromkeys(hits))[:3]
 
@@ -149,5 +226,24 @@ def build_news(out_path="data/news.json", max_items=40):
     return out
 
 
+def retag_news_file(path="data/news.json"):
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    items = data.get("items") or []
+    for it in items:
+        title = it.get("title") or ""
+        it["category"] = detect_category(title)
+        it["tickers"] = match_tickers(title)
+    data["count"] = len(items)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    matched = sum(1 for x in items if x.get("tickers"))
+    print(f"Re-tagged {len(items)} EGX news/disclosure items ({matched} matched to tickers) -> {path}")
+    return data
+
+
 if __name__ == "__main__":
-    build_news(sys.argv[1] if len(sys.argv) > 1 else "data/news.json")
+    if len(sys.argv) > 1 and sys.argv[1] == "--retag":
+        retag_news_file(sys.argv[2] if len(sys.argv) > 2 else "data/news.json")
+    else:
+        build_news(sys.argv[1] if len(sys.argv) > 1 else "data/news.json")

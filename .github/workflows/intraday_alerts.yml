@@ -2,10 +2,10 @@ name: Intraday EGX Telegram Alerts
 
 on:
   schedule:
-    # Sun-Thu during EGX session (10:00-14:30 Cairo winter / 11:00-15:30 summer).
-    # Script itself enforces exact Africa/Cairo hours & EGX_HOLIDAYS and deduplicates per day/ticker/event.
-    - cron: '17 8-12 * * 0-4'
-    - cron: '47 8-11 * * 0-4'
+    # Sun-Thu during EGX session (10:00-14:35 Cairo = 07:00-11:35 UTC summer DST / 08:00-12:35 UTC winter).
+    # Script itself enforces exact Africa/Cairo hours & confirmed EGX_HOLIDAYS and deduplicates per day/ticker/event.
+    - cron: '17 7-12 * * 0-4'
+    - cron: '47 7-12 * * 0-4'
   workflow_dispatch:
     inputs:
       force:
