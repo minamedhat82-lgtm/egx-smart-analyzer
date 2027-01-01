@@ -36,14 +36,69 @@
     return false;
   }
 
-  // Official Egypt/EGX holidays matching scripts/egx_metadata.py
-  const EGX_HOLIDAYS = new Set([
-    "2027-01-01", "2027-01-07", "2027-01-25", "2027-01-28",
-    "2027-03-09", "2027-03-10", "2027-03-11", "2027-04-25",
-    "2027-05-03", "2027-05-16", "2027-05-17", "2027-05-18",
-    "2027-05-19", "2027-06-06", "2027-06-07", "2027-06-30",
-    "2027-07-01", "2027-08-15", "2027-10-06", "2027-10-07",
-  ]);
+  // Shared Egypt/EGX holidays — populated from data/egx_holidays.json via setHolidayCalendar()
+  let holidayMeta = {
+    validThrough: "2027-12-31",
+    warnDaysBeforeExpiry: 45,
+    holidays: {
+      "2027-01-01": "رأس السنة / عطلة البنوك",
+      "2027-01-07": "عيد الميلاد المجيد",
+      "2027-01-25": "عيد الشرطة وثورة 25 يناير",
+      "2027-01-28": "إجازة محتملة (ترحيل 25 يناير)",
+      "2027-03-09": "عيد الفطر المبارك (تقديري)",
+      "2027-03-10": "عيد الفطر المبارك",
+      "2027-03-11": "عيد الفطر المبارك",
+      "2027-04-25": "عيد تحرير سيناء",
+      "2027-05-03": "شم النسيم",
+      "2027-05-16": "عيد الأضحى المبارك (تقديري)",
+      "2027-05-17": "عيد الأضحى المبارك",
+      "2027-05-18": "عيد الأضحى المبارك",
+      "2027-05-19": "عيد الأضحى المبارك",
+      "2027-06-06": "رأس السنة الهجرية (تقديري)",
+      "2027-06-07": "رأس السنة الهجرية (تقديري)",
+      "2027-06-30": "ثورة 30 يونيو",
+      "2027-07-01": "إجازة محتملة (ترحيل 30 يونيو)",
+      "2027-08-15": "المولد النبوي الشريف (تقديري)",
+      "2027-10-06": "عيد القوات المسلحة (6 أكتوبر)",
+      "2027-10-07": "إجازة محتملة (ترحيل 6 أكتوبر)",
+    },
+  };
+  const EGX_HOLIDAYS = new Set(Object.keys(holidayMeta.holidays));
+
+  function setHolidayCalendar(cal) {
+    if (!cal || typeof cal !== "object" || !cal.holidays || typeof cal.holidays !== "object") return false;
+    holidayMeta = {
+      validThrough: String(cal.validThrough || holidayMeta.validThrough),
+      warnDaysBeforeExpiry: Number(cal.warnDaysBeforeExpiry || 45),
+      holidays: { ...cal.holidays },
+    };
+    EGX_HOLIDAYS.clear();
+    Object.keys(holidayMeta.holidays).forEach((d) => EGX_HOLIDAYS.add(d));
+    return true;
+  }
+
+  function getHolidayName(dateIso) {
+    return holidayMeta.holidays[dateIso] || null;
+  }
+
+  function getHolidayCalendarStatus(todayIso) {
+    const dates = Object.keys(holidayMeta.holidays).sort();
+    const lastHolidayDate = dates.length ? dates[dates.length - 1] : null;
+    const validThrough = holidayMeta.validThrough || lastHolidayDate;
+    const warnDays = Number(holidayMeta.warnDaysBeforeExpiry || 45);
+    if (!validThrough || !todayIso) {
+      return { validThrough, lastHolidayDate, daysRemaining: null, warnDaysBeforeExpiry: warnDays, expiringSoon: false, expired: false };
+    }
+    const daysRemaining = Math.round((Date.parse(`${validThrough}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86400000);
+    return {
+      validThrough,
+      lastHolidayDate,
+      daysRemaining,
+      warnDaysBeforeExpiry: warnDays,
+      expired: daysRemaining < 0,
+      expiringSoon: daysRemaining >= 0 && daysRemaining <= warnDays,
+    };
+  }
 
   function isEgxTradingDay(dateIso) {
     const dt = new Date(dateIso + "T12:00:00Z");
@@ -1281,7 +1336,22 @@
   }
 
   // Item 6: Custom user-defined alert evaluator (price, N-day breakout, unusual volume)
-  function evaluateCustomAlert(alert, stock, bars) {
+  // Fix #5: Include ALL N completed sessions strictly prior to refDateIso (never drop yesterday's completed bar!)
+  function computeCompletedBreakoutHigh(bars, lookback, refDateIso) {
+    const n = Math.max(5, Math.min(120, Math.round(Number(lookback) || 20)));
+    const clean = (Array.isArray(bars) ? bars : [])
+      .filter((b) => Array.isArray(b) && typeof b[0] === "string" && Number(b[2]) > 0)
+      .sort((a, b) => a[0].localeCompare(b[0]));
+    const completed = refDateIso ? clean.filter((b) => b[0] < refDateIso) : clean;
+    if (completed.length < n) {
+      return { available: false, high: null, sessionsUsed: completed.length, required: n, lastCompletedDate: completed.length ? completed[completed.length - 1][0] : null };
+    }
+    const win = completed.slice(-n);
+    const high = Math.max(...win.map((b) => Number(b[2])));
+    return { available: true, high, sessionsUsed: win.length, required: n, lastCompletedDate: win[win.length - 1][0] };
+  }
+
+  function evaluateCustomAlert(alert, stock, bars, refDateIso) {
     if (!alert || !stock || !(stock.close > 0)) {
       return { triggered: false, available: false, currentValue: null, targetValue: null, detailAr: "بيانات السهم غير متاحة", detailEn: "Stock data unavailable" };
     }
@@ -1298,19 +1368,27 @@
       return { triggered: trig, available: ok, currentValue: px, targetValue: ok ? thr : null, detailAr: ok ? `السعر ${px.toFixed(2)} ${trig ? "≤" : ">"} ${thr.toFixed(2)}` : "حد غير صالح", detailEn: ok ? `Price ${px.toFixed(2)} ${trig ? "<=" : ">"} ${thr.toFixed(2)}` : "Invalid target" };
     }
     if (alert.type === "breakout") {
-      const lookback = Math.max(5, Math.min(120, Math.round(thr || 20)));
-      const clean = Array.isArray(bars) ? bars.filter((b) => b && Number(b[2]) > 0) : [];
-      if (clean.length >= Math.min(lookback, 10) + 1) {
-        const win = clean.slice(-(lookback + 1), -1);
-        const hi = Math.max(...win.map((b) => Number(b[2])));
-        const trig = px >= hi;
-        return { triggered: trig, available: true, currentValue: px, targetValue: hi, detailAr: `السعر ${px.toFixed(2)} مقابل قمة ${win.length} جلسة (${hi.toFixed(2)})`, detailEn: `Price ${px.toFixed(2)} vs ${win.length}d high (${hi.toFixed(2)})` };
+      const brk = computeCompletedBreakoutHigh(bars, thr || 20, refDateIso || null);
+      if (brk.available) {
+        const trig = px >= brk.high;
+        return {
+          triggered: trig,
+          available: true,
+          currentValue: px,
+          targetValue: brk.high,
+          lastCompletedDate: brk.lastCompletedDate,
+          detailAr: `السعر ${px.toFixed(2)} مقابل قمة ${brk.sessionsUsed} جلسة مكتملة (${brk.high.toFixed(2)} حتى ${brk.lastCompletedDate})`,
+          detailEn: `Price ${px.toFixed(2)} vs ${brk.sessionsUsed} completed sessions high (${brk.high.toFixed(2)} thru ${brk.lastCompletedDate})`,
+        };
       }
-      if (stock.pivotR1 && stock.pivotR1 > 0) {
-        const trig = px >= stock.pivotR1;
-        return { triggered: trig, available: true, currentValue: px, targetValue: stock.pivotR1, detailAr: `السعر ${px.toFixed(2)} مقابل مقاومة R1 (${stock.pivotR1.toFixed(2)})`, detailEn: `Price ${px.toFixed(2)} vs R1 (${stock.pivotR1.toFixed(2)})` };
-      }
-      return { triggered: false, available: false, currentValue: px, targetValue: null, detailAr: "تاريخ السهم غير متاح", detailEn: "History unavailable" };
+      return {
+        triggered: false,
+        available: false,
+        currentValue: px,
+        targetValue: null,
+        detailAr: `تاريخ غير كافٍ (${brk.sessionsUsed}/${brk.required} جلسة مكتملة)`,
+        detailEn: `Insufficient history (${brk.sessionsUsed}/${brk.required} completed sessions)`,
+      };
     }
     if (alert.type === "volume_spike") {
       const mult = Number.isFinite(thr) && thr > 0 ? thr : 2.0;
@@ -1432,11 +1510,12 @@
 
   return {
     sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, DEFAULT_BUY_GATE, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS, EGX_HOLIDAYS,
+    setHolidayCalendar, getHolidayName, getHolidayCalendarStatus,
     clamp, normAr, getNormalizedSectorKey, calcThndrFee, getRegimeInfo, isBearMarket, scoreRange,
     isEgxTradingDay, countTradingDaysBetween, addTradingDays, getTradeStatus,
     detectAnomalies, analyzeStock, selectTop5, layoutLadderMarkers, computePortfolioItem,
     analyzePortfolioRisk, computeOpenPortfolioRisk, computeJournalAnalytics,
-    computeBenchmarkComparison, evaluateCustomAlert, getPortfolioEventsAndMorningSummary,
+    computeBenchmarkComparison, computeCompletedBreakoutHigh, evaluateCustomAlert, getPortfolioEventsAndMorningSummary,
     computeMarketMood, computeMoneyFlow, computeSessionStats,
   };
 });

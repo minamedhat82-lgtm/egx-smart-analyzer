@@ -241,27 +241,16 @@ FX_EXPOSURE = {
 # Verified CBE 12M (364D) T-bill yield reference (Dec 23, 2026) — user-editable in app!
 DEFAULT_TBILL_YIELD_PCT = 26.26
 
-# Egypt/EGX Official Public Holidays (2026 end + 2027)
-# Note: religious dates are provisional and stale-market detection also protects against Cabinet shifts.
-EGX_HOLIDAYS = {
-    "2027-01-01": "رأس السنة / عطلة البنوك",
-    "2027-01-07": "عيد الميلاد المجيد",
-    "2027-01-25": "عيد الشرطة وثورة 25 يناير",
-    "2027-01-28": "إجازة محتملة (ترحيل 25 يناير)",
-    "2027-03-09": "عيد الفطر المبارك (تقديري)",
-    "2027-03-10": "عيد الفطر المبارك",
-    "2027-03-11": "عيد الفطر المبارك",
-    "2027-04-25": "عيد تحرير سيناء",
-    "2027-05-03": "شم النسيم",
-    "2027-05-16": "عيد الأضحى المبارك (تقديري)",
-    "2027-05-17": "عيد الأضحى المبارك",
-    "2027-05-18": "عيد الأضحى المبارك",
-    "2027-05-19": "عيد الأضحى المبارك",
-    "2027-06-06": "رأس السنة الهجرية (تقديري)",
-    "2027-06-07": "رأس السنة الهجرية (تقديري)",
-    "2027-06-30": "ثورة 30 يونيو",
-    "2027-07-01": "إجازة محتملة (ترحيل 30 يونيو)",
-    "2027-08-15": "المولد النبوي الشريف (تقديري)",
-    "2027-10-06": "عيد القوات المسلحة (6 أكتوبر)",
-    "2027-10-07": "إجازة محتملة (ترحيل 6 أكتوبر)",
-}
+# Egypt/EGX Official Public Holidays — loaded from shared data/egx_holidays.json
+import json as _json
+import os as _os
+
+
+def _load_shared_holidays():
+    path = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "data", "egx_holidays.json")
+    with open(path, encoding="utf-8") as _f:
+        data = _json.load(_f)
+    return data.get("holidays") or {}, data
+
+
+EGX_HOLIDAYS, EGX_HOLIDAYS_META = _load_shared_holidays()

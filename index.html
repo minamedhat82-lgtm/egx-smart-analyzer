@@ -1417,6 +1417,9 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
         </div>
       </div>
 
+      <!-- Auto-Sync Status, Unsynced Warning & Shared Holiday Calendar Notice -->
+      <div id="journal-sync-bar" style="margin-bottom:10px"></div>
+
       <!-- Open Risk Controls & Summary (Item 2) -->
       <div id="journal-open-risk" style="margin-bottom:14px"></div>
       <div id="journal-kpis" class="kpi-grid-5"></div>
@@ -1547,7 +1550,7 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
       </div>
       <div class="foot-bot">
         <span>إخلاء مسؤولية: أداة تحليلية وتعليمية للمساعدة في إدارة المخاطر وليست توصية مالية مرخصة أو دعوة للشراء أو البيع.</span>
-        <span class="font-mono ltr">EGX Phoenix v11 • Local-first Portfolio</span>
+        <span class="font-mono ltr">EGX Phoenix v12 • Local-first Portfolio</span>
       </div>
     </div>
   </footer>
@@ -1668,6 +1671,7 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
   <script id="egx-track-data" type="application/json">{"sessionsRecorded":6,"startDate":"2026-12-24","latestDate":"2026-12-31","sampleReliable":false,"sampleWarning":"عينة أولية غير دالة إحصائياً (6 جلسات فقط — يلزم ≥ 30 جلسة للحكم). النتائج تشمل تداخل الفترات.","slippagePctPerLeg":0.25,"summary":{"completedCohorts":5,"winRatePct":100.0,"beatEgx30Pct":40.0,"avgAlphaPct":0.04,"oldestCohortReturnPct":2.2,"oldestCohortEgx30Pct":1.12,"oldestCohortAlphaPct":1.08,"oldestCohortDays":5},"cohorts":[{"date":"2026-12-30","daysHeld":1,"picks":["ETEL","EFID","HDBK","AMOC","ORAS"],"egx30Start":51034.9,"egx30End":51328.8,"top5NetPct":0.54,"egx30Pct":0.58,"alphaPct":-0.04,"status":"active","filledCount":5,"slHits":0,"tpHits":0,"waitingCount":0,"details":[{"ticker":"ETEL","status":"open","exitReason":"open","entry":148.36,"entryDate":null,"latest":149.11,"netPct":0.12,"planMode":"legacy_close"},{"ticker":"EFID","status":"open","exitReason":"open","entry":22.91,"entryDate":null,"latest":23.36,"netPct":1.59,"planMode":"legacy_close"},{"ticker":"HDBK","status":"open","exitReason":"open","entry":98.49,"entryDate":null,"latest":101.0,"netPct":2.16,"planMode":"legacy_close"},{"ticker":"AMOC","status":"open","exitReason":"open","entry":11.28,"entryDate":null,"latest":11.26,"netPct":-0.54,"planMode":"legacy_close"},{"ticker":"ORAS","status":"open","exitReason":"open","entry":731.82,"entryDate":null,"latest":730.0,"netPct":-0.63,"planMode":"legacy_close"}]},{"date":"2026-12-29","daysHeld":2,"picks":["ETEL","EFID","AMOC","ETRS","COMI"],"egx30Start":50818.3,"egx30End":51328.8,"top5NetPct":1.07,"egx30Pct":1.0,"alphaPct":0.07,"status":"active","filledCount":5,"slHits":0,"tpHits":0,"waitingCount":0,"details":[{"ticker":"ETEL","status":"open","exitReason":"open","entry":144.38,"entryDate":null,"latest":149.11,"netPct":2.88,"planMode":"legacy_close"},{"ticker":"EFID","status":"open","exitReason":"open","entry":22.63,"entryDate":null,"latest":23.36,"netPct":2.85,"planMode":"legacy_close"},{"ticker":"AMOC","status":"open","exitReason":"open","entry":11.25,"entryDate":null,"latest":11.26,"netPct":-0.27,"planMode":"legacy_close"},{"ticker":"ETRS","status":"open","exitReason":"open","entry":11.5,"entryDate":null,"latest":11.55,"netPct":0.07,"planMode":"legacy_close"},{"ticker":"COMI","status":"open","exitReason":"open","entry":128.32,"entryDate":null,"latest":128.6,"netPct":-0.16,"planMode":"legacy_close"}]},{"date":"2026-12-28","daysHeld":3,"picks":["ETEL","EFID","ETRS","ORAS","AMOC"],"egx30Start":50669.4,"egx30End":51328.8,"top5NetPct":0.46,"egx30Pct":1.3,"alphaPct":-0.84,"status":"active","filledCount":5,"slHits":0,"tpHits":0,"waitingCount":0,"details":[{"ticker":"ETEL","status":"open","exitReason":"open","entry":143.87,"entryDate":null,"latest":149.11,"netPct":3.25,"planMode":"legacy_close"},{"ticker":"EFID","status":"open","exitReason":"open","entry":22.81,"entryDate":null,"latest":23.36,"netPct":2.04,"planMode":"legacy_close"},{"ticker":"ETRS","status":"open","exitReason":"open","entry":11.59,"entryDate":null,"latest":11.55,"netPct":-0.71,"planMode":"legacy_close"},{"ticker":"ORAS","status":"open","exitReason":"open","entry":742.65,"entryDate":null,"latest":730.0,"netPct":-2.08,"planMode":"legacy_close"},{"ticker":"AMOC","status":"open","exitReason":"open","entry":11.24,"entryDate":null,"latest":11.26,"netPct":-0.18,"planMode":"legacy_close"}]},{"date":"2026-12-27","daysHeld":4,"picks":["ETEL","EFID","ORAS","ETRS","AMOC"],"egx30Start":50716.6,"egx30End":51328.8,"top5NetPct":1.12,"egx30Pct":1.21,"alphaPct":-0.09,"status":"active","filledCount":5,"slHits":0,"tpHits":0,"waitingCount":0,"details":[{"ticker":"ETEL","status":"open","exitReason":"open","entry":143.38,"entryDate":null,"latest":149.11,"netPct":3.6,"planMode":"legacy_close"},{"ticker":"EFID","status":"open","exitReason":"open","entry":22.21,"entryDate":null,"latest":23.36,"netPct":4.8,"planMode":"legacy_close"},{"ticker":"ORAS","status":"open","exitReason":"open","entry":739.84,"entryDate":null,"latest":730.0,"netPct":-1.71,"planMode":"legacy_close"},{"ticker":"ETRS","status":"open","exitReason":"open","entry":11.55,"entryDate":null,"latest":11.55,"netPct":-0.37,"planMode":"legacy_close"},{"ticker":"AMOC","status":"open","exitReason":"open","entry":11.3,"entryDate":null,"latest":11.26,"netPct":-0.72,"planMode":"legacy_close"}]},{"date":"2026-12-24","daysHeld":5,"picks":["ETEL","EFID","ETRS","COMI","HDBK"],"egx30Start":50760.8,"egx30End":51328.8,"top5NetPct":2.2,"egx30Pct":1.12,"alphaPct":1.08,"status":"active","filledCount":5,"slHits":0,"tpHits":0,"waitingCount":0,"details":[{"ticker":"ETEL","status":"open","exitReason":"open","entry":145.21,"entryDate":null,"latest":149.11,"netPct":2.3,"planMode":"legacy_close"},{"ticker":"EFID","status":"open","exitReason":"open","entry":22.2,"entryDate":null,"latest":23.36,"netPct":4.85,"planMode":"legacy_close"},{"ticker":"ETRS","status":"open","exitReason":"open","entry":11.47,"entryDate":null,"latest":11.55,"netPct":0.33,"planMode":"legacy_close"},{"ticker":"COMI","status":"open","exitReason":"open","entry":128.07,"entryDate":null,"latest":128.6,"netPct":0.03,"planMode":"legacy_close"},{"ticker":"HDBK","status":"open","exitReason":"open","entry":97.24,"entryDate":null,"latest":101.0,"netPct":3.47,"planMode":"legacy_close"}]}],"egx30Series":[{"date":"2026-12-24","close":50760.8},{"date":"2026-12-27","close":50716.6},{"date":"2026-12-28","close":50669.4},{"date":"2026-12-29","close":50818.3},{"date":"2026-12-30","close":51034.9},{"date":"2026-12-31","close":51328.8}]}</script>
   <script id="egx-news-data" type="application/json">{"generatedAt":"2026-12-31 17:06 القاهرة","source":"Google News RSS (Arabic EGX disclosures & corporate actions)","count":40,"items":[{"title":"الرقابة المالية تعلن عدم ممانعتها لنشر تقرير إفصاح نظام الإثابة بـ\"إي فاينانس\"","link":"https://news.google.com/rss/articles/CBMi6gRBVV95cUxNR2lpOVNXdERYdG1WTkxCdUk1MDdMM19aMkJKalpaZWFtbWtfQmxjd0RWSDJPS1FKREFLajNiUlJ2TVBfVE5GR2MxN2hKTHJOc2tIUDktUWRua09GOGd6VFEweEtXeTF3U1g5b0JLRmVLd0pOeS1lbkxaX1N6MnNNRl9BbFVHUTR1NDlENzh0dUliTlpBSDRfVWJOa1hYam1QOEdRWTM3S0dvUjlnWlFPUF9EYUpYSWlOcXpJUzFRckxxOEZLOGY1S1c3R2xXNk9wZl9pWUMtOGlIRkZ3Q2RiQlVPYzY0bGdKT1lORGJJb1BkMlNFenlIT3FDanpUTWMyNm5nQnZGMVZsaFlRcHdCdHJteWR1SHpxRXRRUkpZMGtfb3JYQUNtUVFXa1VXSnpSZGxHLUw5UzF3VktoT1UtR3ROOVlIM0hYcmF6Y2pyZUlOUm5adnBwcG9wOTFVeW9FekRMeFB2d2YzQUVzYWhQM1hzbHpINzk1djdzZmd5ZTJWb0V6TThYMDJ5TGI5VGlvOURlSlBsclZjM2RsVUhqU3UzN1hleE5Vai1UQ1p2eENvMHhJUG1GRTlXNUxOVFN4YUM3OXFUdlM5eG1EM2JJSzJUS3R5cDZuTmc5WHN2dEpUeVRmRXFTR2FvQng1eVAzZUNEcVF6ak5hVEdob21zWm9PWjMtd0E2NGRaY3RGVXZORFRjeE5zY0cwWWVRRUJVcWRSbU16elFVMnNwR3oxZHEzU2MweFRtdUZoeFpJSjFra2lnYmFsX3c1U1BpLXA5VmxkMldjOWdIRXNnSXVpQTFrREtxQm53WEE?oc=5","source":"مباشر","publishedAt":"2026-12-31 11:58","category":"disclosure","tickers":[]},{"title":"بقيمة 195 مليون جنيه.. الرقابة المالية توافق مبدئيا على زيادة رأس مال شركة المنصورة للدواجن","link":"https://news.google.com/rss/articles/CBMiRkFVX3lxTFBYeml1SkQwclI4cGtOTk5YMFExZE94UFJ2bVdSRzhnS3pPYnhuSEVGLUdoVHBHRkE2UDQ1VWlJOGgtMWtFNHc?oc=5","source":"القاهرة 24","publishedAt":"2026-12-30 15:42","category":"capital","tickers":["MPCO"]},{"title":"أخر حق لمشتري سهم الكابلات الكهربائية في اكتتاب زيادة رأس المال","link":"https://news.google.com/rss/articles/CBMiyAJBVV95cUxOYUpjbnhHLXFEaU9PcXhHSnZ1UXNOWERkTkEwOS1lOGpSdUFFZVRUVHFSWVc4SEd5MDY0MXd0bjRpWmQwR25BbmdFWkdyZEdERHo4Z0cwRjU3RkFhcHFfTGVzMmllUWRPaThSUkpKMFVtYkZnSFlyZWM1Z3hqUkc0aXFWaEM3Vm8wVE5BczF2R3BzLXhrd3laOUNPY3VfNUxNUWx1Y0lkVTJTbGhZV2JqaHE0OXY1TFNpSXBCdFNWUVo4Yk10UG9IRWp3NkJnajRXVENiUG5JdGFvb3dzdUNWQWhHbXJfREZNX0ZaS3g3SlYzMlU3eWxsdjcyWWZpUDlZVHVyc1VIWno2UEpReDBBVnpPUm50cVl6YklRcFE4cUVTUHl2WVpxMTFQQkZTMGdta2dXNVNtQW1iQXpHUmZDSEVuYWgzbUJV?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-30 03:36","category":"capital","tickers":[]},{"title":"البورصة تحدد سعر فتح حق اكتتاب الكابلات الكهربائية المصرية عند 0.687 جنيه","link":"https://news.google.com/rss/articles/CBMiRkFVX3lxTE9zOXZYN1d3SF9NYnE2bUlSRUtxMWxuZ3BxTVVjNGpvNmFJcURmMk05OTROdkU0Qy1HNlZJdkJvZ2lrZVFoQmc?oc=5","source":"القاهرة 24","publishedAt":"2026-12-29 15:18","category":"capital","tickers":["ELEC"]},{"title":"اليوم.. نهاية حق اكتتاب مضاعفة رأسمال \"الكابلات الكهربائية\" إلى 1.3 مليار جنيه","link":"https://news.google.com/rss/articles/CBMiVkFVX3lxTE14bHA5bVVnOWlYdkh5cXZSYUFRR1luRUtBd1JZamJzS1RCUG1yaGJ5cWFOeUhYenNHUVV3dHZ0dktmQjJYZHNnSWZVajNmYjNKb18tMEdB?oc=5","source":"جريدة البورصة","publishedAt":"2026-12-29 13:07","category":"capital","tickers":[]},{"title":"الرقابة المالية توافق مبدئيًا على زيادة رأسمال شركة الكابلات الكهربائية المصرية إلى 1.31 مليار جنيه","link":"https://news.google.com/rss/articles/CBMiRkFVX3lxTFA4ZFhHbF9sbFNDcFZKd2RoVDFmRm92SlBrWU9oLVU1OWNaV2FJN2RabDlQM1Y0UEhpTU14TU1NT01Tdy1WUFE?oc=5","source":"القاهرة 24","publishedAt":"2026-12-29 12:28","category":"capital","tickers":["ELEC"]},{"title":"بورصة مصر تحدد سعر فتح وضوابط تداول حق اكتتاب \"الكابلات الكهربائية\"","link":"https://news.google.com/rss/articles/CBMilwRBVV95cUxONTV6WWZ4WUhqaTNKaU1kYjhjNExLb0FTb0t1STlySENLMm1mbnVQd1UxTm1VZmFuM2pHVzRSWTBBbTFwRE5JVUtlYmotdHZBeklNek5oVVBpRXY2cnF3UU1iMHZ0M2FGYjBVT3Rrc1FtbTVSTzRCVG1ZRkZLYXVkYVhfVkFnZzZjVnRQU2RwcGIwazcyck1MTG1CaEhHYXFZT29panVqV09YWjNCcWFleHVhYkpDVHRSc3NpWVlLeTZpOTVNcXduM1M3STB2N1pwLTNucWFxdEh0aTdyeTdWWXNXNW1NZmNhNEVBa1BJUE5FbUVYX0NkRkxLVE9FeGhTZXk4N0xtMDNkdDdBV1RTTUczYXlYSldNZm1wYW5IMmdtNkNTa0xhN1lhb04tQzVrcnhua29MN1JiYjVKcmxTUjJhTkx6MllQX3VvdC1RY0lINmtjVnRBSHdnX3hOS2d1dmROMjMwMmVuUkVFaWdFV0RDb25xUmYtUkVOeTFvcHN3YndIY1J3REx4dnJWOEl4ZEp3ZjV5V0QyLTZ5SmVIMzhNNmVfc29MeHAyTHgwQWstZ3lPWXB2dFVjSHZvM0M5NW1jaFp4cHZIVUFSQkpZQlVqTGpHUzg2bUw2NjhvWVAwNlV3cGtyRk9IeEpJT0RScmp2aTl6NlRQT3BrdE9wNEJBdGRuSWdnMlA1M05za0tIeGtVRWtB?oc=5","source":"مباشر","publishedAt":"2026-12-29 12:09","category":"capital","tickers":[]},{"title":"الرقابة المالية تطلق خلال أيام منظومة تداول شهادات الكربون فى البورصة المصرية","link":"https://news.google.com/rss/articles/CBMihwRBVV95cUxPTy1KMFExWmN5cmxaeG4xN2czckFPMDNudU1tSmRfX3RSOW5nQzUwamdsbjdXVTZoVnhzVlJkNDVwUjRjbm5ZeEd3M0pPNEJPZWU2SVdyYVdLSFZYY0xFM0k4QVlvQm96RjdpZk5NTnp4WDZKUTA0RmNfS1J0Tl9sekNmd2gwRXdONEs1UGpwTVZmbFZlV0xLbjVoaXVJdVkyTWV3a2J3R0RHcmpzaDdyWkRvZ3JMQk95bm9kZjBZc2ZHY25EVlFJRWh1TEVmMFo4Rjk0TnNWdFgzNG1OY1JnT3BaVFUtRnRCSnVCaWxwamVxSnc4NXVpQ3V4LTdnVVlGalJKeTM1NmlfOXhLMm85Mml2M1NINU9JS3hxVXFpcmlBVHhkN0U3ZDJxdWdVZ1pJVF9rUzdBQjh5VHhzejhUdVlFLUFzdFZVcklNMFFBR2VmVlc5NHpiQnVjSWNtQllZaWV5TGhFOXppR3E5QTdiLTlsZTAzZnktT2prV1BpN18wU1J2RlJ4dUgyM0pqZ2gwdXgxNENuLUFNQ1QzcWlrd00tT0tjNmd4aEdDUkg2ZWt0NnlkZVR2ZEE0MnFBUUVGRDZqYjRKVmNzbmpwSHg0dFFXZWx0N3NjTkVma1JBQ0U0Z1RWMkNoYk9qVWN4TU5zS2pwckI2RWJZWnVYYUNLcGVzb0QyazQ?oc=5","source":"اليوم السابع","publishedAt":"2026-12-29 11:58","category":"disclosure","tickers":[]},{"title":"%7.7 تراجعًا بأرباح القاهرة للأدوية بنهاية سبتمبر 2026","link":"https://news.google.com/rss/articles/CBMimgNBVV95cUxNeWJJN0RvaHU0RWF5bGdMZVRyWS15MzFaWFNRTnRwZDZJVVdBTnVRaHNwWS1FY3dvc2o0eUZsRXZzbXNGN0lyQ0VhMDJaaTduU1JocVRjSmMtWVMxdS1NdUlWSG5OUHVqbDlRbTczVi1sWFFrcjlyVkYxVVRJNE1PYXM5SzBqQ21hYnVVejNHdjlMYlNBQ0laY1pMWXJSTUZGMU9HWnlWZFZmSkNvNjU5blF0Z2RvTG4yY0V2YUtGV1J1SDZHcC1IZ1IzendOTzAzUUhva0xyWXZQQVdITzNuTnk0WlVLUk45NEJVb0d0NEZpbXplQkx1RllTb01iU2dXbXAzQ1ltWElxNDRjSmFYeWViZEtKeUNZN1V4S2NiRnRRY0hnM2dQSmswVzF4OG5JY0hkaHVjejVKaFhkQVFYb2F2cXR3czBXRXBuRlZqZmZWTkN2WjlhWXB5aXFqVERNUG5lX1JKdHpuMGJWMTF5NzlZTHhibnBVeVFhd3VlZ1F0dTNxM2Q1bDROeEZHc1hNbUI0ZWZBZ0N0QQ?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-29 01:51","category":"earnings","tickers":[]},{"title":"أرباح الشركات في مواجهة عواصف التوترات الجيوسياسة.. من يقود البورصة المصرية في 2027؟","link":"https://news.google.com/rss/articles/CBMipgVBVV95cUxQQUZrMWNUd3dvMzNmY1JLSTloeEctcXVRM3ZsLUdOVk1XWWRKRzdiMVdxUHZtdjNxOEl5cXFWSXNxRlVYOE5kODZmUHREMzJ1OVhLbGdiVU04V0VBTmQ0VFhPMm4yYVJjM2RiTGdxWjZfRWhSRWlZVUFJN19oNkZ0SnMwRklFaEZjbm9JTXNWV2JJODdvNUxHSmNRejBZNk9YV201OW5rOW4tTk5PX01SNDdRTnZHcklFNjd3NUNLYTVEemkwU3AxeXVwMUhMVEEwb0tjNXNEU2syLUN1aHMyd3N6WFNSU256elg1bzJlNEhrc1Y1RnFTaHJ6SUtaSDNQWWJsT0ljdEJsaThsSkxxOGRvV3lPaTNKcHhncWJMbG5YZU9kNDh1UDk3bVpfOXdyb0ZqdHdZdFBXczdNblJGUFBqc1BKaTBPVlJZUm5ueEhXRVo1a25IMUdwb3l5dm0tQ2hkVEx5RUJTUEU0YTRzRnVicE1IQzNjQXRmeFVGY2FpQ1gwc2dMUFZybGRnUXlOTjFfSFdaNVBQYzNyckljZ2ZZdU1uWDVVWHVxZUUxYzNpRWREVHNCYlhkYVlzamt5ZDJWYlQyRXo2U0FxVjBZT1k1UHk3RXBUZHludEUwRlFrc3ZLNEN1dHZSQ2FuWTRqSmZrR0VjNjh4WnBNR1dxOVNpbWhSRV8ybE1yWjlSaXlOX2pqZ2l0a0h1enJaQ2Jfa3FtUWlIc0hqMXZsLUJzS1Z2el9SUl9GemZvYmVJS0l3QnBkd2tralpIYUNqSEVKX3F4eWx0VlA3dldDS3RuV1pqeUZFWlpIOVlMOVNBQVFlWUs0eEo5cTA5TS05NlBNanF1Nl95dHhlMVRURUVfTWxZV3VWbHFTVXVQME85eXMtYW1NMnc?oc=5","source":"مجلة البوصلة الاقتصادية","publishedAt":"2026-12-28 16:03","category":"earnings","tickers":[]},{"title":"اليوم.. نهاية فترة تداول حق اكتتاب الدلتا للتأمين","link":"https://news.google.com/rss/articles/CBMi1gJBVV95cUxNUE9yM2VfSi05YVhFSE1VTUFKVC1zcjlBNEl0ZU5uMkEzYzczdGdxZk0zV003RVJ3QzdRVmJyNnk2WEhmWEthTXRpczZsZUpad0tYa0tuQ2tkWHFDSHFlUGpvVHQ5c3o2U1Z1c3duZXV1UV9uR0hOMW1pSEY0NURDQTBpTm5WZDdKQ05LUVJqNEtfSk95anpDOVcxTzFOa0I0QzE5QWVMcHBTbjNuekdNQUxfd1dUOEt1MF9pck53SE4teHRMT2FkX3EzUVJCbm9OSEFHTHpkV0F3YlhjLURwdl9MNkdsSmYzZG1DVTRiYUFpVmFfTThtYWwyLTlmU0lYa0pDYmFXWmR0MkIyUUFQUHNfY29kX0w2VVo0dTlyVGVJTWdEWkNjSFBBWXA2ZEpQelAtR1VmRTRDN3pxdUcwdmRmZGVGZ0E2R2lxcjRmeGZpaEhsN1E?oc=5","source":"جريدة المال","publishedAt":"2026-12-28 09:49","category":"capital","tickers":[]},{"title":"البورصة تعلن انتهاء تداول حق اكتتاب «الدلتا للتأمين» بنهاية جلسة 28 ديسمبر | أموال الغد","link":"https://news.google.com/rss/articles/CBMijAVBVV95cUxOMU9tcS1NcFByVmI4UXBETVlpMmM2NF9SUkJlUFdzemNnNXlnMHRtWWM4NFh1ek15UGdHRmZidHg2dVNLZE5qZ2hxNUs5czRadGNqNnZMRVk5MUx0VURldlRRNGdzUVJuMmJGOTRReGM1VXA5WFFXellSUXRRQnZKWFRSQ1Q5dXpPRE9xalctN3NoU29kYXRoVW5zQXdaU1phR01DclFqV29Qay1ZUXVVM2d5eFZENmZLU0dZSFZwU2djSW5pbExfcTFaYVRzNGFiZTdRdUlWeTdpckphT1IxNGJySUcxZ3V4ZjBwZW1lM1FzSmkxOGZQTFhFb3g0UHNNVWxpdHJ2Zjd0N2tRbnVFMmUxQk5iOHRjM1cxTXBfdkZMcDNiNk43NWVMQUloaGhxeDcydGdjU0xvS3hzNUZCYktfaldPckNVSmtOVks5UlY5TEJrN1VGeXl3VU9PZjBQUnN2UGFONnkzaFJoX2pkUGZBbmIxNzF0Z0VpbjdaM21DSTRtUGFPdUhpTmU5NjdhMHQ3M2Q1OTBGV0Zjc192TlpQVDVIRDBTMThpeWladUFEQ2JIal84WG1lTFYwcGdHMHhIck45MnpZTVQ1bFFIUGt4VVpYTWtHamZVQjlsa1VrQ0FvS3ZEcUpBV1NnSFR4NmQxTUNBREE4ZUVBUEJKa1Z3WkR3WnE3UGQ1UlliNFp1ZWZLLXNiUll2YVZPd2c4VTY2dEZ4d2xGWnotUHVBWTdXdVN6eUMtLTZmRzZtUWNRMlFTRjhwVGRRWWYzeHlPTERDZ0JXYUZZdkYtemZLWWRkRnRLcUlzNlQ4Y3FjNnJHZjA2S0h2czJLZDlmYTloNXlrWmJlcUxCZDdW?oc=5","source":"اخبارك نت","publishedAt":"2026-12-28 09:42","category":"capital","tickers":[]},{"title":"انتهاء تداول حق اكتتاب الدلتا للتأمين بعد زيادة رأس المال إلى 750 مليون جنيه","link":"https://news.google.com/rss/articles/CBMiRkFVX3lxTE5LZnY5eDF4N2s5RkxGd0NyU1RfZEhDZlhsM2V1bnNKT1UyVy1SWFpZN3BYektDdmJ0Sm1SSl9YeUJoRGtQa0E?oc=5","source":"القاهرة 24","publishedAt":"2026-12-28 09:37","category":"capital","tickers":[]},{"title":"الشرقية للدخان ترتفع بأرباحها قليلا بنهاية يونيو 2026","link":"https://news.google.com/rss/articles/CBMi5ANBVV95cUxNQ3M1TGJ6RkVRbzRBUmpWczVXUS1XTzJBc0FUYnJNWXphT0t2UDR5YUZocWxxMVdTNVNUMk5VenBfc2ZsZFBKV3NNcVFucUJ3amxvdjFzamNyM01TNERfd0xuM3FNeHRZRlBqVURrUWN3V1FrM2VuV0ZhSEdKNWVPbjBKUldhN1ExR05xZVNJQkRVZGNwbmNJSUxWaUJLOVc5YVVKZjNpaXZ3WURDLVJnNUpjamh5dG9uTnp5SHNtLXRjTDcxV2VWOUtoVVM4RHhqSU4zNEQ2MzM3bTFSSUN5ZkhKeWtBYkN2dEh3OXhkb3hWUjZSNkJuMDFucVBCVmR6UkRvNVBkY3V5aC1qTV80TWtjSDF2dzBzZjJvOGNSUXljcHVlZUM0NjcyT0wtc19scHNVeEVPQ25TUVJVal9SdmkwQ2Z1dlpwTExheHFjcWpWQUlRYUpCajFFZC03cDFtY2hwdUxWRjlHWVJhM0ZPZVFSOWZVd0d6MUZUOEV3STdLRjhQWF9rYnVvZEp4dlJPUkoyTmJRU2o4QmtRZ2VlbEFzZERRSTdFeTc1ZE1WcWRmaVg5SktSa1ZwUjNudjFGNjZ4MjNJRHFEWUR0czY5OW0zNExUbHFsZWFVQ3dmVUQ4UjdW?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-28 00:20","category":"earnings","tickers":["EAST"]},{"title":"القلعة\" تتصدر.. 10 أسهم تجذب 1.7 مليار جنيه من سيولة البورصة","link":"https://news.google.com/rss/articles/CBMitgNBVV95cUxPT0gyQ3h2aGp1VTdDd0dacW4wVGlXYXFhZGtUSy01VVVTeWlnNXcyQnpSX0hVb1pjMVZqUm1ocE5jMjZsMjZDSzZCdjEyTzZXcmF1SUJhcjZqNFB4eV9ZNTZiZ1ZJd1o1aUM4Y0dWc1E2dC0wSzZfSWZuLWVKTFhMSDFBRVFPS1NBcXFIdlJEWnVLR0VTRHA2dTBWdUVMUEJUNEpIMFRZbXJQczlVZTNCLWdBeFJ3dkFrYWp6T3kyX2U2QW45TFdRTGdOQUlkX1lKb3pTVmEyNkZ3UWNnenV5eXM3QURSNExLNk1kQWJjemlnOEE4X09OazhxQW5PeHlOTFR2OUs3ZDBJbU5UaVluWHoyc1lGMWpyeEU1VHR0ZHFfRWVxZnNLYVhGdWR4TXF2WWhwT2ZaWHVncmN2NURMUW9POXFoQWlpZVV0Qlp2WmY4UExWZHBZT2h5Y2lQck5Zcm5FZnlGMUJ2Q3JkWkg5QUphSmN2d2YwRGp3aTdGQVQ5ZFZVaGZEX09kNWVsMENMVEVTcmUzVS1paGYxTG9EQ1hPUkRGdmNxX3ljdFgwM3pRWTE2YkE?oc=5","source":"مباشر","publishedAt":"2026-12-27 13:49","category":"disclosure","tickers":[]},{"title":"فتح باب اكتتاب كوبر للاستثمار التجارى والتطوير العقارى -1","link":"https://news.google.com/rss/articles/CBMiUkFVX3lxTE53akJwdm0waGgtbE5DNHMwTXJnQVF5ZlFQVWQ5ZXdTVGM3UzVERWZCaU55cVdHbG9HMTF3MzZiN2g0aHdGSnNEbkFScllaX0xuQmc?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-27 03:05","category":"capital","tickers":[]},{"title":"اعتماد زيادة رأسمال «المتكاملة للأعمال الهندسية»","link":"https://news.google.com/rss/articles/CBMiX0FVX3lxTFB6R0NVX1ptcGNPaHUzZE04ZWdGQS02aDFCUWZlQ21TRXR5M2Q5YjRtbTE3SjFKelRHY01jdG5OVkRyWHZaU1hpam9SWTVHbko0c3dUZy1FZmFDT0p1ZjM0?oc=5","source":"المصري اليوم","publishedAt":"2026-12-25 07:55","category":"capital","tickers":[]},{"title":"الطروحات في البورصة المصرية: من حصيلة البيع إلى جدوى الاستثمار","link":"https://news.google.com/rss/articles/CBMiP0FVX3lxTE4wUkFpU1hBZ3JTV0xsOVVJRFB5RW8wTnJiemh2cVFERkpTWUFaTTVVN0lNaWs3NVBhVkpCX2dXVQ?oc=5","source":"المركز المصري للفكر والدراسات الاستراتيجية","publishedAt":"2026-12-23 17:19","category":"disclosure","tickers":[]},{"title":"\"لجنة القيد بالبورصة\" توافق على قيد 3.25 مليار حق اكتتاب لـ \"الكابلات الكهربائية\"","link":"https://news.google.com/rss/articles/CBMihAVBVV95cUxPRjlUdXMtME9EaTMtSVdjemZpWXNOOVdtSDF4elJsUlRVYjdaVU5zdnl2OVlMQ0plbllseEd0dEI1dWdMamEyMm1BWGlEZ0tfaDVtXzlickxWTHc1cE9mOHR4N2JHZmEyS3lPVTlRelpaSUxQR1JxZFB5OG9OY2hVTUF3X3V5UXJxeDZxSktGYnpYZE8zT0R4WGZrQnE2eVIySTdkakd1RWZ0QUJDRG4yUlRQbF9tQXNkWGJJVXp6bDNaRTRhVHZMc1IwMVpuX1FmZllXMkNMazVwY285b0lnRmZjUDk1cEc0cUpUcjlDLWtUaERWbHd5bHBlNVY4eUtJcGw3emJPRDlZb3A2bmVEbnZEdjE3czF6QTZrWHhLRTJtUndScTJIMElHb0FpRTZsOUlLNUxKOXl2S05rNnFKZTBvNWpSYXRfclJaenpzOE5tNnBoSk5RVVRpWHRJSWFzWWwxd2xqaUNxNmVKWVl2UmcxVVFkMnRIOG5lTlNqejRleGtuZElPWEZOQ1VEWnhSNm1oUEp4M01kNjhIVU1tSFZhSmtqbGxlWWhRSmllM1YzWHJjdTlQaV9UWkxmOVlaQ2F0c1R2VGlDMTExU19DU21QdnBFNG5tcUNIYXJieGd4dTJPTVA0TlM3WGJBTVBKeGtMZEVIenE3SUFIbGh3dG1uNlRqT1ZhLXpRa1RMUzJ0ejFpMy1JdWJ6N1pvdzN3X2x0TW9LaTgyVTIxUDBXTEgzVW9zcE9JdFFyc282bUlPVDh3X1ExOG9oSF9xYnF2aUxRVVpYTmJHUm1nMElMcTJlY2w0bWpKYTlHWFpjVWVYaXFjR3VySGRuekc3SG0zbjNxcQ?oc=5","source":"مجلة البوصلة الاقتصادية","publishedAt":"2026-12-23 15:39","category":"capital","tickers":[]},{"title":"الرئيس التنفيذي لـ \"قرة إنرجي\" يرفع حصته في حقوق اكتتاب الشركة إلى 75.98%","link":"https://news.google.com/rss/articles/CBMiywRBVV95cUxNSV8yb2JfRnFVYUJqQzNjMHM2WWNYZGMwaFZLUW5UY1JfX0Rzc251ejZmT0trMFZqcGZIWV91c1R4emctWTRSYkZhNldrUDYxbU9CR0hubElqc3B5VGRDZFF6TENxR2ZJeFpUNS05ZklsRElaWFlaMFJWd1lPcUFfN05rVEFuRWxhYTJHTUV6YjlwZTRieVY5Z3ZaSzlvSkwtZkZkVXRXM29GcFpfdVBjeDAtUEV0OW1INndSLUtzUkVQcktodk9uejYweXdKWE1EeURWRk0tV083NHlnRUpsUFM3T2w2eXRMSzBHMElJSm1lMjUtUGtBaXFSeVNhWVNUcWRzY3BtM1dRY0dEWGN6TlZ4X2JYZ3Nfa1FHM2phVjFWamFHRWtjSmZIQlE3R0FCSTFfY3FtdTI2aHh5S3lac3ZGTkx2VmljS3IzeHNpbjUzYmJVYWlkZmtLb3ljaHE3NXFYQnliaWFCUzZIcllDUjRJTmpPNGVHVkQ0U2Y5Njc1Y0s3QXRvMTFpY185QjhVbVF2YVlSaXRPMFNtTDZjRnNoN2tGeVNiVGJMTDVSLWpEdEFBMzh0NHlKUTJVX09CeWEtYlZJZzV4emJiT0hIQUtQYjFfWW5mN0VlQTZEUUdkcnZoMUVnREhIZDhLUDJRekliRXNoaUJGdHFsTnd2RFcwdXFRNjN6b3lZYm1Zb0hjUlk5eEl0VGdIc3FFODM4LUR3YWFrTFVfeUQ2MzY1ODNGemRUekxIUHdSUW1USWkzeUVnc1RSY3hkaw?oc=5","source":"مجلة البوصلة الاقتصادية","publishedAt":"2026-12-23 14:59","category":"capital","tickers":[]},{"title":"بـ650 مليون جنيه.. البورصة تقر قيد 3.25 مليار حق اكتتاب منفصل لزيادة رأسمال الكابلات الكهربائية","link":"https://news.google.com/rss/articles/CBMiRkFVX3lxTE1tVldoS1FDbXJiemZhM1p0THBOU3VrakNnUHFxVjdkQWpZa0Z6a2RWRnZQZGJaMTNvTDJCYjJxS1VVdjlkQXc?oc=5","source":"القاهرة 24","publishedAt":"2026-12-23 14:57","category":"capital","tickers":[]},{"title":"البورصة تقر قيد 3.25 مليار حق اكتتاب في أسهم زيادة رأسمال الكابلات الكهربائية","link":"https://news.google.com/rss/articles/CBMizwRBVV95cUxNMWxMWldHR2tKTkwxdklEOEx6VHhwcTRBVXczdkhnTEQ4VFJyWVhZLWVwc2Q3WXJ5Y19ReU9KQzlGcUR3UWJTMF9vSy1uV05rWF8tbmQ5U2J1bVlQNC01b0xwc25PWFBRNFdPRi1BNEdscUg1SXNWZ2xoOXplZ2JtQ1o5Q21qbUQ1STU0enhTU0FBaml1ZldXNmdCUmhGMnotbGFJN2s0TXZ6ZVVTVlJlVEYweHZMc1p4cEFKS1l6aXpjN1NTd3loNGNNQkNZTmJTQ3AxS25MWHZGbzJ5VXJTSVo1OWdPWTZwTDI1MjNKSG1JNXpDQlhZQndaZW1rZ0U3cVJPRzBmbW5aZW10OHgwYTdTbUl0eWROaFlQWUx0NlBabWxHZ0hhQjB4ZXQ0XzVjRDVUaTZ1Nm5vV2RiRHZFRk5mUnBHaFBfTUM3UFRWVldGa3JiU3VnZEFFNGVBcktLcG14SGVEc2tfdmpQWEk5ZjVxbEV4aGE2RHV2SjRDekdHalF1aFIybGZvX203dDM5SmdzYUQ5Mk1IbEdLREpEZXpyMEdHdmlkLVFVTlFjLXlJZWl6bjNpbG5kX0tvWW1OSldmM1pLdlN1NkhTeVU0NTB2NW1nbkFXcmctNFJpcV90VFFrNmFrb3JqTml5XzRWWVZiSmROSTBVdl9OX1RFMWpyQzJiZWZTNHFjN0FpRVJOWG91ODFrelpBSmIwd2wwM0hoeE01S3hBME5BN0ZTX1IwVVNvQTBadjdaZVpJSWxPRzNHSGt0Z2NhQ2dNYms?oc=5","source":"مباشر","publishedAt":"2026-12-23 12:40","category":"capital","tickers":[]},{"title":"البورصة تفحص مستندات قيد 3.25 مليار حق اكتتاب لـ الكابلات الكهربائية منفصلًا عن السهم الأصلي","link":"https://news.google.com/rss/articles/CBMi9AVBVV95cUxPYlZsUGFZQXp2RjItTjAyaFlHNUFBajRELXZtTXhDVVNlenRDUzV1NG1jeGRQN3JMZElhaElyME5XR2pSR1d0dktlSVhYRkMzcHZ6c29CNWpGRXZOTGdwbmhMNE5RRDBJZHQ5MGFlbnh6ODBMOW5zaS1SVEpyVGszNG4ta0gwQUtIQnFYRjBTd3hVUXdEcnRNNzNGZGZZUkhwN25vbTNISWVBakdPM3lNdTVHa1E1NzV5aDZ1eG90QUxmMVpDTGFwYjh0Q3NuOW95c2Vzek1XTXc5TUNKS0J2YW1XWTJtLS1XWl9QZGNnNVdYbTcxYzlRdlM5cjM0cVIxb0FsU0g5R1Z2QlBKb29BWEw2VU0xUVRFRW41WURaWVVwXzAxVUN2Mi1iZ0NlNUFHbmdQaVNYcW9FbEZEc1c2WnJ5Mlc4WkpZMWRsNGtBcThwSEY2amFtX0IyMnF0b1M4MEliQW5MaEFRSzk2MlkwV19OeHh1NTRPSGV0S0xvc1NHSk1pUWlpSEtMVTFoWG9KOWRYcVNCTjhvdW91YzBSYjdyUWljUk8wRkM0N0dGcGFRVUNUSlpFNFNWUkV2ZEpnMmVFbjFmenkyTHdGODQ2elVnV0tfRXlQTHl4UVF6SWZJamNqTXE3OFpNNEliNnBHUmN0U2lLR3FEQU1sdHM4bWFWQWVKc2g2RThPUFpwdW1nMXJqeV85WTRZZDZxRm9ud2ltVkJWZEFadGZ5YTRocU9nejVfSW1vam9LajhnX2pBdjRjVmJNRmhIYUlFSUNtUGpkejRFVXFnZHF5ZmRJUlNCTXZiNmFFcGRfNVFiOUhjNXExWnRhS3pOY1JxVlhYU3VLSktKeXNzTF9MZzRpcm1pSXlGWXJxOS1WQ0Q4b1E1UEhzcjIyZkRqSy1kSGJ5MnFkRnUyOUJKbHRsbEpBOERiclNzMlNHemM1Q3oyUHhHeDhDYkNEbXpnRF9qOUk5TVkyaG1LNHNMQUNBNXk3WVJRMTg?oc=5","source":"مجلة البوصلة الاقتصادية","publishedAt":"2026-12-22 16:23","category":"capital","tickers":[]},{"title":"بورصة مصر تفحص قيد 3.25 مليار حق اكتتاب زيادة رأسمال الكابلات الكهربائية","link":"https://news.google.com/rss/articles/CBMirgRBVV95cUxPMXVqbGVPU2JuQ0loNjFRVGh0cGszMFA0Nm50VGRYVllkYVc3bHc4QVFBeHFaR0UtOGdUUFR3WGRheTEtWE5jbklRUTNhdWd3VTFBQjgtTUR2U0RQeUh0cXBGNWtnYm5aY1NBUHpRU1M0eFdKekV5SXVIVjUtS0FsZ0J0RVRmd1FzdVJmM0FuV1BEVktsRi1oOHo1SEZYaVZ5cnpxNG1IZzlTM2tRdHRkZ2MwZGRmRjdSM19ibFRNdXltZ3V2emQ0WWpVQTFTbFo2OW01bC1zN1NpdFZ1UzhfT0dBdFM1T0l0M24xMmgtVVFiU0wxS2FPQTVLVEctVUYtWFplaG5peElJckpySkRwREptd3gwbThwc3owLVc4SWt1MGZ4RkhWLTUyMnN3UzgwVThzTTdZVkIzeHJtTEc5NlhQVjFEcTRlQlIyb1ZMT2MwY2FWbnhfY2ZZTnJXNFQ1UHgzVjJuUjFWc1lpSFFraGJmOVloc2tURzhZeTFyOEJiSFpzZ2o1THdFRTZuUTBBNmprUGZhaG1OV09GZXlFbnpmTGdvcmt4UFlWQWZTYTZFeXhibHFXclc1UXN5QWR5WXM3Umg1dmpsVG55TWNwZzhCTTRUNWI0cHBiSTNHSTZfZ0NzekpEeWJNYUNGOC1vdDhrRmY0dEIzSDNkQ0NVb2hLNVB4N0xxVnBqSVBRN29sQnZwdzVIazRjdDJnZU5YQ2o1MjJ2X3gxbG1BZFE?oc=5","source":"مباشر","publishedAt":"2026-12-22 13:34","category":"capital","tickers":[]},{"title":"إيجيترانس نوسكو تمضي في إجراءات الشطب الاختياري من البورصة المصرية","link":"https://news.google.com/rss/articles/CBMilgNBVV95cUxONUZQX3JtdzdMT0JoUHhhQnNaNjBTbkh0elY1TTQ0VkhON2dEMGd1RkVLbzlGOGwwM2xaOVFQaUM2ZzJZcjFZR1E5VkY4NGRKTVBwR3JPU1QyNVJncjdDdDJEZzF3QTBOd2NNRnh4eUw5NFFxRTBKUEJqQ1lFOTRtZXRNMm9Tenh1aktYTTczZEgtWHRlemt0Q3VBZE91ODZqWU1JeGdhbkxJakdOcUNoOC1XbHlJaU4zbkptbXEwMU9sUXF4Ull6MHMxSFhXQl85a2FVcTNfR2FQTHlLWnpRbDAxNFRCdU40LWltTldjY3BuLWoyS1g3SkpwZV9Ia2w1VFBMZkJiemR4RVBKcUFUUHEyR3dIT1ZUUjBDVkktVFJiakhpOTBJUGgyRzZYU0FIZ18yZDc0V0lvdUp1ZTB2ZTFHYTI3SkZrV0FRTURFYnlIQlBFLVBPTUtLeFR2cHdTR29yVG1uQnhvREozbDZmdUxDaFJudE9pQkFYLTd1dm03d0N3bTgtUUZUOVlTM3prLTFnZ1pB?oc=5","source":"جريدة المال","publishedAt":"2026-12-21 10:36","category":"disclosure","tickers":["ETRS"]},{"title":"تراجع التداولات وهبوط أسهم الطروحات.. ما الذي يضغط على البورصة المصرية؟","link":"https://news.google.com/rss/articles/CBMi1wRBVV95cUxQRFQxdlJEUko4LXZGVW41V1NLLVdkX2g3M0NfSlBublczTWZiWEtfc1Z4MFNGa25SS2lCZ3hZSzBlZi0tbE5rVTBTZGZVWlY1V3RwTGUwa0swMjVGd2R0Q2NhOFk1eVJtWEtfVmNJOXdHTU92MGQ5SGxtR2xnU1QzQ2txOXBIS2l1bFhkQWlFU1lFdHRYTGRIdGNjVE9FN2RoSGtNQWg2UVFVNmJ3aWFyWjl2RnZzaFdMc0JuRVpUUUhMNGZrSmRRZWZaUWtJczJtNWZzckxnZ2hJekktTzhyNEQxM0xGS2RkTjRSSjNyTEFvRHBWdWVUMER0c3NGR2U4LXRFeHdqdFNKY0owaEhXVXJJbEx3RVh3dnp6NWc5RVRjS1lrUllkT2s2UzNYSzZTN0Nyb09JV1R3d3RmcjhLYmt6Qm8wbkdXay0tWnJLWmNaLWlqV0oxNmluUnpVZlhDNDRiSEpERXc5RFFZRHpiV0pfaXlZOTY3aFBfQWM2TEhrUjlONFB3NE1pR1VOZ21xRzFONXVUR2JDLVM1XzFqNnRvcG9uUllYbGRNRkxEblJ6b1YteGJNUTFHWTliaTRueUVOdzRWcklVRFVCckZ4cG9VOUJiNjJiZlNPQmZVQnc3c29Fekd6XzNKb284bE9JMWdkcXZianlPRVpsbjJucDVsazRjdHI3dHJaUFZpeU9DNjdENF8xbG52R3l2MHNaQ0p5YlZWYkJoUFRMZllfSjhkRVdnSnNYN0syT2lHVWxyNGNqS2VzbHRYREN1elM0MWVFQkFRTdIB3ARBVV95cUxNS0ZjWDJkMzh6OXR4ak5lTUFwaGlvNDhJek1tSGNGWmRNRmxBa21qZ2xFR2tqMjVCWDBPWmhOb1JhVnB3TU5yMVNlakZjaWp5LWJ1UlRISXhNM1dscWhQNWpfUVJHQVlGX2ZaUUpmMFZEanFkb2wxNi1FLWc0alJRMVF6M3MtZWhDaU1vVUdzd0huTFVncjF1MGJvNlRRcElwR0VqbV9mRHpEQTktS2ZVdVJaTi1XQl9NVmU5TzJzM0k1ZFNycWlwNXg2akhVN1hsZ1NwaVdEZjQ5d0pJd1lWVTdONDlfaDdpeTg3eWV6NnR2ckM0ZUcxSjdsNk14TzlTVHVDNGNyRlRYdmhtNWtKMU02d2JYaDV4T1B4c0tSWEcyYnhXR25CbFZ3aVoxNGNRbUg3RzVHUkJxNFU4a1VzZkhUMTRiY0ZnVHZfVVFocFljLVFlQnU2QkpLX1lySzdLekdLYU9IRHBPRkMwOWpEQlhGekFlMllfNV9RWWNqNmJqM2c4SmZQRHJBVG90dWtZLU96MFBZZlp2akdlZ0luamxKXzdoS001aFhINGN2UndNRnFsVVgxNG5tVUtldlVza3Z4T0p6YkVRNElyT1hMb1A2OE42WlExX2xrSzNwcDhjOV8xMnFqcWV0bWhEWDhIRHdtbTJSRU9TalRBZXp1SlA4c3BvQ3RfNndlVmNtQThvMkNQdGVwckdFa09aTTVoZVdTdGZFN2lrZWNiT0NhUjQ1aXIyclhoN2NuNHNnczJlc1I1OTlmQlhKb0R4d0Z1WVAwNzYwbDVHeHFD?oc=5","source":"Masrawy","publishedAt":"2026-12-21 10:00","category":"disclosure","tickers":[]},{"title":"مطاحن مصر العليا ترتفع بأرباحها بنهاية سبتمبر","link":"https://news.google.com/rss/articles/CBMimwNBVV95cUxQMjlZVzlGNDFYYTRxdDJKTDJFbDYyLVhkSVJJX1B0RnhsNUZUTzh0Y0tnaHZ5QXZPU0RnOXluamJpejktUXRCU2gxQndTdDcydzBsbjlLdW10Q1pnUUNMcXFNWU82SWpyRHlRVEp6TEJfOTVmTTJXRGhqODJkSlVXWVVqQTNtNUtrd1FVUV9MandXM2I3RVlTdXJFVHd1NDRhSGVSTklHdFNMSVUwZHNoMUtYOVFtZURhaHNKeDdpV09FdzE4dGI1OTR0dVN5NGVhYjhDWUJVYVMtT2NUdkFaVWYzWkV1ajFkdzJ5bFl2T1N1V0x0N1pWYllLVS1ockxoSWRBbGxMQTMtYmZTQlNMVkVWdUFwVkYxV19PejBiNnUxSjRYMG4wM3pmbmljNngzcGxvNzBkQUNJMmlyMEl4UVprdGJZMXo5cDBmMElqa0ctT1FjcWFTMG00RjBDWnRHemowdXYteFlEaGVEZlFYdENvdS1lVGVvbUdZU3N6cTlqbXM4T0JPcFRaakZkWUwwdlA2Q3FwajFSQ2s?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-21 10:00","category":"earnings","tickers":[]},{"title":"أخر حق لمشتري سهم التوفيق للتأجير التمويلي في زيادة رأس المال","link":"https://news.google.com/rss/articles/CBMiU0FVX3lxTFBTUjlLNWRIVV9RQlJ4ZmRUS0I0Ukw5cTk2Skh5d2czN213RldpYkVZWVJFbWhScEpWSEVjYVo3Vm92eUk2cE45OFNQdTNvX2tKRzBZ?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-20 21:06","category":"capital","tickers":["ATLC"]},{"title":"حق اكتتاب القلعة يكسب 24% في أسبوع نزيف البورصة","link":"https://news.google.com/rss/articles/CBMipwFBVV95cUxQbWVvNnRiM2F2LTM1WFVuWU5XQWc2TWgzbWpnSEJuUVRad1hDcEtaNzktdnY2YXpYS1ZhcFVFYjZGRVBiVXlFMk9Jb01DeVh4czhLVm0wcy1KcVRjRTdITzJhOU5OUGNraWUtbU5LWmR2a2NNaUUtVmpoWnRUMno3dFZjazNoUTVfRFpfcjY2NEJxY282N3lWT3o0ZHBBYjR6Zl8xZklPRQ?oc=5","source":"بوابة الشروق","publishedAt":"2026-12-19 14:49","category":"capital","tickers":[]},{"title":"مينا فارم تقرر زيادة رأس المال عبر أسهم مجانية","link":"https://news.google.com/rss/articles/CBMiUkFVX3lxTE9UZHYtU2VRbE1Cb0pGa2dkblJxcEQyX2FyX29yZDlnYzVWcnF6aDVpcVVRVDBic2xWNFdzRzJRQk5HZ1FnZExEQmhxTmprRHNxWkE?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-17 21:27","category":"capital","tickers":[]},{"title":"الرقابة المالية تعلن مواعيد اكتتاب زيادة رأسمال \"الكابلات الكهربائية المصرية\" | مباشر","link":"https://news.google.com/rss/articles/CBMi7gRBVV95cUxNQUZWQ19LRFRBcms1bTA3c3R5WWhIV0NCX1JSZGgyM3hOSGtfelVyS1hJUUJTM3E4TnRLanY3dEtjOG5TVkJNUVhvSkVjMXdvU0ZEQzA3c2VmNTB2MUFtVlZYWjZhWjUyczViSE9vSEdEUlhaVHBNblZ1VGNLRmJqMEtiTlpxSDJaSXA2U0M2OXlrZjM5Z1V6M3NjY2FZOHlGQ0ZUTUZSLUhtODNjZWI3dUVuZ3kwbEJxazQyNGFORll0QWNzOXRSZXU5aHdaMldRYktoeUdUVEE3bDc1YzZ1MVVzZ1FvM3c3OUdXaXpvN3NqRGdScDQwRUxUeXJPSVdSWGw2LWgzbUtsTG9neVhlMU1wbk5yaERwcnVtdTg3MEZPRkhaRHRsUHhYYzI5anljMVR0cXVDRVdzMzFEbmRjNUdLN2ItS0poQkVsM1ZydEN0M24tS3lSd2tob2I5ZXIxaHpHNnFOMWo2MVlVTklrUXk3bl9VTEpia1ZQeC1aaC0xYV9zYUg1TnNaX2pjRVlFMnJPUFdwMVBuU2lVd2gyVjktWmxlQ3lmOHlwNUJIZ1ZoWnpTdklBRVNVN0JxODdrNHFiRUNzRDZBYmQxa09feTNqaHJCMC0xMjI0OWJucm9hazM5SHFQLXFhWGdYYXJHTDk4NHJhYjF6bG5pTlBhOGhiaWo5UlhrRExYYzEza2ZEQklDU3NuTi1YbkIycmNzd3o4NlFEX3BCbVdoS3J6enpIYU1ieC1yWHRWVHZ6T3N4dnp5MlkzWFVaNEdLQklBQlRHaEszOEtYa2FNamNva1RPS1hyUzdNd0hCNVNn?oc=5","source":"مباشر","publishedAt":"2026-12-17 10:00","category":"capital","tickers":["ELEC"]},{"title":"«الكابلات الكهربائية المصرية» تحصل على موافقة مبدئية لزيادة رأس المال 650 مليون جنيه","link":"https://news.google.com/rss/articles/CBMivgNBVV95cUxOd2t5OVVEa2tsanZzSVI3YzVPcWtKRlhPYzVUVm55OEhqdHJGc2hGV2F5MGsyT2VKOTBRMVNETklGNk5nRTBERXZETGt3bnNVLTFfOTVzYnd2RkxkZkNLY2dhQVVTYVJ5SDRGYzZKdy1KalNYTG9QOTRrRjFra3BFWHJ1RFBXNTNzSVFIS2pralBJcGVrMFFuMmFNSy0ydERadXhmWUFLeHpubEM0cGhRLWJzaHVLdVJtVWRkVkt6TUdpZk9qYld4bGtYeHlCX3pEeFZWd1V0TDdETEtEZjZRS1ViZzJSS1pYbU42bHdEazEycmhCZ09wc0VtdzVhSS1pLTRYTTlyZXBtUXplblRxTmZyLVNnVjAydC1VVUV5Vy00MVRaaHdqVXg1b3hTd05YY3JZRzJRUmFJUXNlaXRxajBPQ2xra2dMXzR4T3BEQkRlZ21WUVowQ3ExWjhzVWhqVHIxdjhLLTBNNndlQzd6cVY1bXBpZ0xZMHNzYndNbmFkZFpyQXBrZFhWYjhPeURobE1CVkVtMXpPOFUxWWpweThNd0FGVlJSZTNlcWRJa256UFNQTXBGSDdXR1Bxdw?oc=5","source":"جريدة المال","publishedAt":"2026-12-17 10:00","category":"capital","tickers":["ELEC"]},{"title":"أخر حق لمشتري سهم أم بي للهندسة في اكتتاب زيادة رأس المال","link":"https://news.google.com/rss/articles/CBMiUkFVX3lxTE13MDd4Y1Q0UE5Qc2U1T20tNTZfdlFuVWozYjNoXzJQc1JSZmR0RUtLYXVWNkZzWElvcGlqVmFxR2JJY3lTQlMwT18ybmRvX3p5MlE?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-16 20:52","category":"capital","tickers":[]},{"title":"البورصة تحدد سعر فتح حق اكتتاب زيادة رأسمال\"روبكس العالمية\"","link":"https://news.google.com/rss/articles/CBMi5gNBVV95cUxOMGJGbnRrU1JaQTNHX2gtdnVIc0JiQ2xLZDRqZ1R2TWZQOXlsanp2OXRmT05ob19xVlNtV1NXMlBqY3BMVVk1eFhiNUNhb2xESXZSOFF2TEZXZkFXYVRqbXQyVjJYV3RpeGVTeDhNX0ZIQ0JUWWNxbElOdGxBVmpaNFF0enZTdldsYVZxTlhoWlpldkJwd0xOZnhxbTZEMlFleUpMOHdzakdianh3RUw4Mm11ckstN1JSREl5MC1JajlyZloyR0VrN1NMNVlkdXZmMkM1dnZfRTBuLWNsam9BdlAyUndMYng1QzlBM3RSa0hCUmoxd0phWDRIQnFUQkUzbXU0QTlUendOdVJNemh3eFhmSXN1b1g4YldOdnJWR1ZVenRWVy1KcWhxU1dNdk9tVGVscjRPUWpBSjB3dlhNeDRWSXo5VUVsMTFvT1J3UWdmaWZJdkFyS1B4WEMydWVVTk9TN3pUUFRQU3hkY3RpRVd3bkduYkt5d0dlckh1alRSLXUzYlN5TWxyWThVTHlWU1l3MmZvTFZsTXhPZ2pHNEhzOVJZbm41MkQxUlFscG93XzFGcUZHWkV5aDU2RXJKYWZKeGpvdFB4X09Va01BNnlGRTliM2Q3SC1SM013MFcyMi1ZZVE?oc=5","source":"مباشر","publishedAt":"2026-12-16 10:00","category":"capital","tickers":[]},{"title":"اليوم.. بدء اكتتاب وتداول حق زيادة رأسمال \"الدلتا للتأمين\"","link":"https://news.google.com/rss/articles/CBMizANBVV95cUxPcHA0RFUxdmFkRHdQdXRneURTbmZZQU82UHdrSUlROVhsNzFzMmdHNElJM3lNUFJFd3RabEdoYk1XOXFrU2FrRGpoNGc1V3hGc1JRbVd5LWp2S3JDTFhWbEF1S0V3aFNhNnBHcGkyR1hOTy1oVmp2aE5RRlNPRkRlN1dIQXhwTjVMd08ySWNFekNHZm90RG91b0kzeWRZcFkyTElJejNHYUhxczQzZ1JkYzQ1alJlSW5wdEwycU91Yjg3Sk52RXFBMEI5bTdLQWFQck5YUFpnNHphQzJ2Ylg4Ti1YRHpKSUNpa0Q1Wk02aTVaWDN1OFFOdkNzZEkwSFVjUmFfRmFpQ0FuMGNVcE1hY21vQVpzY0xfUEJhdmxlenNzTl9WV2Z5Z1RwS1B5alVxM21KNDN2dC1ORmsyemtydjBZdmdna0duOWVtaXd0amN1OXNVbjk1UnN0a2RCSHNKN1ZyYW9HcUMwT1dZMUJ4UV9TYUVEdEJJcUJMRWdmYnhvbGhxREZ6RjU4eERWQ0RuZ2U5QnVWaHBrMXZrODRndkZxOF9iMnBmVGRuOEZ2RGMwVmtCN25rczFvXzdyU3pQMEJQNHE4SnlDaWUt?oc=5","source":"مباشر","publishedAt":"2026-12-16 10:00","category":"capital","tickers":[]},{"title":"المجموعة المتكاملة للأعمال الهندسية تطرح 9.6 مليون سهم متبقية من زيادة رأس المال للاكتتاب مجددًا","link":"https://news.google.com/rss/articles/CBMi8AJBVV95cUxPVFNXTG9raEV1bjhoTk9ZVHpQaGZYZ1BXTlhHYXluTUpyZ2huUzR6cFJYX2p3LUtVajkxLUc1MWNGWmxVcXdYOWV1ZlRLQkxXLTlmWF9UcUlTX2Z4OURybHFBR0luRHRsM3VLYmYwV3M1NU5FeW5lXzN4OS1PeWtKSWF3YmhWclJjdlR6aFVGQ19UNktXNVVna19MWXhYVU5FRVNVWEVqNl9MUTZjai1oV1VKVDhyMWJ3cXZDdkI2Z3JfT1VMQWliVTBZTndYMHd1MHcxeGpFVlRUVXNXMEFrZnEyM2UwX2dUMmRtSGVHcXpEVV9oREtsQV85c1RvM3pISGh5TXpQbzUwWjVoNzRkRnJfNHJ5bHdldElINElQU0dvZUpQdDdpZVVMbFRuWXQ2c0hKak9pSWEtSVNqa0hUVmxtM1gwdVBrejBDRkdicGlod19SRUoxYWpIYXBCTHBsZ0p1emMzdVA0N051Z3RYRQ?oc=5","source":"جريدة المال","publishedAt":"2026-12-16 10:00","category":"capital","tickers":[]},{"title":"بورصة مصر تعلن نهاية حق وموعد توزيع كوبون \"إي فاينانس للاستثمارات\"","link":"https://news.google.com/rss/articles/CBMijwRBVV95cUxNWG1GdGxFcEd2Z29jaFFoVlMyWm9tam9kbGpXS3NKUVVaRkp3Z3FsUWZmWFA3SVlsZUVrN1ZoLU5SU2lkY21FVGtkaDVXOVYzNU1abkZxV1JUNExFUmZpMmRTaV92OUxEMjA2VEFYRHZEcG5aYTFNc0NFV3lkRjVwVWtfOHZXVEpEYkMxVFZxUXJyUDE4R050N3pMNjZSTDNpNm5IZVJveW1HYzM1aUsyblZPRjN0MHVabjZhUnhsb2RQUC1zQ1Iza0NCNnlIYXJDeENwWmtjdmFTNWd5VGdoVWFDdVhoeTR6NGlwcnN3Z2NqbTkwUnkwTVktN1pSUS1jYjU1RjhaMF9zeHFqVGFJMGg1bzcybG1WVUY0d1pTWHlTTjVfeUkyeG40LUNSdjYycG1mbHNiSUI3TTg3SDU5aVFSRDJfcFQwcl9Qb0kyM3dDcWk4Q2w1ekNid1plZTNIaWU2ZUFRRjYyWmh1ZnZCZWNJV3h6NW9PNVZ3VWhoR1RWNFd5eFhXMm0zU3FSSGhmYVJmNVpWZ3pTRUlNT1NiRWZubDJ5a05FZzc1cmozQXBJaEQ2UkVFb1pEVWJtWEY4N0NwZi1Oa1RNTHNNR0JXQlhQZEwyN1VOV0NIMVRmbUUtcl93V2lqeEdyN2VXUlNuR04za2YyUFNqTkk0Z3pNRlFFMlVhSlJnalVRVDNWdw?oc=5","source":"مباشر","publishedAt":"2026-12-15 10:00","category":"dividend","tickers":[]},{"title":"البورصة تقر قيد 773.5 مليون حق اكتتاب لزيادة رأس مال القلعة إلى 25 مليار جنيه","link":"https://news.google.com/rss/articles/CBMivgRBVV95cUxQLTFQdG9va3FRYjhBX1pvLTd2UDBBbDNEXzFuVTRTbnhNTF9QNHpYTDF5STlEYVRsbkZLUFFkd1dZYVlCQ29uV0xvZFFXT0dkdl9ZR0hrYkVLQW1RdEJqaEhzUkh3Nkl1WVNQVlJZdnd6QWNKQmN0Q2MtTG1oNUx0ZDNULWNBXzJtZWN4QW1PbVJlYlZaSVV5OU1EX2VZOVhuR2lnaDBMb01fVnh4dzdXZ1FYSFFtbkd6bHJzU0gwVG9UX0NiN0ZkOE9GZWlxZVdoQzJkaGlEYWpveVl6TnE1ejJJRkpTUWFZUGk1aE9Uakp5Q0ZIMDVaS25mamZEQVYtcU5rYlZrWHRadFFsUk4ycVprRExYeVk0Z0Z2bFBBMkxKTGVzU3J3TnZ1ZkZ0TTFyZXh3dmdVSmRodlVsQ25CRW5RTkxvek1VbmRnVmYxVy1NMTBXaG5kTDNQRWtNWVFWWWNSZUtTU1hxZFF1MGYydnczNTQzT201MzZLM0syN3plVzVGQm5kaXFNNmM2YWktdFF4alkyVnBHZDczRFI1UWhkYy1qQUQ2TU1rcVgtT1lORkUyVlFUVVFUdmJzcjRpRTlEbVRxQV9jRjByeTBHYmpETE1sa0RfeFdhbWxvVC11ZzBpUVZrdktKV2c0UHc3WUhISVhWekhuWmpaakU0VElWai0xMVRkSHJIZmUxRlFkMHlIU2NES2lCQUJzUExXQkJjR3JORE5tVTdkZVFOMHBRRmJFbHpReHVHUjRn?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-15 03:56","category":"capital","tickers":[]},{"title":"مع ظهور نتائج الأعمال.. البورصة تستهل بتراجع جماعي للمؤشرات","link":"https://news.google.com/rss/articles/CBMi9wJBVV95cUxNZ3NoblF0UkdtZnIxRjhYUE9lTHQydThBMDVRWG5oX3V2cGJBdTBSSk4yWUNBZ1JwREZrbVlwYkw1SzNTbGloNjdhNkZ6RkRKdXFISkhtSW9KbGNzcXJLbVdDdUwyOXpCMkhKelZZNjNKby1jeVk1dUxSUXNOaHhJNzJCaVhmTGVTcFp5RXVsQkg1YjltSGt4S0hnMXhvVzhzOGxuOTlJQldCbWktX05vRUlsTnZVQ3RHS21mc1NxU2VaNmpfUFhpZEN5WUpjcFUwdlc2X2RnRWs2N0V0dG1oVkZjN2hlbHRFc0lTbHpwY0ppc0ZLNnpzRkpyWUJkNFpZVXRhc2dpWHBOV09SV3k2X0JhZ0JfbjRYMTJXX0F0OXk1UzI0RVNtNDZObXk0WE5GRnlzaGU2WkoyN1ZCbUZDOVlCVlB1N0VUNEdFN2VqSTlTN3c4TFUwOGhhRFltV09UQnVMTUZlbXp6Q1ZFUUw5akVVYWdNd28?oc=5","source":"بوابة أخبار اليوم الإلكترونية","publishedAt":"2026-12-14 10:00","category":"disclosure","tickers":[]},{"title":"العبور للاستثمار العقاري ترسي أعمال مقاولات بقيمة 620 مليون جنيه بمشروع تابع لجهاز مستقبل مصر","link":"https://news.google.com/rss/articles/CBMi7wVBVV95cUxOZGp0ZmtrUzMtWWIzUHNqcVdFUjl6WWFIRzZwRVZ4Y2ZUMnpYUUZsWGY0b1ZhTVJuSEI5SHR4VUdMSHlwOFhZbU9Kc082ZHNhUFFQLXA2OERoaEVtYmM1NndIUGxURTN1d0ZCRWRzcUplcmJRTTZmallhdzFHWnV6dEpkYVN5QXBieV8wMlJBMHY2eERmdXk3SjB2RDdvanl4aG5LVngwenBId2lwM1BXLVROc081XzNZeFFlcDRYc050YWQxVE8yVHNYcllEa1hYZ1UzU2hMN1JRWktKR3ZGUDN1aTY4MnVtcVJtRjdFVEJ6elFQUExFQTEzcGR3TEs2TnFzSXh2Q3Fxa1ljVlJTNnVpRDVxVjV2azFsSUN6STlJVUhjSzA5Yk42anZCQ3lvdHZQcURiOUFWTUk2cHh2UW0yVWJvVmV1WnI1YmV3ZTJXbzlmR3lxUDdTNG5LMjQ0VzNXSUl3OHZhN1lkTFl0M0NVRzR3YnlHcGZPYUc3Z1ZHS0RNWEcybGt5OGxhbFloRWhaZzNsU3NSTmlwRmtmQWZDQzdjVjhzN19ja3huQkhYMk9DN0dMaG43b1lmWnV2YVA2d3hnOXE4U0Vabkxab2hHVXdEbVlEQnU2dUNwNWVSaTRGSmN6RjZyN1pydG1ld1ZTZGQ3Y0Ntb0wzcTU1Ul9xMEl2NzR0TnFkRVRzVnIzOFgtYkEzQU5SNG5CbklVTG1hcWVYZkd1NkZsb2lXaUx3ZG92OG9ZTjNFNTFSWlNyTUxGSmp0R1piNGN6OXk2MnJhOC13VFpyNGt6bVlRMmR5XzZfSVVFTnNtZ3RZTDJIdWJHanZ6aXhjekRuUU9FcjQ4TUkwR0RCUVZQRllRSGhvSnVGa3k5LXNVQ3pudHNVcEQzaF9pS0duc0xIX0x1WjR3TDJtZzVhdjZHLS02TTVDNnFPQ3BlT2JuR2JTenhmUm41cE9NRjBwai1adkF5Z01RMHBodVVkUEtUVmpr0gH0BUFVX3lxTE1UYWRLMThWNTItejFMb21wck9JWWJXRnV2Sk5La2NoQWhvNjdIZU9ZekhYRnRlS1FOVXlVNUxnNGZSRUNENlFsRGtyZnNZVW9nT3cyQzJtVUFEM1hxNk9qRzNJYUtmVVk3aHB2T19lYUFaVFVEWldzRXJPdHpLR2JQeXZkb2dtWVVUejVvRnBsTmlmenVMdnZ4RHZpdWZSejlrUmZqeFRDbHVFVDRKZTFEaUc5ekk5VlFHSEROdnhYdHJXMXd2YVJ1YVBhZVFWWUtmZkJJZ3ZvYzgzUTBKaXM1eEpja2RLTFJOZHlLMmEtT1R6aWZvdjg2aGxFQWVTNDVBd2ZCTndJWVQ5NDN6Tjg5NG1tLXNxU2doS3dMdnBEcDkyTGJ1bS03STZGUUtZRUlvMTIxQ2daM1M5YkYydGpIR1V2ZTJ6c0dhWk1ybjR4bkxVTWNIVnVOYzFfWUI5bTFTVFJaVVczRmRvRW9BdlFuUTEtYkQydDZXQ0Y5SzMyR2FYRjY2c2stRWRvR1JxVC1semluaVpFNWdXT2VSb1NEeWlPaWtPN1U3RVJYcnVjQ0tNV1RydXVMbHNhSmR4azFRSk90cmw1bzJGUkRKZEtGOEJfcHBEWWpDcWdGOW01aVBfbUdCSUVNbFlvYWZITFNQUHhUTy1qRnNBdkEtenhkN0FBaDJpZ3UwVEF1YnZuZXJhR2RwcW92ckRDTjVfS3lWSEhlMTVaU1VxRmtNY01OTTZaMkxFdGVEWHFhVHE0OFdSMmNhVUZIQTVJQTJ1Smlub0tHTVlsY1liYnJ2U3lPcXNDendoekpjWUUyVmFXMjdzYmxjTDdvcFo2SDkyMElHTEp6QWdaYV9uS2l6VWdTdDJBTWRqbnV0cXptYmhTQmpvNG1vSS1SRWNyS1g0N3dDczFnRldfOU4wQnhOWlltOERFeWxTNFNvNlhpbWg3ZGJMRmhIQ3Z0UmlZdE5RY1ctZjYzX0I5bmh0bTkxYzhBcVJIRg?oc=5","source":"Masrawy","publishedAt":"2026-12-14 10:00","category":"disclosure","tickers":["OBRI"]}]}</script>
   <script id="egx-backtest-data" type="application/json">{"generatedAt":"2026-12-31T15:55:23.971Z","engine":"src/core.js (EGXCore.analyzeStock + calcThndrFee + TP1/BE/TP2)","universeCount":90,"totalQueried":100,"startDate":"2024-11-10","endDate":"2026-12-30","tradingDaysTested":521,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"egx30ProxyCalibration":{"proxy2025Pct":50,"published2025Note":"~+40% (EGX30 closed 41,829 on Dec 31, 2025)","proxy2026Pct":31.3,"published2026Note":"+22.4% YTD to 51,197 (Dec 31, 2026)"},"bestProfile":"short_regime","bestEquityCurve":[{"date":"2024-11-10","value":100},{"date":"2024-11-24","value":95.67},{"date":"2024-12-08","value":99.54},{"date":"2024-12-22","value":97.58},{"date":"2025-01-06","value":99.98},{"date":"2025-01-21","value":96.81},{"date":"2025-02-04","value":100.74},{"date":"2025-02-18","value":98.89},{"date":"2025-03-04","value":100.49},{"date":"2025-03-18","value":102.9},{"date":"2025-04-07","value":97.49},{"date":"2025-04-23","value":102.7},{"date":"2025-05-11","value":99.94},{"date":"2025-05-25","value":97.5},{"date":"2025-06-11","value":97.08},{"date":"2025-06-25","value":94.98},{"date":"2025-07-14","value":96.02},{"date":"2025-07-29","value":96.97},{"date":"2025-08-12","value":96.11},{"date":"2025-08-26","value":95.69},{"date":"2025-09-10","value":92.65},{"date":"2025-09-24","value":89.52},{"date":"2025-10-08","value":93.09},{"date":"2025-10-23","value":103.68},{"date":"2025-11-06","value":103.84},{"date":"2025-11-20","value":105.31},{"date":"2025-12-04","value":103.18},{"date":"2025-12-18","value":101.73},{"date":"2026-01-04","value":103.76},{"date":"2026-01-19","value":100.89},{"date":"2026-02-03","value":104.19},{"date":"2026-02-17","value":103.25},{"date":"2026-03-03","value":90.54},{"date":"2026-03-17","value":85.72},{"date":"2026-04-05","value":85.44},{"date":"2026-04-21","value":92.86},{"date":"2026-05-05","value":100.76},{"date":"2026-05-20","value":101.19},{"date":"2026-06-09","value":101.83},{"date":"2026-06-24","value":97.69},{"date":"2026-07-09","value":104.51},{"date":"2026-07-26","value":105.94},{"date":"2026-08-09","value":105.89},{"date":"2026-08-23","value":101.81},{"date":"2026-09-07","value":107.71},{"date":"2026-09-21","value":98.04},{"date":"2026-10-05","value":89.22},{"date":"2026-10-20","value":80.32},{"date":"2026-11-03","value":72.99},{"date":"2026-11-18","value":72.99},{"date":"2026-12-02","value":74},{"date":"2026-12-16","value":73.16},{"date":"2026-12-30","value":73.9}],"noRegimeCurve":[{"date":"2024-11-10","value":100},{"date":"2024-11-24","value":95.67},{"date":"2024-12-08","value":99.54},{"date":"2024-12-22","value":97.58},{"date":"2025-01-06","value":100.33},{"date":"2025-01-21","value":99.29},{"date":"2025-02-04","value":100.48},{"date":"2025-02-18","value":100.83},{"date":"2025-03-04","value":105.7},{"date":"2025-03-18","value":107.16},{"date":"2025-04-07","value":103.67},{"date":"2025-04-23","value":108.83},{"date":"2025-05-11","value":105.54},{"date":"2025-05-25","value":100.5},{"date":"2025-06-11","value":99.51},{"date":"2025-06-25","value":98.13},{"date":"2025-07-14","value":99.2},{"date":"2025-07-29","value":100.19},{"date":"2025-08-12","value":99.29},{"date":"2025-08-26","value":98.86},{"date":"2025-09-10","value":95.72},{"date":"2025-09-24","value":92.48},{"date":"2025-10-08","value":96.17},{"date":"2025-10-23","value":107.12},{"date":"2025-11-06","value":107.3},{"date":"2025-11-20","value":108.82},{"date":"2025-12-04","value":106.63},{"date":"2025-12-18","value":105.14},{"date":"2026-01-04","value":107.22},{"date":"2026-01-19","value":104.26},{"date":"2026-02-03","value":107.67},{"date":"2026-02-17","value":106.7},{"date":"2026-03-03","value":93.56},{"date":"2026-03-17","value":88.58},{"date":"2026-04-05","value":88.3},{"date":"2026-04-21","value":95.97},{"date":"2026-05-05","value":104.13},{"date":"2026-05-20","value":104.57},{"date":"2026-06-09","value":105.22},{"date":"2026-06-24","value":100.94},{"date":"2026-07-09","value":108},{"date":"2026-07-26","value":109.48},{"date":"2026-08-09","value":109.43},{"date":"2026-08-23","value":105.23},{"date":"2026-09-07","value":111.33},{"date":"2026-09-21","value":101.33},{"date":"2026-10-05","value":92.22},{"date":"2026-10-20","value":82.76},{"date":"2026-11-03","value":73.59},{"date":"2026-11-18","value":73.59},{"date":"2026-12-02","value":74.02},{"date":"2026-12-16","value":69.44},{"date":"2026-12-30","value":71.12}],"bestBenchmarkCurve":[{"date":"2024-11-10","value":100},{"date":"2024-11-24","value":96.41},{"date":"2024-12-08","value":100.01},{"date":"2024-12-22","value":98.03},{"date":"2025-01-06","value":96.93},{"date":"2025-01-21","value":95.83},{"date":"2025-02-04","value":95.66},{"date":"2025-02-18","value":98.33},{"date":"2025-03-04","value":98.7},{"date":"2025-03-18","value":101.51},{"date":"2025-04-07","value":97.62},{"date":"2025-04-23","value":102.92},{"date":"2025-05-11","value":103.04},{"date":"2025-05-25","value":105.21},{"date":"2025-06-11","value":108.59},{"date":"2025-06-25","value":109.43},{"date":"2025-07-14","value":112.07},{"date":"2025-07-29","value":114.46},{"date":"2025-08-12","value":121.63},{"date":"2025-08-26","value":119.42},{"date":"2025-09-10","value":116.68},{"date":"2025-09-24","value":120.77},{"date":"2025-10-08","value":126.48},{"date":"2025-10-23","value":128.68},{"date":"2025-11-06","value":136.06},{"date":"2025-11-20","value":138.61},{"date":"2025-12-04","value":144.25},{"date":"2025-12-18","value":139.99},{"date":"2026-01-04","value":140.49},{"date":"2026-01-19","value":155.22},{"date":"2026-02-03","value":168.58},{"date":"2026-02-17","value":179.3},{"date":"2026-03-03","value":162.79},{"date":"2026-03-17","value":161.72},{"date":"2026-04-05","value":166.15},{"date":"2026-04-21","value":184.37},{"date":"2026-05-05","value":187.92},{"date":"2026-05-20","value":186.35},{"date":"2026-06-09","value":187.98},{"date":"2026-06-24","value":185.21},{"date":"2026-07-09","value":188.6},{"date":"2026-07-26","value":192.83},{"date":"2026-08-09","value":197.19},{"date":"2026-08-23","value":199.68},{"date":"2026-09-07","value":203.88},{"date":"2026-09-21","value":198.75},{"date":"2026-10-05","value":194.1},{"date":"2026-10-20","value":189.01},{"date":"2026-11-03","value":180.13},{"date":"2026-11-18","value":188.98},{"date":"2026-12-02","value":187.92},{"date":"2026-12-16","value":181.06},{"date":"2026-12-30","value":188.75}],"ewBenchmarkCurve":[{"date":"2024-11-10","value":100},{"date":"2024-11-24","value":97.85},{"date":"2024-12-08","value":102.27},{"date":"2024-12-22","value":99.99},{"date":"2025-01-06","value":99.79},{"date":"2025-01-21","value":101.9},{"date":"2025-02-04","value":102.2},{"date":"2025-02-18","value":103.95},{"date":"2025-03-04","value":105.99},{"date":"2025-03-18","value":110.73},{"date":"2025-04-07","value":108.01},{"date":"2025-04-23","value":115.03},{"date":"2025-05-11","value":117.34},{"date":"2025-05-25","value":118.78},{"date":"2025-06-11","value":124.53},{"date":"2025-06-25","value":123.24},{"date":"2025-07-14","value":127.78},{"date":"2025-07-29","value":127.97},{"date":"2025-08-12","value":132.31},{"date":"2025-08-26","value":132.57},{"date":"2025-09-10","value":133.8},{"date":"2025-09-24","value":132.13},{"date":"2025-10-08","value":140.49},{"date":"2025-10-23","value":149.1},{"date":"2025-11-06","value":150.34},{"date":"2025-11-20","value":152.9},{"date":"2025-12-04","value":154.83},{"date":"2025-12-18","value":160.29},{"date":"2026-01-04","value":164.9},{"date":"2026-01-19","value":162.09},{"date":"2026-02-03","value":168.17},{"date":"2026-02-17","value":173.43},{"date":"2026-03-03","value":161.69},{"date":"2026-03-17","value":166.74},{"date":"2026-04-05","value":169.72},{"date":"2026-04-21","value":182},{"date":"2026-05-05","value":191.14},{"date":"2026-05-20","value":193.2},{"date":"2026-06-09","value":204.81},{"date":"2026-06-24","value":203.86},{"date":"2026-07-09","value":211.77},{"date":"2026-07-26","value":225.17},{"date":"2026-08-09","value":235.41},{"date":"2026-08-23","value":244.83},{"date":"2026-09-07","value":256.01},{"date":"2026-09-21","value":244.12},{"date":"2026-10-05","value":235.81},{"date":"2026-10-20","value":215.64},{"date":"2026-11-03","value":202.14},{"date":"2026-11-18","value":213.53},{"date":"2026-12-02","value":214.4},{"date":"2026-12-16","value":197.07},{"date":"2026-12-30","value":207.42}],"regimeComparison":{"withoutFilter":{"key":"core_no_regime","labelAr":"core.js بدون فلتر السوق","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":false,"totalReturnPct":-28.88,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-117.63,"alphaPct":-117.63,"maxDrawdownPct":-38.25,"winRatePct":36.3,"profitFactor":0.82,"totalTrades":146,"cashDaysPct":3.1},"withFilter":{"key":"core_with_regime","labelAr":"core.js مع إيقاف الشراء في السوق الهابط","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-26.1,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-114.85,"alphaPct":-114.85,"maxDrawdownPct":-33.31,"winRatePct":36.3,"profitFactor":0.84,"totalTrades":146,"cashDaysPct":3.1}},"gateSensitivity":[{"key":"s65_rr08","labelAr":"تقييم ≥65 | R:R ≥0.8","minScore":65,"minRR":0.8,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-7.47,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-96.22,"alphaPct":-96.22,"maxDrawdownPct":-39.94,"winRatePct":48.2,"profitFactor":0.98,"totalTrades":164,"cashDaysPct":2.1},{"key":"s65_rr10","labelAr":"تقييم ≥65 | R:R ≥1.0","minScore":65,"minRR":1,"minLiqM":10,"pauseInBear":true,"totalReturnPct":81.39,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-7.36,"alphaPct":-7.36,"maxDrawdownPct":-26.47,"winRatePct":58.5,"profitFactor":1.57,"totalTrades":147,"cashDaysPct":1},{"key":"s65_rr13","labelAr":"تقييم ≥65 | R:R ≥1.3","minScore":65,"minRR":1.3,"minLiqM":10,"pauseInBear":true,"totalReturnPct":32.01,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-56.74,"alphaPct":-56.74,"maxDrawdownPct":-26.63,"winRatePct":46.4,"profitFactor":1.21,"totalTrades":140,"cashDaysPct":1.3},{"key":"s65_rr15","labelAr":"تقييم ≥65 | R:R ≥1.5 (الحالي)","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-26.1,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-114.85,"alphaPct":-114.85,"maxDrawdownPct":-33.31,"winRatePct":36.3,"profitFactor":0.84,"totalTrades":146,"cashDaysPct":3.1},{"key":"s65_rr18","labelAr":"تقييم ≥65 | R:R ≥1.8","minScore":65,"minRR":1.8,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-13.14,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-101.89,"alphaPct":-101.89,"maxDrawdownPct":-32.56,"winRatePct":39.4,"profitFactor":0.94,"totalTrades":109,"cashDaysPct":10.2},{"key":"s55_rr10","labelAr":"تقييم ≥55 | R:R ≥1.0","minScore":55,"minRR":1,"minLiqM":10,"pauseInBear":true,"totalReturnPct":88.21,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-0.54,"alphaPct":-0.54,"maxDrawdownPct":-24.67,"winRatePct":59.2,"profitFactor":1.62,"totalTrades":147,"cashDaysPct":1},{"key":"s70_rr15","labelAr":"تقييم ≥70 | R:R ≥1.5","minScore":70,"minRR":1.5,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-12.51,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-101.26,"alphaPct":-101.26,"maxDrawdownPct":-31.88,"winRatePct":38.7,"profitFactor":0.93,"totalTrades":137,"cashDaysPct":4.2}],"profiles":[{"key":"core_with_regime","labelAr":"core.js مع إيقاف الشراء في السوق الهابط","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-26.1,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-114.85,"alphaPct":-114.85,"maxDrawdownPct":-33.31,"winRatePct":36.3,"profitFactor":0.84,"totalTrades":146,"cashDaysPct":3.1},{"key":"core_no_regime","labelAr":"core.js بدون فلتر السوق","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":false,"totalReturnPct":-28.88,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-117.63,"alphaPct":-117.63,"maxDrawdownPct":-38.25,"winRatePct":36.3,"profitFactor":0.82,"totalTrades":146,"cashDaysPct":3.1},{"key":"short_regime","labelAr":"قصير الأجل (مع فلتر السوق)","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-5.02,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-93.77,"alphaPct":-93.77,"maxDrawdownPct":-35.03,"winRatePct":38,"profitFactor":0.98,"totalTrades":166,"cashDaysPct":4},{"key":"long_regime","labelAr":"طويل الأجل (مع فلتر السوق)","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-23.58,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-112.33,"alphaPct":-112.33,"maxDrawdownPct":-32.25,"winRatePct":41,"profitFactor":0.81,"totalTrades":83,"cashDaysPct":10}],"highCorrPairs":{"ABUK:MFPC":0.72,"AMER:DAPH":0.66,"AMER:ISMA":0.62,"ARAB:GDWA":0.63,"ARCC:CNFN":0.61,"ARCC:GDWA":0.62,"ARCC:MCQE":0.79,"ARCC:OBRI":0.69,"ARCC:SCEM":0.63,"ARCC:SVCE":0.71,"ASCM:EGTS":0.61,"ASCM:ELSH":0.64,"ASCM:GDWA":0.69,"ASCM:IDRE":0.61,"ASCM:ISMQ":0.64,"ASCM:MOED":0.64,"ASCM:OBRI":0.63,"ASCM:TMGH":0.64,"ASPI:EHDR":0.63,"ASPI:ISMA":0.61,"ASPI:UNIP":0.63,"ATLC:EHDR":0.62,"ATLC:GDWA":0.66,"ATLC:IDRE":0.66,"ATLC:ISMQ":0.61,"ATLC:OBRI":0.64,"ATLC:SVCE":0.72,"ATLC:UNIP":0.64,"ATQA:ISMQ":0.62,"ATQA:SVCE":0.61,"BTFH:CNFN":0.67,"BTFH:EHDR":0.7,"BTFH:ELKA":0.65,"BTFH:ELSH":0.63,"BTFH:GDWA":0.73,"BTFH:HELI":0.62,"BTFH:IDRE":0.64,"BTFH:ISMQ":0.64,"BTFH:MASR":0.68,"BTFH:MCRO":0.64,"BTFH:MEPA":0.62,"BTFH:OBRI":0.65,"BTFH:UNIP":0.6,"CIEB:CNFN":0.69,"CIEB:EHDR":0.63,"CIEB:EXPA":0.61,"CIEB:GDWA":0.66,"CIEB:IDRE":0.64,"CIEB:MEPA":0.6,"CIEB:OBRI":0.67,"CIEB:UNIP":0.63,"CNFN:COSG":0.64,"CNFN:DSCW":0.64,"CNFN:EGTS":0.65,"CNFN:EHDR":0.63,"CNFN:ELEC":0.65,"CNFN:GDWA":0.75,"CNFN:IDRE":0.65,"CNFN:ISMA":0.6,"CNFN:ISMQ":0.66,"CNFN:MASR":0.63,"CNFN:OBRI":0.7,"CNFN:UNIP":0.68,"COSG:GDWA":0.67,"COSG:MEPA":0.61,"COSG:OBRI":0.62,"COSG:ZEOT":0.72,"DAPH:EGTS":0.6,"DAPH:EHDR":0.63,"DAPH:ELSH":0.62,"DAPH:GDWA":0.7,"DAPH:HELI":0.6,"DAPH:IDRE":0.61,"DAPH:ISMQ":0.61,"DAPH:OBRI":0.61,"DAPH:UNIP":0.62,"DSCW:EGCH":0.62,"DSCW:EGTS":0.62,"DSCW:EHDR":0.6,"DSCW:ELEC":0.62,"DSCW:GDWA":0.62,"DSCW:ISMA":0.6,"DSCW:OCDI":0.62,"DSCW:UNIP":0.63,"EGAL:EHDR":0.67,"EGAL:ISMA":0.63,"EGAL:SVCE":0.63,"EGCH:GDWA":0.64,"EGTS:EHDR":0.67,"EGTS:EXPA":0.62,"EGTS:GDWA":0.64,"EGTS:ISMA":0.71,"EGTS:ISMQ":0.65,"EGTS:OBRI":0.64,"EGTS:ORHD":0.61,"EGTS:UNIP":0.64,"EHDR:ELEC":0.66,"EHDR:ELKA":0.69,"EHDR:ENGC":0.62,"EHDR:GDWA":0.7,"EHDR:HELI":0.63,"EHDR:IDRE":0.67,"EHDR:ISMA":0.72,"EHDR:ISMQ":0.7,"EHDR:MCRO":0.65,"EHDR:MEPA":0.66,"EHDR:MOED":0.61,"EHDR:OBRI":0.73,"EHDR:PRCL":0.64,"EHDR:SVCE":0.62,"EHDR:UNIP":0.71,"ELEC:ELKA":0.63,"ELEC:GDWA":0.71,"ELEC:MOED":0.62,"ELEC:OBRI":0.61,"ELKA:GDWA":0.73,"ELKA:HELI":0.62,"ELKA:MASR":0.65,"ELKA:OBRI":0.64,"ELKA:PRCL":0.6,"ELKA:PRDC":0.65,"ELKA:UEGC":0.61,"ELKA:UNIP":0.6,"ELSH:GDWA":0.72,"ELSH:IDRE":0.63,"ELSH:ISMA":0.6,"ELSH:ISMQ":0.62,"ELSH:MOED":0.62,"ELSH:OBRI":0.66,"ENGC:IDRE":0.63,"ENGC:OBRI":0.6,"ETRS:ZEOT":0.61,"FWRY:RAYA":0.61,"GDWA:HELI":0.68,"GDWA:IDRE":0.73,"GDWA:ISMA":0.66,"GDWA:ISMQ":0.69,"GDWA:MASR":0.71,"GDWA:MCQE":0.61,"GDWA:MCRO":0.66,"GDWA:MEPA":0.67,"GDWA:MOED":0.76,"GDWA:MTIE":0.61,"GDWA:OBRI":0.79,"GDWA:ORHD":0.62,"GDWA:PRCL":0.61,"GDWA:UNIP":0.74,"GDWA:ZEOT":0.63,"HELI:MCRO":0.61,"HELI:UNIP":0.6,"HELI:ZMID":0.66,"IDRE:ISMA":0.62,"IDRE:ISMQ":0.71,"IDRE:MEPA":0.71,"IDRE:MOED":0.67,"IDRE:OBRI":0.73,"IDRE:UNIP":0.76,"ISMA:ISMQ":0.68,"ISMA:MOED":0.62,"ISMA:MPRC":0.6,"ISMA:OBRI":0.72,"ISMA:PRCL":0.61,"ISMA:UNIP":0.61,"ISMA:ZEOT":0.6,"ISMQ:MCQE":0.61,"ISMQ:MCRO":0.6,"ISMQ:MEPA":0.6,"ISMQ:MOED":0.66,"ISMQ:MPRC":0.61,"ISMQ:OBRI":0.76,"ISMQ:PRCL":0.64,"ISMQ:SVCE":0.67,"ISMQ:UNIP":0.7,"ISMQ:ZEOT":0.61,"ISPH:PHAR":0.65,"ISPH:RMDA":0.73,"MASR:MCRO":0.66,"MASR:MEPA":0.64,"MASR:OBRI":0.62,"MASR:UNIP":0.61,"MBSC:MCQE":0.66,"MCQE:OBRI":0.69,"MCQE:SVCE":0.66,"MCRO:MEPA":0.71,"MCRO:MOED":0.62,"MCRO:MPCI":0.64,"MCRO:RMDA":0.61,"MCRO:SIPC":0.6,"MCRO:UNIP":0.63,"MEPA:MOED":0.65,"MEPA:OBRI":0.66,"MEPA:SIPC":0.64,"MEPA:UNIP":0.73,"MOED:OBRI":0.72,"MPCI:NIPH":0.69,"OBRI:PRCL":0.62,"OBRI:SCEM":0.61,"OBRI:UNIP":0.7,"OBRI:ZEOT":0.61,"PHAR:RMDA":0.72,"PRCL:SWDY":0.65,"UEGC:UNIP":0.64},"limitation":"ينفّذ كود src/core.js الحقيقي (TP1 بيع 50% + نقل الوقف للتعادل + TP2 + عمولات Thndr + انزلاق 0.25% + فلتر سيولة تاريخي). تبقى محدوديتان: (1) لا توجد قوائم مالية ربع سنوية تاريخية مجانية للبورصة المصرية لذا يعمل الاختبار فنياً (wFund=0)، (2) انحياز البقاء (Survivorship Bias) لعدم توفر الأسهم المشطوبة على Yahoo، و(3) EGX30 Proxy مبني بأوزان المؤشر الحالية (31 سهم) لأن Yahoo يوفر يوم واحد فقط لـ ^CASE30."}</script>
+  <script id="egx-holidays-data" type="application/json">{"version":"2027","validThrough":"2027-12-31","warnDaysBeforeExpiry":45,"note":"Single shared EGX official holiday calendar used by EGX Phoenix Web App, Python scripts, and Cloudflare Worker.","holidays":{"2027-01-01":"رأس السنة / عطلة البنوك","2027-01-07":"عيد الميلاد المجيد","2027-01-25":"عيد الشرطة وثورة 25 يناير","2027-01-28":"إجازة محتملة (ترحيل 25 يناير)","2027-03-09":"عيد الفطر المبارك (تقديري)","2027-03-10":"عيد الفطر المبارك","2027-03-11":"عيد الفطر المبارك","2027-04-25":"عيد تحرير سيناء","2027-05-03":"شم النسيم","2027-05-16":"عيد الأضحى المبارك (تقديري)","2027-05-17":"عيد الأضحى المبارك","2027-05-18":"عيد الأضحى المبارك","2027-05-19":"عيد الأضحى المبارك","2027-06-06":"رأس السنة الهجرية (تقديري)","2027-06-07":"رأس السنة الهجرية (تقديري)","2027-06-30":"ثورة 30 يونيو","2027-07-01":"إجازة محتملة (ترحيل 30 يونيو)","2027-08-15":"المولد النبوي الشريف (تقديري)","2027-10-06":"عيد القوات المسلحة (6 أكتوبر)","2027-10-07":"إجازة محتملة (ترحيل 6 أكتوبر)"}}</script>
   <script>/* EGX Smart Analyzer — Pure Core Logic (zero DOM, shared by browser UI & Node unit tests) */
 (function (root, factory) {
   const api = factory();
@@ -1706,14 +1710,69 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
     return false;
   }
 
-  // Official Egypt/EGX holidays matching scripts/egx_metadata.py
-  const EGX_HOLIDAYS = new Set([
-    "2027-01-01", "2027-01-07", "2027-01-25", "2027-01-28",
-    "2027-03-09", "2027-03-10", "2027-03-11", "2027-04-25",
-    "2027-05-03", "2027-05-16", "2027-05-17", "2027-05-18",
-    "2027-05-19", "2027-06-06", "2027-06-07", "2027-06-30",
-    "2027-07-01", "2027-08-15", "2027-10-06", "2027-10-07",
-  ]);
+  // Shared Egypt/EGX holidays — populated from data/egx_holidays.json via setHolidayCalendar()
+  let holidayMeta = {
+    validThrough: "2027-12-31",
+    warnDaysBeforeExpiry: 45,
+    holidays: {
+      "2027-01-01": "رأس السنة / عطلة البنوك",
+      "2027-01-07": "عيد الميلاد المجيد",
+      "2027-01-25": "عيد الشرطة وثورة 25 يناير",
+      "2027-01-28": "إجازة محتملة (ترحيل 25 يناير)",
+      "2027-03-09": "عيد الفطر المبارك (تقديري)",
+      "2027-03-10": "عيد الفطر المبارك",
+      "2027-03-11": "عيد الفطر المبارك",
+      "2027-04-25": "عيد تحرير سيناء",
+      "2027-05-03": "شم النسيم",
+      "2027-05-16": "عيد الأضحى المبارك (تقديري)",
+      "2027-05-17": "عيد الأضحى المبارك",
+      "2027-05-18": "عيد الأضحى المبارك",
+      "2027-05-19": "عيد الأضحى المبارك",
+      "2027-06-06": "رأس السنة الهجرية (تقديري)",
+      "2027-06-07": "رأس السنة الهجرية (تقديري)",
+      "2027-06-30": "ثورة 30 يونيو",
+      "2027-07-01": "إجازة محتملة (ترحيل 30 يونيو)",
+      "2027-08-15": "المولد النبوي الشريف (تقديري)",
+      "2027-10-06": "عيد القوات المسلحة (6 أكتوبر)",
+      "2027-10-07": "إجازة محتملة (ترحيل 6 أكتوبر)",
+    },
+  };
+  const EGX_HOLIDAYS = new Set(Object.keys(holidayMeta.holidays));
+
+  function setHolidayCalendar(cal) {
+    if (!cal || typeof cal !== "object" || !cal.holidays || typeof cal.holidays !== "object") return false;
+    holidayMeta = {
+      validThrough: String(cal.validThrough || holidayMeta.validThrough),
+      warnDaysBeforeExpiry: Number(cal.warnDaysBeforeExpiry || 45),
+      holidays: { ...cal.holidays },
+    };
+    EGX_HOLIDAYS.clear();
+    Object.keys(holidayMeta.holidays).forEach((d) => EGX_HOLIDAYS.add(d));
+    return true;
+  }
+
+  function getHolidayName(dateIso) {
+    return holidayMeta.holidays[dateIso] || null;
+  }
+
+  function getHolidayCalendarStatus(todayIso) {
+    const dates = Object.keys(holidayMeta.holidays).sort();
+    const lastHolidayDate = dates.length ? dates[dates.length - 1] : null;
+    const validThrough = holidayMeta.validThrough || lastHolidayDate;
+    const warnDays = Number(holidayMeta.warnDaysBeforeExpiry || 45);
+    if (!validThrough || !todayIso) {
+      return { validThrough, lastHolidayDate, daysRemaining: null, warnDaysBeforeExpiry: warnDays, expiringSoon: false, expired: false };
+    }
+    const daysRemaining = Math.round((Date.parse(`${validThrough}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86400000);
+    return {
+      validThrough,
+      lastHolidayDate,
+      daysRemaining,
+      warnDaysBeforeExpiry: warnDays,
+      expired: daysRemaining < 0,
+      expiringSoon: daysRemaining >= 0 && daysRemaining <= warnDays,
+    };
+  }
 
   function isEgxTradingDay(dateIso) {
     const dt = new Date(dateIso + "T12:00:00Z");
@@ -2951,7 +3010,22 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
   }
 
   // Item 6: Custom user-defined alert evaluator (price, N-day breakout, unusual volume)
-  function evaluateCustomAlert(alert, stock, bars) {
+  // Fix #5: Include ALL N completed sessions strictly prior to refDateIso (never drop yesterday's completed bar!)
+  function computeCompletedBreakoutHigh(bars, lookback, refDateIso) {
+    const n = Math.max(5, Math.min(120, Math.round(Number(lookback) || 20)));
+    const clean = (Array.isArray(bars) ? bars : [])
+      .filter((b) => Array.isArray(b) && typeof b[0] === "string" && Number(b[2]) > 0)
+      .sort((a, b) => a[0].localeCompare(b[0]));
+    const completed = refDateIso ? clean.filter((b) => b[0] < refDateIso) : clean;
+    if (completed.length < n) {
+      return { available: false, high: null, sessionsUsed: completed.length, required: n, lastCompletedDate: completed.length ? completed[completed.length - 1][0] : null };
+    }
+    const win = completed.slice(-n);
+    const high = Math.max(...win.map((b) => Number(b[2])));
+    return { available: true, high, sessionsUsed: win.length, required: n, lastCompletedDate: win[win.length - 1][0] };
+  }
+
+  function evaluateCustomAlert(alert, stock, bars, refDateIso) {
     if (!alert || !stock || !(stock.close > 0)) {
       return { triggered: false, available: false, currentValue: null, targetValue: null, detailAr: "بيانات السهم غير متاحة", detailEn: "Stock data unavailable" };
     }
@@ -2968,19 +3042,27 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
       return { triggered: trig, available: ok, currentValue: px, targetValue: ok ? thr : null, detailAr: ok ? `السعر ${px.toFixed(2)} ${trig ? "≤" : ">"} ${thr.toFixed(2)}` : "حد غير صالح", detailEn: ok ? `Price ${px.toFixed(2)} ${trig ? "<=" : ">"} ${thr.toFixed(2)}` : "Invalid target" };
     }
     if (alert.type === "breakout") {
-      const lookback = Math.max(5, Math.min(120, Math.round(thr || 20)));
-      const clean = Array.isArray(bars) ? bars.filter((b) => b && Number(b[2]) > 0) : [];
-      if (clean.length >= Math.min(lookback, 10) + 1) {
-        const win = clean.slice(-(lookback + 1), -1);
-        const hi = Math.max(...win.map((b) => Number(b[2])));
-        const trig = px >= hi;
-        return { triggered: trig, available: true, currentValue: px, targetValue: hi, detailAr: `السعر ${px.toFixed(2)} مقابل قمة ${win.length} جلسة (${hi.toFixed(2)})`, detailEn: `Price ${px.toFixed(2)} vs ${win.length}d high (${hi.toFixed(2)})` };
+      const brk = computeCompletedBreakoutHigh(bars, thr || 20, refDateIso || null);
+      if (brk.available) {
+        const trig = px >= brk.high;
+        return {
+          triggered: trig,
+          available: true,
+          currentValue: px,
+          targetValue: brk.high,
+          lastCompletedDate: brk.lastCompletedDate,
+          detailAr: `السعر ${px.toFixed(2)} مقابل قمة ${brk.sessionsUsed} جلسة مكتملة (${brk.high.toFixed(2)} حتى ${brk.lastCompletedDate})`,
+          detailEn: `Price ${px.toFixed(2)} vs ${brk.sessionsUsed} completed sessions high (${brk.high.toFixed(2)} thru ${brk.lastCompletedDate})`,
+        };
       }
-      if (stock.pivotR1 && stock.pivotR1 > 0) {
-        const trig = px >= stock.pivotR1;
-        return { triggered: trig, available: true, currentValue: px, targetValue: stock.pivotR1, detailAr: `السعر ${px.toFixed(2)} مقابل مقاومة R1 (${stock.pivotR1.toFixed(2)})`, detailEn: `Price ${px.toFixed(2)} vs R1 (${stock.pivotR1.toFixed(2)})` };
-      }
-      return { triggered: false, available: false, currentValue: px, targetValue: null, detailAr: "تاريخ السهم غير متاح", detailEn: "History unavailable" };
+      return {
+        triggered: false,
+        available: false,
+        currentValue: px,
+        targetValue: null,
+        detailAr: `تاريخ غير كافٍ (${brk.sessionsUsed}/${brk.required} جلسة مكتملة)`,
+        detailEn: `Insufficient history (${brk.sessionsUsed}/${brk.required} completed sessions)`,
+      };
     }
     if (alert.type === "volume_spike") {
       const mult = Number.isFinite(thr) && thr > 0 ? thr : 2.0;
@@ -3102,11 +3184,12 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
 
   return {
     sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, DEFAULT_BUY_GATE, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS, EGX_HOLIDAYS,
+    setHolidayCalendar, getHolidayName, getHolidayCalendarStatus,
     clamp, normAr, getNormalizedSectorKey, calcThndrFee, getRegimeInfo, isBearMarket, scoreRange,
     isEgxTradingDay, countTradingDaysBetween, addTradingDays, getTradeStatus,
     detectAnomalies, analyzeStock, selectTop5, layoutLadderMarkers, computePortfolioItem,
     analyzePortfolioRisk, computeOpenPortfolioRisk, computeJournalAnalytics,
-    computeBenchmarkComparison, evaluateCustomAlert, getPortfolioEventsAndMorningSummary,
+    computeBenchmarkComparison, computeCompletedBreakoutHigh, evaluateCustomAlert, getPortfolioEventsAndMorningSummary,
     computeMarketMood, computeMoneyFlow, computeSessionStats,
   };
 });
@@ -3340,6 +3423,212 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
   const savedNews = loadRaw(LS.news, null);
   if (savedNews && Array.isArray(savedNews.items) && savedNews.items.length > 0 && String(savedNews.generatedAt || "") >= String(newsData.generatedAt || "")) newsData = savedNews;
   let backtestData = readEmbedded("egx-backtest-data", { profiles: [], highCorrPairs: {} });
+  const embeddedHolidays = readEmbedded("egx-holidays-data", null);
+  if (embeddedHolidays && embeddedHolidays.holidays) C.setHolidayCalendar(embeddedHolidays);
+  fetchJsonRel("data/egx_holidays.json").then((cal) => {
+    if (cal && cal.holidays && C.setHolidayCalendar(cal) && state.tab === "journal") renderPortfolio();
+  });
+
+  // Auto-sync state for Private Cloudflare Worker (Option A — Fix #1)
+  let workerSyncMeta = loadRaw(LS.workerSyncMeta, { lastSyncedAt: null, lastSyncedHash: null, lastError: null, pendingSince: null });
+  let workerSyncInFlight = false;
+  let workerResyncQueued = false;
+  let workerDebounceTimer = null;
+  let workerRetryTimer = null;
+  let workerRetryAttempt = 0;
+
+  function getWorkerConfig() {
+    const url = (localStorage.getItem(LS.workerUrl) || "").trim().replace(/\/+$/, "");
+    const token = (localStorage.getItem(LS.workerToken) || "").trim();
+    return { url, token, configured: Boolean(url && token) };
+  }
+
+  function buildWorkerPayload() {
+    const tIso = todayIso();
+    const map = (lastResult && lastResult.allMap) || {};
+    const openPos = journal
+      .map((it) => ({ it, c: C.computePortfolioItem(it, map[it.ticker]?.close ?? null, fees, tIso) }))
+      .filter((x) => x.c.status === "open")
+      .map(({ it, c }) => ({
+        id: it.id,
+        ticker: it.ticker,
+        mode: it.mode,
+        date: it.date || tIso,
+        openedAt: it.openedAt || it.date || tIso,
+        levelsUpdatedAt: it.levelsUpdatedAt || it.openedAt || it.date || tIso,
+        avgEntry: Number(c.avgEntry.toFixed(3)),
+        remainShares: c.remainShares,
+        sl: it.sl || null,
+        tp1: it.tp1 || null,
+        tp2: it.tp2 || null,
+      }));
+    return {
+      alerts: customAlerts.map((a) => ({
+        id: a.id,
+        ticker: a.ticker,
+        type: a.type,
+        threshold: Number(a.threshold),
+        createdAt: a.createdAt || tIso,
+      })),
+      positions: openPos,
+      maxOpenRiskPct: Number(state.maxOpenRiskPct ?? 6),
+      capital: Number(state.capital ?? 100000),
+    };
+  }
+
+  function hashWorkerPayload(payload) {
+    return JSON.stringify(payload);
+  }
+
+  function fmtCairoShort(iso) {
+    if (!iso) return isAr() ? "غير متاح" : "N/A";
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Cairo",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hour12: false,
+      }).format(new Date(iso)).replace(",", "");
+    } catch { return String(iso).slice(0, 16); }
+  }
+
+  function renderSyncBanner() {
+    const tIso = todayIso();
+    const calSt = C.getHolidayCalendarStatus(tIso);
+    const bar = document.getElementById("journal-sync-bar");
+    const wStEl = document.getElementById("worker-sync-status");
+    const cfg = getWorkerConfig();
+    const parts = [];
+
+    if (calSt.expired) {
+      parts.push(`<div class="alert-item dn">🚨 <strong>${isAr() ? "انتهت قائمة إجازات البورصة!" : "EGX holiday calendar expired!"}</strong> ${isAr() ? `آخر تاريخ: ${calSt.validThrough} — حدّث data/egx_holidays.json حتى لا تُرسل تنبيهات في أيام الإجازات.` : `Ended ${calSt.validThrough}. Update data/egx_holidays.json.`}</div>`);
+    } else if (calSt.expiringSoon) {
+      parts.push(`<div class="alert-item warn">📅 <strong>${isAr() ? `قائمة إجازات البورصة تنتهي خلال ${calSt.daysRemaining} يوماً (${calSt.validThrough})` : `EGX holiday calendar expires in ${calSt.daysRemaining}d (${calSt.validThrough})`}</strong> — ${isAr() ? "حدّث ملف data/egx_holidays.json قريباً." : "Please update data/egx_holidays.json."}</div>`);
+    }
+
+    if (cfg.configured) {
+      const payload = buildWorkerPayload();
+      const curHash = hashWorkerPayload(payload);
+      const dirty = curHash !== workerSyncMeta.lastSyncedHash;
+      const lastTxt = workerSyncMeta.lastSyncedAt ? `<span class="font-mono ltr">${fmtCairoShort(workerSyncMeta.lastSyncedAt)}</span>` : (isAr() ? "لم تتم بعد" : "Never");
+
+      if (workerSyncInFlight) {
+        parts.push(`<div class="alert-item" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><span>🔄 ${isAr() ? "جاري مزامنة التغييرات تلقائياً مع Worker..." : "Auto-syncing changes to Worker..."}</span><span class="muted" style="font-size:11px">${isAr() ? "آخر مزامنة:" : "Last sync:"} ${lastTxt}</span></div>`);
+        if (wStEl) wStEl.textContent = isAr() ? "🔄 جاري المزامنة التلقائية..." : "🔄 Auto-syncing...";
+      } else if (dirty || workerSyncMeta.lastError) {
+        const errHint = workerSyncMeta.lastError ? ` (${workerSyncMeta.lastError})` : "";
+        parts.push(`<div class="alert-item dn" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><span>⚠️ <strong>${isAr() ? "توجد تغييرات لم تتزامن مع Worker!" : "Unsynced changes pending for Worker!"}</strong>${errHint} • ${isAr() ? "آخر مزامنة:" : "Last sync:"} ${lastTxt}</span><button type="button" id="btn-retry-sync-inline" class="btn-blue btn-sm">${isAr() ? "إعادة المزامنة الآن" : "Retry Sync"}</button></div>`);
+        if (wStEl) wStEl.textContent = isAr() ? `⚠️ توجد تغييرات لم تتزامن${errHint} — آخر مزامنة: ${workerSyncMeta.lastSyncedAt ? fmtCairoShort(workerSyncMeta.lastSyncedAt) : "لم تتم بعد"}` : `⚠️ Unsynced changes${errHint}`;
+      } else {
+        parts.push(`<div class="alert-item up" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><span>☁️ ${isAr() ? "التنبيهات والصفقات متزامنة تلقائياً مع Worker" : "Auto-synced with Worker"} • ${isAr() ? "آخر مزامنة:" : "Last sync:"} <strong>${lastTxt}</strong></span><span class="muted font-mono" style="font-size:11px">${payload.positions.length} ${isAr() ? "صفقة" : "pos"} • ${payload.alerts.length} ${isAr() ? "تنبيه" : "alerts"}</span></div>`);
+        if (wStEl && !wStEl.dataset.customMsg) wStEl.textContent = isAr() ? `✅ متزامن تلقائياً (${payload.alerts.length} تنبيه + ${payload.positions.length} صفقة • آخر مزامنة: ${workerSyncMeta.lastSyncedAt ? fmtCairoShort(workerSyncMeta.lastSyncedAt) : "لم تتم بعد"})` : `✅ Synced`;
+      }
+    }
+
+    if (bar) {
+      bar.innerHTML = parts.join("");
+      const retryBtn = document.getElementById("btn-retry-sync-inline");
+      if (retryBtn) retryBtn.onclick = () => syncWorkerNow({ manual: true });
+    }
+  }
+
+  async function syncWorkerNow(opts = {}) {
+    const cfg = getWorkerConfig();
+    if (!cfg.configured) {
+      if (opts.manual) {
+        const wStEl = document.getElementById("worker-sync-status");
+        if (wStEl) wStEl.textContent = isAr() ? "أدخل رابط Worker والمفتاح السري أولاً." : "Enter Worker URL and token first.";
+      }
+      return { ok: false, reason: "not_configured" };
+    }
+    if (workerSyncInFlight) {
+      workerResyncQueued = true;
+      return { ok: false, reason: "queued" };
+    }
+    clearTimeout(workerRetryTimer);
+    workerRetryTimer = null;
+
+    const corePayload = buildWorkerPayload();
+    const sentHash = hashWorkerPayload(corePayload);
+    const bodyObj = { ...corePayload, updatedAt: new Date().toISOString() };
+
+    workerSyncInFlight = true;
+    renderSyncBanner();
+    try {
+      const res = await fetch(`${cfg.url}/sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.token}` },
+        body: JSON.stringify(bodyObj),
+      });
+      const respJson = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(`HTTP ${res.status}${respJson.error ? ` (${respJson.error})` : ""}`);
+
+      workerSyncMeta = {
+        lastSyncedAt: respJson.updatedAt || bodyObj.updatedAt,
+        lastSyncedHash: sentHash,
+        lastError: null,
+        pendingSince: null,
+      };
+      workerRetryAttempt = 0;
+      save(LS.workerSyncMeta, workerSyncMeta);
+      workerSyncInFlight = false;
+      renderSyncBanner();
+      if (opts.manual) showToast(isAr() ? "✅ تمت مزامنة التغييرات مع Worker" : "✅ Synced with Worker");
+      if (workerResyncQueued || hashWorkerPayload(buildWorkerPayload()) !== sentHash) {
+        workerResyncQueued = false;
+        setTimeout(() => syncWorkerNow({ manual: false }), 150);
+      }
+      return { ok: true, updatedAt: workerSyncMeta.lastSyncedAt };
+    } catch (err) {
+      workerSyncMeta = {
+        ...workerSyncMeta,
+        lastError: String(err?.message || "فشل الاتصال"),
+        pendingSince: workerSyncMeta.pendingSince || new Date().toISOString(),
+      };
+      save(LS.workerSyncMeta, workerSyncMeta);
+      workerSyncInFlight = false;
+      renderSyncBanner();
+
+      const delays = Array.isArray(window.__EGX_SYNC_RETRY_MS) ? window.__EGX_SYNC_RETRY_MS : [3000, 8000, 20000];
+      if (workerRetryAttempt < delays.length) {
+        const waitMs = delays[workerRetryAttempt++];
+        workerRetryTimer = setTimeout(() => syncWorkerNow({ manual: false }), waitMs);
+      }
+      return { ok: false, error: workerSyncMeta.lastError };
+    }
+  }
+
+  function scheduleAutoSync() {
+    const cfg = getWorkerConfig();
+    if (!cfg.configured) return;
+    workerRetryAttempt = 0;
+    workerSyncMeta = {
+      ...workerSyncMeta,
+      pendingSince: workerSyncMeta.pendingSince || new Date().toISOString(),
+    };
+    save(LS.workerSyncMeta, workerSyncMeta);
+    renderSyncBanner();
+    clearTimeout(workerDebounceTimer);
+    const debounceMs = typeof window.__EGX_SYNC_DEBOUNCE_MS === "number" ? window.__EGX_SYNC_DEBOUNCE_MS : 400;
+    workerDebounceTimer = setTimeout(() => syncWorkerNow({ manual: false }), debounceMs);
+  }
+
+  window.addEventListener("online", () => {
+    const cfg = getWorkerConfig();
+    if (cfg.configured && hashWorkerPayload(buildWorkerPayload()) !== workerSyncMeta.lastSyncedHash) {
+      workerRetryAttempt = 0;
+      syncWorkerNow({ manual: false });
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      const cfg = getWorkerConfig();
+      if (cfg.configured && hashWorkerPayload(buildWorkerPayload()) !== workerSyncMeta.lastSyncedHash) {
+        workerRetryAttempt = 0;
+        syncWorkerNow({ manual: false });
+      }
+    }
+  });
+
   let newsCat = "ALL";
 
   let lastResult = { all: [], eligible: [], top5: [], allMap: {} };
@@ -4546,9 +4835,10 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
       </div>`;
       const capI = document.getElementById("jr-cap-inp");
       const maxI = document.getElementById("jr-maxrisk-inp");
-      if (capI) capI.onchange = (e) => { const v = parseFloat(e.target.value); if (v >= 100) { state.capital = v; renderAll(); } };
-      if (maxI) maxI.onchange = (e) => { const v = parseFloat(e.target.value); if (v >= 0.5 && v <= 50) { state.maxOpenRiskPct = v; renderAll(); } };
+      if (capI) capI.onchange = (e) => { const v = parseFloat(e.target.value); if (v >= 100) { state.capital = v; renderAll(); scheduleAutoSync(); } };
+      if (maxI) maxI.onchange = (e) => { const v = parseFloat(e.target.value); if (v >= 0.5 && v <= 50) { state.maxOpenRiskPct = v; renderAll(); scheduleAutoSync(); } };
     }
+    renderSyncBanner();
 
     // Item 4: Personal Performance Analytics (from closed trades ONLY)
     const an = C.computeJournalAnalytics(enriched);
@@ -4743,10 +5033,11 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
       if (customAlerts.some((a) => a.type === "breakout") && !ohlcRecent && !ohlcLoadTried) {
         ensureOhlcData(() => { if (state.tab === "journal") renderPortfolio(); });
       }
+      const refDate = snapshot.dateCairo || tIso;
       const rowsHtml = customAlerts.map((a) => {
         const s = lastResult.allMap[a.ticker] || null;
         const bars = ohlcRecent?.series?.[a.ticker] || null;
-        const ev = C.evaluateCustomAlert(a, s, bars);
+        const ev = C.evaluateCustomAlert(a, s, bars, refDate);
         const typeLbl = a.type === "price_above" ? (isAr()?"سعر ≥":"Price ≥") : a.type === "price_below" ? (isAr()?"سعر ≤":"Price ≤") : a.type === "breakout" ? (isAr()?"اختراق قمة (يوم)":"Breakout (days)") : (isAr()?"حجم نسبي ≥ x":"RelVol ≥ x");
         return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:${ev.triggered?"#fef2f2":"var(--surface-soft)"};border:1px solid ${ev.triggered?"#fecaca":"var(--line2)"};font-size:12.5px">
           <div style="min-width:0;overflow-wrap:anywhere"><strong class="font-mono">${a.ticker}</strong> • <span class="ltr">${typeLbl} <strong class="font-mono">${a.threshold}</strong></span> <span class="muted" style="font-size:11.5px">— <span class="ltr">${isAr()?ev.detailAr:ev.detailEn}</span></span></div>
@@ -4776,13 +5067,14 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
         const tp = document.getElementById("al-type").value;
         const thr = parseFloat(document.getElementById("al-thr").value);
         if (!tk || !(thr > 0)) return;
-        customAlerts.unshift({ id: `${Date.now()}-${tk}`, ticker: tk, type: tp, threshold: thr, createdAt: tIso });
+        customAlerts.unshift({ id: `${Date.now()}-${tk}`, ticker: tk, type: tp, threshold: thr, createdAt: new Date().toISOString() });
         save(LS.alerts, customAlerts);
         renderPortfolio();
+        scheduleAutoSync();
         showToast(isAr() ? `تمت إضافة تنبيه ${tk}` : `Added alert for ${tk}`);
       };
       alEl.querySelectorAll("[data-aldel]").forEach((b) => {
-        b.onclick = () => { customAlerts = customAlerts.filter((x) => x.id !== b.dataset.aldel); save(LS.alerts, customAlerts); renderPortfolio(); };
+        b.onclick = () => { customAlerts = customAlerts.filter((x) => x.id !== b.dataset.aldel); save(LS.alerts, customAlerts); renderPortfolio(); scheduleAutoSync(); };
       });
     }
   }
@@ -5015,21 +5307,24 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
       </div>
     `;
     document.getElementById("modal-trade").classList.remove("hidden");
-    document.getElementById("tm-mode").onclick = () => { item.mode = item.mode === "real" ? "paper" : "real"; save(LS.journal, journal); renderAll(); openTradeModal(id); };
+    document.getElementById("tm-mode").onclick = () => { item.mode = item.mode === "real" ? "paper" : "real"; save(LS.journal, journal); renderAll(); scheduleAutoSync(); openTradeModal(id); };
     document.getElementById("tm-add-lot").onclick = () => {
       const q = parseInt(document.getElementById("tm-buy-qty").value, 10), p = parseFloat(document.getElementById("tm-buy-px").value);
       if (!(q > 0 && p > 0)) return showToast(isAr()?"أدخل كمية وسعر صحيح":"Enter positive values");
       item.lots = item.lots || [{ shares: item.shares, price: item.entryPrice, date: item.date }];
       item.lots.push({ shares: q, price: p, date: todayIso() });
-      save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم تسجيل التعزيز":"Added DCA lot");
+      save(LS.journal, journal); renderAll(); scheduleAutoSync(); openTradeModal(id); showToast(isAr()?"تم تسجيل التعزيز":"Added DCA lot");
     };
     document.getElementById("tm-add-sell").onclick = () => {
       const q = Math.min(calc.remainShares, parseInt(document.getElementById("tm-sell-qty").value, 10)), p = parseFloat(document.getElementById("tm-sell-px").value);
       if (!(q > 0 && p > 0)) return showToast(isAr()?"أدخل كمية وسعر صحيح":"Enter positive values");
       item.sells = item.sells || [];
       item.sells.push({ shares: q, price: p, date: todayIso() });
-      if (document.getElementById("tm-be").checked && p > calc.avgEntry * 1.004) item.sl = Number((calc.avgEntry * 1.004).toFixed(3));
-      save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم تسجيل البيع":"Recorded sell");
+      if (document.getElementById("tm-be").checked && p > calc.avgEntry * 1.004) {
+        item.sl = Number((calc.avgEntry * 1.004).toFixed(3));
+        item.levelsUpdatedAt = new Date().toISOString();
+      }
+      save(LS.journal, journal); renderAll(); scheduleAutoSync(); openTradeModal(id); showToast(isAr()?"تم تسجيل البيع":"Recorded sell");
     };
     document.getElementById("tm-save-levels").onclick = () => {
       const slV = parseFloat(document.getElementById("tm-sl").value);
@@ -5038,7 +5333,8 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
       item.sl = Number.isFinite(slV) && slV > 0 ? Number(slV.toFixed(3)) : null;
       item.tp1 = Number.isFinite(t1V) && t1V > 0 ? Number(t1V.toFixed(3)) : null;
       item.tp2 = Number.isFinite(t2V) && t2V > 0 ? Number(t2V.toFixed(3)) : null;
-      save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم تحديث الوقف والأهداف":"Levels saved");
+      item.levelsUpdatedAt = new Date().toISOString();
+      save(LS.journal, journal); renderAll(); scheduleAutoSync(); openTradeModal(id); showToast(isAr()?"تم تحديث الوقف والأهداف":"Levels saved");
     };
     document.getElementById("tm-save-plan").onclick = () => {
       item.reason = document.getElementById("tm-reason").value.trim();
@@ -5448,7 +5744,7 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
           showToast(isAr() ? "بيانات السهم غير متاحة للرسم" : "Stock data unavailable for chart");
         }
       } else if (ja.dataset.jact === "manage") openTradeModal(ja.dataset.id);
-      else if (ja.dataset.jact === "del") { journal = journal.filter((x) => x.id !== ja.dataset.id); save(LS.journal, journal); renderAll(); }
+      else if (ja.dataset.jact === "del") { journal = journal.filter((x) => x.id !== ja.dataset.id); save(LS.journal, journal); renderAll(); scheduleAutoSync(); }
       return;
     }
 
@@ -5537,10 +5833,14 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
     const reason = (document.getElementById("buy-reason")?.value || "").trim();
     const exitPlan = (document.getElementById("buy-exit-plan")?.value || "").trim();
     if (!ticker || !(price > 0) || !(qty > 0)) return showToast(isAr()?"أدخل رمز وسعر وكمية صحيحة":"Enter valid ticker, price & qty");
+    const nowIso = new Date().toISOString();
+    const openedAt = dt === todayIso() ? nowIso : dt;
     journal.unshift({
       id: Date.now() + "-" + ticker + Math.random().toString(36).slice(2, 5),
       ticker,
       date: dt,
+      openedAt,
+      levelsUpdatedAt: openedAt,
       mode,
       shares: qty,
       entryPrice: Number(price.toFixed(3)),
@@ -5560,6 +5860,7 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
     document.getElementById("modal-buy").classList.add("hidden");
     state.tab = "journal";
     renderAll();
+    scheduleAutoSync();
     showToast(isAr()?`✅ تم تسجيل شراء ${qty} سهم ${ticker}`:`✅ Logged ${qty} ${ticker}`);
   };
 
@@ -5596,7 +5897,7 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
   // Portfolio actions
   document.getElementById("btn-open-buy").onclick = () => openBuyModal(null);
   document.getElementById("btn-export-backup-j").onclick = exportBackup;
-  document.getElementById("btn-clear-journal").onclick = () => { journal = []; save(LS.journal, journal); renderAll(); };
+  document.getElementById("btn-clear-journal").onclick = () => { journal = []; save(LS.journal, journal); renderAll(); scheduleAutoSync(); };
 
   // Data & Telegram
   document.getElementById("btn-export-backup").onclick = exportBackup;
@@ -5613,7 +5914,7 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
         if (Array.isArray(b.cashflows)) { cashflows = b.cashflows; save(LS.cashflows, cashflows); }
         if (Array.isArray(b.customAlerts)) { customAlerts = b.customAlerts; save(LS.alerts, customAlerts); }
         if (b.tgWatchlist) { localStorage.setItem(LS.watchlist, b.tgWatchlist); document.getElementById("inp-tg-watchlist").value = b.tgWatchlist; }
-        renderAll(); showToast(isAr() ? "✅ تمت استعادة النسخة الاحتياطية" : "✅ Restored");
+        renderAll(); scheduleAutoSync(); showToast(isAr() ? "✅ تمت استعادة النسخة الاحتياطية" : "✅ Restored");
       } catch { showToast(isAr() ? "❌ ملف غير صالح" : "❌ Invalid file"); }
     };
     r.readAsText(f, "utf-8");
@@ -5662,70 +5963,47 @@ table.egx-tbl tr:last-child td { border-bottom: none; }
   };
   if (document.getElementById("btn-save-worker")) {
     document.getElementById("btn-save-worker").onclick = () => {
-      const { u } = saveWorkerCfg();
-      if (wStEl) wStEl.textContent = u ? (isAr() ? "✅ تم حفظ الرابط والمفتاح محلياً في متصفحك فقط." : "✅ Saved locally.") : (isAr() ? "تم مسح الرابط." : "Cleared URL.");
+      const { u, t } = saveWorkerCfg();
+      renderSyncBanner();
+      if (u && t) syncWorkerNow({ manual: true });
+      else if (wStEl) wStEl.textContent = isAr() ? "تم حفظ الإعدادات (أدخل الرابط والمفتاح لتفعيل المزامنة التلقائية)." : "Saved.";
     };
   }
   if (document.getElementById("btn-clear-worker")) {
     document.getElementById("btn-clear-worker").onclick = () => {
       localStorage.removeItem(LS.workerUrl);
       localStorage.removeItem(LS.workerToken);
+      localStorage.removeItem(LS.workerSyncMeta);
+      workerSyncMeta = { lastSyncedAt: null, lastSyncedHash: null, lastError: null, pendingSince: null };
+      clearTimeout(workerDebounceTimer);
+      clearTimeout(workerRetryTimer);
       if (wUrlEl) wUrlEl.value = "";
       if (wTokEl) wTokEl.value = "";
       if (wStEl) wStEl.textContent = isAr() ? "تم مسح رابط ومفتاح Worker من هذا المتصفح." : "Cleared Worker credentials.";
+      renderSyncBanner();
     };
   }
   if (document.getElementById("btn-test-worker")) {
     document.getElementById("btn-test-worker").onclick = async () => {
       const { u, t } = saveWorkerCfg();
       if (!u || !t) { if (wStEl) wStEl.textContent = isAr() ? "أدخل رابط Worker والمفتاح السري أولاً." : "Enter Worker URL and token first."; return; }
-      if (wStEl) wStEl.textContent = isAr() ? "جاري اختبار الاتصال..." : "Testing...";
+      if (wStEl) { wStEl.dataset.customMsg = "1"; wStEl.textContent = isAr() ? "جاري اختبار الاتصال..." : "Testing..."; }
       try {
         const res = await fetch(`${u}/status`, { headers: { Authorization: `Bearer ${t}` } });
         const body = await res.json().catch(() => ({}));
-        if (wStEl) wStEl.textContent = res.ok ? (isAr() ? `✅ متصل بنجاح (${body.alertsCount ?? 0} تنبيه • ${body.positionsCount ?? 0} مركز مفتوح • آخر مزامنة: ${body.updatedAt || "غير متاح"})` : `✅ Connected`) : `❌ HTTP ${res.status}`;
+        const hTxt = body.sourceHealth?.status === "degraded" ? ` • ⚠️ المصدر: ${body.sourceHealth.lastReason || "متوقف"}` : "";
+        if (wStEl) wStEl.textContent = res.ok ? (isAr() ? `✅ متصل بنجاح (${body.alertsCount ?? 0} تنبيه • ${body.positionsCount ?? 0} مركز مفتوح • آخر مزامنة: ${body.updatedAt ? fmtCairoShort(body.updatedAt) : "غير متاح"}${hTxt})` : `✅ Connected`) : `❌ HTTP ${res.status}`;
       } catch (err) {
         if (wStEl) wStEl.textContent = `❌ ${isAr() ? "تعذر الاتصال بالـ Worker:" : "Connection failed:"} ${err.message}`;
+      } finally {
+        setTimeout(() => { if (wStEl) delete wStEl.dataset.customMsg; }, 4000);
       }
     };
   }
   if (document.getElementById("btn-sync-worker")) {
     document.getElementById("btn-sync-worker").onclick = async () => {
-      const { u, t } = saveWorkerCfg();
-      if (!u || !t) { if (wStEl) wStEl.textContent = isAr() ? "أدخل رابط Worker والمفتاح السري أولاً." : "Enter Worker URL and token first."; return; }
-      const openPos = journal
-        .map((it) => ({ it, c: C.computePortfolioItem(it, lastResult.allMap[it.ticker]?.close ?? null, fees, todayIso()) }))
-        .filter((x) => x.c.status === "open")
-        .map(({ it, c }) => ({
-          ticker: it.ticker,
-          mode: it.mode,
-          avgEntry: Number(c.avgEntry.toFixed(3)),
-          remainShares: c.remainShares,
-          sl: it.sl || null,
-          tp1: it.tp1 || null,
-          tp2: it.tp2 || null,
-        }));
-      const payload = {
-        updatedAt: new Date().toISOString(),
-        alerts: customAlerts.map((a) => ({ id: a.id, ticker: a.ticker, type: a.type, threshold: Number(a.threshold) })),
-        positions: openPos,
-        maxOpenRiskPct: Number(state.maxOpenRiskPct ?? 6),
-        capital: Number(state.capital ?? 100000),
-      };
-      if (wStEl) wStEl.textContent = isAr() ? "جاري المزامنة..." : "Syncing...";
-      try {
-        const res = await fetch(`${u}/sync`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` },
-          body: JSON.stringify(payload),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (wStEl) wStEl.textContent = res.ok
-          ? (isAr() ? `✅ تمت المزامنة: ${payload.alerts.length} تنبيه + ${payload.positions.length} صفقة مفتوحة (${body.updatedAt || todayIso()})` : `✅ Synced!`)
-          : `❌ HTTP ${res.status}: ${body.error || "Unauthorized/Error"}`;
-      } catch (err) {
-        if (wStEl) wStEl.textContent = `❌ ${err.message}`;
-      }
+      saveWorkerCfg();
+      await syncWorkerNow({ manual: true });
     };
   }
 

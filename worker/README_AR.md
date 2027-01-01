@@ -41,19 +41,27 @@ wrangler deploy
 2. في قسم **«مزامنة التنبيهات والملخص الصباحي مع Cloudflare Worker الخاص بك»**:
    - الصق رابط الـ Worker.
    - الصق نفس الـ `AUTH_TOKEN`.
-   - اضغط **«حفظ الإعدادات محلياً»** ثم **«مزامنة القواعد الآن»**.
-3. اضغط **«اختبار الاتصال /status»** للتأكد من عدد التنبيهات والصفقات المتزامنة.
+   - اضغط **«حفظ الإعدادات محلياً»** (ستتم المزامنة التلقائية فوراً، وبعدها بعد كل شراء أو بيع أو تعديل أو حذف مع إعادة محاولة تلقائية وشريط واضح لحالة آخر مزامنة).
+3. اضغط **«اختبار الاتصال /status»** للتأكد من عدد التنبيهات والصفقات وحالة مصدر الأسعار.
 
-### 6. اختبار فوري لإرسال تيليجرام (اختياري)
+### 6. اختبار فوري للـ Worker وإرسال رسالة تيليجرام حقيقية
 ```bash
-curl -X POST https://egx-private-alerts.<your-subdomain>.workers.dev/run-morning \
+# 1) فحص الحالة
+curl -s https://egx-private-alerts.<your-subdomain>.workers.dev/status \
   -H "Authorization: Bearer YOUR_AUTH_TOKEN"
 
-curl -X POST https://egx-private-alerts.<your-subdomain>.workers.dev/run-alerts \
+# 2) اختبار إرسال الملخص الصباحي الحقيقي على تيليجرام
+curl -s -X POST https://egx-private-alerts.<your-subdomain>.workers.dev/run-morning \
+  -H "Authorization: Bearer YOUR_AUTH_TOKEN"
+
+# 3) اختبار فحص التنبيهات والوقف الآن
+curl -s -X POST https://egx-private-alerts.<your-subdomain>.workers.dev/run-alerts \
   -H "Authorization: Bearer YOUR_AUTH_TOKEN"
 ```
 
 ## ملاحظات مهمة
-- الباقة المجانية في Cloudflare تسمح بـ **100,000 طلب يومياً** — استخدامنا اليومي أقل من **30 طلب/يوم**.
-- الأسعار من TradingView قد تكون متأخرة (ليست بثاً لحظياً بالثانية)، والتنبيهات توضح ذلك صراحة.
-- يمكنك تغيير وقت الملخص الصباحي أو تكرار الفحص في `wrangler.toml` (توقيت UTC — القاهرة شتاءً `UTC+2` وصيفاً `UTC+3`).
+- **الباقة المجانية في Cloudflare:** تسمح بـ **100,000 طلب/يوم** و**1,000 كتابة KV/يوم**. الفحص كل **5 دقائق** أثناء الجلسة (`10:00–14:45` القاهرة) يستهلك ~57 تشغيلاً/يوم (~60 كتابة KV كحد أقصى — أقل من 6% من الحد المجاني).
+- **التوقيت الصيفي والشتوي:** `wrangler.toml` يغطي اتحاد الصيف (`UTC+3`) والشتاء (`UTC+2`)، والـ Worker يقرر وقت الملخص الصباحي والجلسة بتوقيت `Africa/Cairo` تلقائياً.
+- **الإجازات المشتركة:** الـ Worker يقرأ `data/egx_holidays.json` المشترك مع التطبيق ويمنع الإرسال في أيام الإجازات، ويحذرك قبل انتهاء صلاحية القائمة.
+- **تأخر الأسعار:** أسعار TradingView للبورصة المصرية متأخرة ~15 دقيقة (`delayed_streaming_900`) وليست بثاً لحظياً بالثانية.
+

@@ -356,9 +356,30 @@ test("evaluateCustomAlert handles price, N-day breakout, and volume_spike cleanl
   assert.strictEqual(EGXCore.evaluateCustomAlert({ type: "volume_spike", threshold: 2.0 }, s, null).triggered, true);
   const missVol = EGXCore.evaluateCustomAlert({ type: "volume_spike", threshold: 2.0 }, { ticker: "X", close: 10, relVol: null }, null);
   assert.strictEqual(missVol.available, false);
-  // Real 21 bars where prior 20-day high is 125, current bar close is 130 => breakout triggered!
-  const bars = Array.from({ length: 21 }, (_, i) => [`2026-12-${String(i + 1).padStart(2, "0")}`, 120, i === 20 ? 131 : 125, 118, i === 20 ? 130 : 122, 1e6]);
-  assert.strictEqual(EGXCore.evaluateCustomAlert({ type: "breakout", threshold: 20 }, s, bars).triggered, true);
+  // Real 20 completed bars ending 2026-12-30 where the LAST completed session (2026-12-30) has high 135 (prior 19 days = 125)
+  const bars = Array.from({ length: 20 }, (_, i) => [
+    `2026-12-${String(i + 1).padStart(2, "0")}`,
+    120,
+    i === 19 ? 135 : 125,
+    118,
+    122,
+    1e6,
+  ]);
+  // Price 130 must NOT trigger breakout above 135 (verifies last completed bar is NOT dropped!)
+  const notBrk = EGXCore.evaluateCustomAlert({ type: "breakout", threshold: 20 }, { ticker: "COMI", close: 130 }, bars, "2026-12-31");
+  assert.strictEqual(notBrk.available, true);
+  assert.strictEqual(notBrk.targetValue, 135);
+  assert.strictEqual(notBrk.triggered, false);
+  // Price 136 DOES trigger breakout above 135
+  const yesBrk = EGXCore.evaluateCustomAlert({ type: "breakout", threshold: 20 }, { ticker: "COMI", close: 136 }, bars, "2026-12-31");
+  assert.strictEqual(yesBrk.triggered, true);
+
+  // Holiday calendar expiry check
+  const expSoon = EGXCore.getHolidayCalendarStatus("2027-12-01");
+  assert.strictEqual(expSoon.expiringSoon, true);
+  assert.strictEqual(expSoon.expired, false);
+  const expired = EGXCore.getHolidayCalendarStatus("2028-01-02");
+  assert.strictEqual(expired.expired, true);
 });
 
 test("getPortfolioEventsAndMorningSummary sorts closest to SL, flags earnings/corp actions, and matches news", () => {

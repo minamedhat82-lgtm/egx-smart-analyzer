@@ -227,6 +227,212 @@
   const savedNews = loadRaw(LS.news, null);
   if (savedNews && Array.isArray(savedNews.items) && savedNews.items.length > 0 && String(savedNews.generatedAt || "") >= String(newsData.generatedAt || "")) newsData = savedNews;
   let backtestData = readEmbedded("egx-backtest-data", { profiles: [], highCorrPairs: {} });
+  const embeddedHolidays = readEmbedded("egx-holidays-data", null);
+  if (embeddedHolidays && embeddedHolidays.holidays) C.setHolidayCalendar(embeddedHolidays);
+  fetchJsonRel("data/egx_holidays.json").then((cal) => {
+    if (cal && cal.holidays && C.setHolidayCalendar(cal) && state.tab === "journal") renderPortfolio();
+  });
+
+  // Auto-sync state for Private Cloudflare Worker (Option A — Fix #1)
+  let workerSyncMeta = loadRaw(LS.workerSyncMeta, { lastSyncedAt: null, lastSyncedHash: null, lastError: null, pendingSince: null });
+  let workerSyncInFlight = false;
+  let workerResyncQueued = false;
+  let workerDebounceTimer = null;
+  let workerRetryTimer = null;
+  let workerRetryAttempt = 0;
+
+  function getWorkerConfig() {
+    const url = (localStorage.getItem(LS.workerUrl) || "").trim().replace(/\/+$/, "");
+    const token = (localStorage.getItem(LS.workerToken) || "").trim();
+    return { url, token, configured: Boolean(url && token) };
+  }
+
+  function buildWorkerPayload() {
+    const tIso = todayIso();
+    const map = (lastResult && lastResult.allMap) || {};
+    const openPos = journal
+      .map((it) => ({ it, c: C.computePortfolioItem(it, map[it.ticker]?.close ?? null, fees, tIso) }))
+      .filter((x) => x.c.status === "open")
+      .map(({ it, c }) => ({
+        id: it.id,
+        ticker: it.ticker,
+        mode: it.mode,
+        date: it.date || tIso,
+        openedAt: it.openedAt || it.date || tIso,
+        levelsUpdatedAt: it.levelsUpdatedAt || it.openedAt || it.date || tIso,
+        avgEntry: Number(c.avgEntry.toFixed(3)),
+        remainShares: c.remainShares,
+        sl: it.sl || null,
+        tp1: it.tp1 || null,
+        tp2: it.tp2 || null,
+      }));
+    return {
+      alerts: customAlerts.map((a) => ({
+        id: a.id,
+        ticker: a.ticker,
+        type: a.type,
+        threshold: Number(a.threshold),
+        createdAt: a.createdAt || tIso,
+      })),
+      positions: openPos,
+      maxOpenRiskPct: Number(state.maxOpenRiskPct ?? 6),
+      capital: Number(state.capital ?? 100000),
+    };
+  }
+
+  function hashWorkerPayload(payload) {
+    return JSON.stringify(payload);
+  }
+
+  function fmtCairoShort(iso) {
+    if (!iso) return isAr() ? "غير متاح" : "N/A";
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Cairo",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hour12: false,
+      }).format(new Date(iso)).replace(",", "");
+    } catch { return String(iso).slice(0, 16); }
+  }
+
+  function renderSyncBanner() {
+    const tIso = todayIso();
+    const calSt = C.getHolidayCalendarStatus(tIso);
+    const bar = document.getElementById("journal-sync-bar");
+    const wStEl = document.getElementById("worker-sync-status");
+    const cfg = getWorkerConfig();
+    const parts = [];
+
+    if (calSt.expired) {
+      parts.push(`<div class="alert-item dn">🚨 <strong>${isAr() ? "انتهت قائمة إجازات البورصة!" : "EGX holiday calendar expired!"}</strong> ${isAr() ? `آخر تاريخ: ${calSt.validThrough} — حدّث data/egx_holidays.json حتى لا تُرسل تنبيهات في أيام الإجازات.` : `Ended ${calSt.validThrough}. Update data/egx_holidays.json.`}</div>`);
+    } else if (calSt.expiringSoon) {
+      parts.push(`<div class="alert-item warn">📅 <strong>${isAr() ? `قائمة إجازات البورصة تنتهي خلال ${calSt.daysRemaining} يوماً (${calSt.validThrough})` : `EGX holiday calendar expires in ${calSt.daysRemaining}d (${calSt.validThrough})`}</strong> — ${isAr() ? "حدّث ملف data/egx_holidays.json قريباً." : "Please update data/egx_holidays.json."}</div>`);
+    }
+
+    if (cfg.configured) {
+      const payload = buildWorkerPayload();
+      const curHash = hashWorkerPayload(payload);
+      const dirty = curHash !== workerSyncMeta.lastSyncedHash;
+      const lastTxt = workerSyncMeta.lastSyncedAt ? `<span class="font-mono ltr">${fmtCairoShort(workerSyncMeta.lastSyncedAt)}</span>` : (isAr() ? "لم تتم بعد" : "Never");
+
+      if (workerSyncInFlight) {
+        parts.push(`<div class="alert-item" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><span>🔄 ${isAr() ? "جاري مزامنة التغييرات تلقائياً مع Worker..." : "Auto-syncing changes to Worker..."}</span><span class="muted" style="font-size:11px">${isAr() ? "آخر مزامنة:" : "Last sync:"} ${lastTxt}</span></div>`);
+        if (wStEl) wStEl.textContent = isAr() ? "🔄 جاري المزامنة التلقائية..." : "🔄 Auto-syncing...";
+      } else if (dirty || workerSyncMeta.lastError) {
+        const errHint = workerSyncMeta.lastError ? ` (${workerSyncMeta.lastError})` : "";
+        parts.push(`<div class="alert-item dn" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><span>⚠️ <strong>${isAr() ? "توجد تغييرات لم تتزامن مع Worker!" : "Unsynced changes pending for Worker!"}</strong>${errHint} • ${isAr() ? "آخر مزامنة:" : "Last sync:"} ${lastTxt}</span><button type="button" id="btn-retry-sync-inline" class="btn-blue btn-sm">${isAr() ? "إعادة المزامنة الآن" : "Retry Sync"}</button></div>`);
+        if (wStEl) wStEl.textContent = isAr() ? `⚠️ توجد تغييرات لم تتزامن${errHint} — آخر مزامنة: ${workerSyncMeta.lastSyncedAt ? fmtCairoShort(workerSyncMeta.lastSyncedAt) : "لم تتم بعد"}` : `⚠️ Unsynced changes${errHint}`;
+      } else {
+        parts.push(`<div class="alert-item up" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><span>☁️ ${isAr() ? "التنبيهات والصفقات متزامنة تلقائياً مع Worker" : "Auto-synced with Worker"} • ${isAr() ? "آخر مزامنة:" : "Last sync:"} <strong>${lastTxt}</strong></span><span class="muted font-mono" style="font-size:11px">${payload.positions.length} ${isAr() ? "صفقة" : "pos"} • ${payload.alerts.length} ${isAr() ? "تنبيه" : "alerts"}</span></div>`);
+        if (wStEl && !wStEl.dataset.customMsg) wStEl.textContent = isAr() ? `✅ متزامن تلقائياً (${payload.alerts.length} تنبيه + ${payload.positions.length} صفقة • آخر مزامنة: ${workerSyncMeta.lastSyncedAt ? fmtCairoShort(workerSyncMeta.lastSyncedAt) : "لم تتم بعد"})` : `✅ Synced`;
+      }
+    }
+
+    if (bar) {
+      bar.innerHTML = parts.join("");
+      const retryBtn = document.getElementById("btn-retry-sync-inline");
+      if (retryBtn) retryBtn.onclick = () => syncWorkerNow({ manual: true });
+    }
+  }
+
+  async function syncWorkerNow(opts = {}) {
+    const cfg = getWorkerConfig();
+    if (!cfg.configured) {
+      if (opts.manual) {
+        const wStEl = document.getElementById("worker-sync-status");
+        if (wStEl) wStEl.textContent = isAr() ? "أدخل رابط Worker والمفتاح السري أولاً." : "Enter Worker URL and token first.";
+      }
+      return { ok: false, reason: "not_configured" };
+    }
+    if (workerSyncInFlight) {
+      workerResyncQueued = true;
+      return { ok: false, reason: "queued" };
+    }
+    clearTimeout(workerRetryTimer);
+    workerRetryTimer = null;
+
+    const corePayload = buildWorkerPayload();
+    const sentHash = hashWorkerPayload(corePayload);
+    const bodyObj = { ...corePayload, updatedAt: new Date().toISOString() };
+
+    workerSyncInFlight = true;
+    renderSyncBanner();
+    try {
+      const res = await fetch(`${cfg.url}/sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.token}` },
+        body: JSON.stringify(bodyObj),
+      });
+      const respJson = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(`HTTP ${res.status}${respJson.error ? ` (${respJson.error})` : ""}`);
+
+      workerSyncMeta = {
+        lastSyncedAt: respJson.updatedAt || bodyObj.updatedAt,
+        lastSyncedHash: sentHash,
+        lastError: null,
+        pendingSince: null,
+      };
+      workerRetryAttempt = 0;
+      save(LS.workerSyncMeta, workerSyncMeta);
+      workerSyncInFlight = false;
+      renderSyncBanner();
+      if (opts.manual) showToast(isAr() ? "✅ تمت مزامنة التغييرات مع Worker" : "✅ Synced with Worker");
+      if (workerResyncQueued || hashWorkerPayload(buildWorkerPayload()) !== sentHash) {
+        workerResyncQueued = false;
+        setTimeout(() => syncWorkerNow({ manual: false }), 150);
+      }
+      return { ok: true, updatedAt: workerSyncMeta.lastSyncedAt };
+    } catch (err) {
+      workerSyncMeta = {
+        ...workerSyncMeta,
+        lastError: String(err?.message || "فشل الاتصال"),
+        pendingSince: workerSyncMeta.pendingSince || new Date().toISOString(),
+      };
+      save(LS.workerSyncMeta, workerSyncMeta);
+      workerSyncInFlight = false;
+      renderSyncBanner();
+
+      const delays = Array.isArray(window.__EGX_SYNC_RETRY_MS) ? window.__EGX_SYNC_RETRY_MS : [3000, 8000, 20000];
+      if (workerRetryAttempt < delays.length) {
+        const waitMs = delays[workerRetryAttempt++];
+        workerRetryTimer = setTimeout(() => syncWorkerNow({ manual: false }), waitMs);
+      }
+      return { ok: false, error: workerSyncMeta.lastError };
+    }
+  }
+
+  function scheduleAutoSync() {
+    const cfg = getWorkerConfig();
+    if (!cfg.configured) return;
+    workerRetryAttempt = 0;
+    workerSyncMeta = {
+      ...workerSyncMeta,
+      pendingSince: workerSyncMeta.pendingSince || new Date().toISOString(),
+    };
+    save(LS.workerSyncMeta, workerSyncMeta);
+    renderSyncBanner();
+    clearTimeout(workerDebounceTimer);
+    const debounceMs = typeof window.__EGX_SYNC_DEBOUNCE_MS === "number" ? window.__EGX_SYNC_DEBOUNCE_MS : 400;
+    workerDebounceTimer = setTimeout(() => syncWorkerNow({ manual: false }), debounceMs);
+  }
+
+  window.addEventListener("online", () => {
+    const cfg = getWorkerConfig();
+    if (cfg.configured && hashWorkerPayload(buildWorkerPayload()) !== workerSyncMeta.lastSyncedHash) {
+      workerRetryAttempt = 0;
+      syncWorkerNow({ manual: false });
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      const cfg = getWorkerConfig();
+      if (cfg.configured && hashWorkerPayload(buildWorkerPayload()) !== workerSyncMeta.lastSyncedHash) {
+        workerRetryAttempt = 0;
+        syncWorkerNow({ manual: false });
+      }
+    }
+  });
+
   let newsCat = "ALL";
 
   let lastResult = { all: [], eligible: [], top5: [], allMap: {} };
@@ -1433,9 +1639,10 @@
       </div>`;
       const capI = document.getElementById("jr-cap-inp");
       const maxI = document.getElementById("jr-maxrisk-inp");
-      if (capI) capI.onchange = (e) => { const v = parseFloat(e.target.value); if (v >= 100) { state.capital = v; renderAll(); } };
-      if (maxI) maxI.onchange = (e) => { const v = parseFloat(e.target.value); if (v >= 0.5 && v <= 50) { state.maxOpenRiskPct = v; renderAll(); } };
+      if (capI) capI.onchange = (e) => { const v = parseFloat(e.target.value); if (v >= 100) { state.capital = v; renderAll(); scheduleAutoSync(); } };
+      if (maxI) maxI.onchange = (e) => { const v = parseFloat(e.target.value); if (v >= 0.5 && v <= 50) { state.maxOpenRiskPct = v; renderAll(); scheduleAutoSync(); } };
     }
+    renderSyncBanner();
 
     // Item 4: Personal Performance Analytics (from closed trades ONLY)
     const an = C.computeJournalAnalytics(enriched);
@@ -1630,10 +1837,11 @@
       if (customAlerts.some((a) => a.type === "breakout") && !ohlcRecent && !ohlcLoadTried) {
         ensureOhlcData(() => { if (state.tab === "journal") renderPortfolio(); });
       }
+      const refDate = snapshot.dateCairo || tIso;
       const rowsHtml = customAlerts.map((a) => {
         const s = lastResult.allMap[a.ticker] || null;
         const bars = ohlcRecent?.series?.[a.ticker] || null;
-        const ev = C.evaluateCustomAlert(a, s, bars);
+        const ev = C.evaluateCustomAlert(a, s, bars, refDate);
         const typeLbl = a.type === "price_above" ? (isAr()?"سعر ≥":"Price ≥") : a.type === "price_below" ? (isAr()?"سعر ≤":"Price ≤") : a.type === "breakout" ? (isAr()?"اختراق قمة (يوم)":"Breakout (days)") : (isAr()?"حجم نسبي ≥ x":"RelVol ≥ x");
         return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:${ev.triggered?"#fef2f2":"var(--surface-soft)"};border:1px solid ${ev.triggered?"#fecaca":"var(--line2)"};font-size:12.5px">
           <div style="min-width:0;overflow-wrap:anywhere"><strong class="font-mono">${a.ticker}</strong> • <span class="ltr">${typeLbl} <strong class="font-mono">${a.threshold}</strong></span> <span class="muted" style="font-size:11.5px">— <span class="ltr">${isAr()?ev.detailAr:ev.detailEn}</span></span></div>
@@ -1663,13 +1871,14 @@
         const tp = document.getElementById("al-type").value;
         const thr = parseFloat(document.getElementById("al-thr").value);
         if (!tk || !(thr > 0)) return;
-        customAlerts.unshift({ id: `${Date.now()}-${tk}`, ticker: tk, type: tp, threshold: thr, createdAt: tIso });
+        customAlerts.unshift({ id: `${Date.now()}-${tk}`, ticker: tk, type: tp, threshold: thr, createdAt: new Date().toISOString() });
         save(LS.alerts, customAlerts);
         renderPortfolio();
+        scheduleAutoSync();
         showToast(isAr() ? `تمت إضافة تنبيه ${tk}` : `Added alert for ${tk}`);
       };
       alEl.querySelectorAll("[data-aldel]").forEach((b) => {
-        b.onclick = () => { customAlerts = customAlerts.filter((x) => x.id !== b.dataset.aldel); save(LS.alerts, customAlerts); renderPortfolio(); };
+        b.onclick = () => { customAlerts = customAlerts.filter((x) => x.id !== b.dataset.aldel); save(LS.alerts, customAlerts); renderPortfolio(); scheduleAutoSync(); };
       });
     }
   }
@@ -1902,21 +2111,24 @@
       </div>
     `;
     document.getElementById("modal-trade").classList.remove("hidden");
-    document.getElementById("tm-mode").onclick = () => { item.mode = item.mode === "real" ? "paper" : "real"; save(LS.journal, journal); renderAll(); openTradeModal(id); };
+    document.getElementById("tm-mode").onclick = () => { item.mode = item.mode === "real" ? "paper" : "real"; save(LS.journal, journal); renderAll(); scheduleAutoSync(); openTradeModal(id); };
     document.getElementById("tm-add-lot").onclick = () => {
       const q = parseInt(document.getElementById("tm-buy-qty").value, 10), p = parseFloat(document.getElementById("tm-buy-px").value);
       if (!(q > 0 && p > 0)) return showToast(isAr()?"أدخل كمية وسعر صحيح":"Enter positive values");
       item.lots = item.lots || [{ shares: item.shares, price: item.entryPrice, date: item.date }];
       item.lots.push({ shares: q, price: p, date: todayIso() });
-      save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم تسجيل التعزيز":"Added DCA lot");
+      save(LS.journal, journal); renderAll(); scheduleAutoSync(); openTradeModal(id); showToast(isAr()?"تم تسجيل التعزيز":"Added DCA lot");
     };
     document.getElementById("tm-add-sell").onclick = () => {
       const q = Math.min(calc.remainShares, parseInt(document.getElementById("tm-sell-qty").value, 10)), p = parseFloat(document.getElementById("tm-sell-px").value);
       if (!(q > 0 && p > 0)) return showToast(isAr()?"أدخل كمية وسعر صحيح":"Enter positive values");
       item.sells = item.sells || [];
       item.sells.push({ shares: q, price: p, date: todayIso() });
-      if (document.getElementById("tm-be").checked && p > calc.avgEntry * 1.004) item.sl = Number((calc.avgEntry * 1.004).toFixed(3));
-      save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم تسجيل البيع":"Recorded sell");
+      if (document.getElementById("tm-be").checked && p > calc.avgEntry * 1.004) {
+        item.sl = Number((calc.avgEntry * 1.004).toFixed(3));
+        item.levelsUpdatedAt = new Date().toISOString();
+      }
+      save(LS.journal, journal); renderAll(); scheduleAutoSync(); openTradeModal(id); showToast(isAr()?"تم تسجيل البيع":"Recorded sell");
     };
     document.getElementById("tm-save-levels").onclick = () => {
       const slV = parseFloat(document.getElementById("tm-sl").value);
@@ -1925,7 +2137,8 @@
       item.sl = Number.isFinite(slV) && slV > 0 ? Number(slV.toFixed(3)) : null;
       item.tp1 = Number.isFinite(t1V) && t1V > 0 ? Number(t1V.toFixed(3)) : null;
       item.tp2 = Number.isFinite(t2V) && t2V > 0 ? Number(t2V.toFixed(3)) : null;
-      save(LS.journal, journal); renderAll(); openTradeModal(id); showToast(isAr()?"تم تحديث الوقف والأهداف":"Levels saved");
+      item.levelsUpdatedAt = new Date().toISOString();
+      save(LS.journal, journal); renderAll(); scheduleAutoSync(); openTradeModal(id); showToast(isAr()?"تم تحديث الوقف والأهداف":"Levels saved");
     };
     document.getElementById("tm-save-plan").onclick = () => {
       item.reason = document.getElementById("tm-reason").value.trim();
@@ -2335,7 +2548,7 @@
           showToast(isAr() ? "بيانات السهم غير متاحة للرسم" : "Stock data unavailable for chart");
         }
       } else if (ja.dataset.jact === "manage") openTradeModal(ja.dataset.id);
-      else if (ja.dataset.jact === "del") { journal = journal.filter((x) => x.id !== ja.dataset.id); save(LS.journal, journal); renderAll(); }
+      else if (ja.dataset.jact === "del") { journal = journal.filter((x) => x.id !== ja.dataset.id); save(LS.journal, journal); renderAll(); scheduleAutoSync(); }
       return;
     }
 
@@ -2424,10 +2637,14 @@
     const reason = (document.getElementById("buy-reason")?.value || "").trim();
     const exitPlan = (document.getElementById("buy-exit-plan")?.value || "").trim();
     if (!ticker || !(price > 0) || !(qty > 0)) return showToast(isAr()?"أدخل رمز وسعر وكمية صحيحة":"Enter valid ticker, price & qty");
+    const nowIso = new Date().toISOString();
+    const openedAt = dt === todayIso() ? nowIso : dt;
     journal.unshift({
       id: Date.now() + "-" + ticker + Math.random().toString(36).slice(2, 5),
       ticker,
       date: dt,
+      openedAt,
+      levelsUpdatedAt: openedAt,
       mode,
       shares: qty,
       entryPrice: Number(price.toFixed(3)),
@@ -2447,6 +2664,7 @@
     document.getElementById("modal-buy").classList.add("hidden");
     state.tab = "journal";
     renderAll();
+    scheduleAutoSync();
     showToast(isAr()?`✅ تم تسجيل شراء ${qty} سهم ${ticker}`:`✅ Logged ${qty} ${ticker}`);
   };
 
@@ -2483,7 +2701,7 @@
   // Portfolio actions
   document.getElementById("btn-open-buy").onclick = () => openBuyModal(null);
   document.getElementById("btn-export-backup-j").onclick = exportBackup;
-  document.getElementById("btn-clear-journal").onclick = () => { journal = []; save(LS.journal, journal); renderAll(); };
+  document.getElementById("btn-clear-journal").onclick = () => { journal = []; save(LS.journal, journal); renderAll(); scheduleAutoSync(); };
 
   // Data & Telegram
   document.getElementById("btn-export-backup").onclick = exportBackup;
@@ -2500,7 +2718,7 @@
         if (Array.isArray(b.cashflows)) { cashflows = b.cashflows; save(LS.cashflows, cashflows); }
         if (Array.isArray(b.customAlerts)) { customAlerts = b.customAlerts; save(LS.alerts, customAlerts); }
         if (b.tgWatchlist) { localStorage.setItem(LS.watchlist, b.tgWatchlist); document.getElementById("inp-tg-watchlist").value = b.tgWatchlist; }
-        renderAll(); showToast(isAr() ? "✅ تمت استعادة النسخة الاحتياطية" : "✅ Restored");
+        renderAll(); scheduleAutoSync(); showToast(isAr() ? "✅ تمت استعادة النسخة الاحتياطية" : "✅ Restored");
       } catch { showToast(isAr() ? "❌ ملف غير صالح" : "❌ Invalid file"); }
     };
     r.readAsText(f, "utf-8");
@@ -2549,70 +2767,47 @@
   };
   if (document.getElementById("btn-save-worker")) {
     document.getElementById("btn-save-worker").onclick = () => {
-      const { u } = saveWorkerCfg();
-      if (wStEl) wStEl.textContent = u ? (isAr() ? "✅ تم حفظ الرابط والمفتاح محلياً في متصفحك فقط." : "✅ Saved locally.") : (isAr() ? "تم مسح الرابط." : "Cleared URL.");
+      const { u, t } = saveWorkerCfg();
+      renderSyncBanner();
+      if (u && t) syncWorkerNow({ manual: true });
+      else if (wStEl) wStEl.textContent = isAr() ? "تم حفظ الإعدادات (أدخل الرابط والمفتاح لتفعيل المزامنة التلقائية)." : "Saved.";
     };
   }
   if (document.getElementById("btn-clear-worker")) {
     document.getElementById("btn-clear-worker").onclick = () => {
       localStorage.removeItem(LS.workerUrl);
       localStorage.removeItem(LS.workerToken);
+      localStorage.removeItem(LS.workerSyncMeta);
+      workerSyncMeta = { lastSyncedAt: null, lastSyncedHash: null, lastError: null, pendingSince: null };
+      clearTimeout(workerDebounceTimer);
+      clearTimeout(workerRetryTimer);
       if (wUrlEl) wUrlEl.value = "";
       if (wTokEl) wTokEl.value = "";
       if (wStEl) wStEl.textContent = isAr() ? "تم مسح رابط ومفتاح Worker من هذا المتصفح." : "Cleared Worker credentials.";
+      renderSyncBanner();
     };
   }
   if (document.getElementById("btn-test-worker")) {
     document.getElementById("btn-test-worker").onclick = async () => {
       const { u, t } = saveWorkerCfg();
       if (!u || !t) { if (wStEl) wStEl.textContent = isAr() ? "أدخل رابط Worker والمفتاح السري أولاً." : "Enter Worker URL and token first."; return; }
-      if (wStEl) wStEl.textContent = isAr() ? "جاري اختبار الاتصال..." : "Testing...";
+      if (wStEl) { wStEl.dataset.customMsg = "1"; wStEl.textContent = isAr() ? "جاري اختبار الاتصال..." : "Testing..."; }
       try {
         const res = await fetch(`${u}/status`, { headers: { Authorization: `Bearer ${t}` } });
         const body = await res.json().catch(() => ({}));
-        if (wStEl) wStEl.textContent = res.ok ? (isAr() ? `✅ متصل بنجاح (${body.alertsCount ?? 0} تنبيه • ${body.positionsCount ?? 0} مركز مفتوح • آخر مزامنة: ${body.updatedAt || "غير متاح"})` : `✅ Connected`) : `❌ HTTP ${res.status}`;
+        const hTxt = body.sourceHealth?.status === "degraded" ? ` • ⚠️ المصدر: ${body.sourceHealth.lastReason || "متوقف"}` : "";
+        if (wStEl) wStEl.textContent = res.ok ? (isAr() ? `✅ متصل بنجاح (${body.alertsCount ?? 0} تنبيه • ${body.positionsCount ?? 0} مركز مفتوح • آخر مزامنة: ${body.updatedAt ? fmtCairoShort(body.updatedAt) : "غير متاح"}${hTxt})` : `✅ Connected`) : `❌ HTTP ${res.status}`;
       } catch (err) {
         if (wStEl) wStEl.textContent = `❌ ${isAr() ? "تعذر الاتصال بالـ Worker:" : "Connection failed:"} ${err.message}`;
+      } finally {
+        setTimeout(() => { if (wStEl) delete wStEl.dataset.customMsg; }, 4000);
       }
     };
   }
   if (document.getElementById("btn-sync-worker")) {
     document.getElementById("btn-sync-worker").onclick = async () => {
-      const { u, t } = saveWorkerCfg();
-      if (!u || !t) { if (wStEl) wStEl.textContent = isAr() ? "أدخل رابط Worker والمفتاح السري أولاً." : "Enter Worker URL and token first."; return; }
-      const openPos = journal
-        .map((it) => ({ it, c: C.computePortfolioItem(it, lastResult.allMap[it.ticker]?.close ?? null, fees, todayIso()) }))
-        .filter((x) => x.c.status === "open")
-        .map(({ it, c }) => ({
-          ticker: it.ticker,
-          mode: it.mode,
-          avgEntry: Number(c.avgEntry.toFixed(3)),
-          remainShares: c.remainShares,
-          sl: it.sl || null,
-          tp1: it.tp1 || null,
-          tp2: it.tp2 || null,
-        }));
-      const payload = {
-        updatedAt: new Date().toISOString(),
-        alerts: customAlerts.map((a) => ({ id: a.id, ticker: a.ticker, type: a.type, threshold: Number(a.threshold) })),
-        positions: openPos,
-        maxOpenRiskPct: Number(state.maxOpenRiskPct ?? 6),
-        capital: Number(state.capital ?? 100000),
-      };
-      if (wStEl) wStEl.textContent = isAr() ? "جاري المزامنة..." : "Syncing...";
-      try {
-        const res = await fetch(`${u}/sync`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` },
-          body: JSON.stringify(payload),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (wStEl) wStEl.textContent = res.ok
-          ? (isAr() ? `✅ تمت المزامنة: ${payload.alerts.length} تنبيه + ${payload.positions.length} صفقة مفتوحة (${body.updatedAt || todayIso()})` : `✅ Synced!`)
-          : `❌ HTTP ${res.status}: ${body.error || "Unauthorized/Error"}`;
-      } catch (err) {
-        if (wStEl) wStEl.textContent = `❌ ${err.message}`;
-      }
+      saveWorkerCfg();
+      await syncWorkerNow({ manual: true });
     };
   }
 

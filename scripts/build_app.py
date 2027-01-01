@@ -46,12 +46,14 @@ def build(out_path=None):
     trk = load_json_safe(os.path.join(ROOT, "data", "track_record.json"), {"sessionsRecorded": 0, "cohorts": [], "summary": {}})
     news = load_json_safe(os.path.join(ROOT, "data", "news.json"), {"items": []})
     bt = load_json_safe(os.path.join(ROOT, "data", "backtest_report.json"), {"profiles": [], "highCorrPairs": {}})
+    hol = load_json_safe(os.path.join(ROOT, "data", "egx_holidays.json"), {"validThrough": "2027-12-31", "warnDaysBeforeExpiry": 45, "holidays": {}})
 
     html = inject_json(html, "egx-snapshot-data", snap)
     html = inject_json(html, "egx-report-data", rep)
     html = inject_json(html, "egx-track-data", trk)
     html = inject_json(html, "egx-news-data", news)
     html = inject_json(html, "egx-backtest-data", bt)
+    html = inject_json(html, "egx-holidays-data", hol)
 
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(html)

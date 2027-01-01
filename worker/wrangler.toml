@@ -13,11 +13,14 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 DATA_BASE_URL = "https://minamedhat82-lgtm.github.io/egx-smart-analyzer"
 ALLOWED_ORIGIN = "https://minamedhat82-lgtm.github.io"
 
-# Free Cloudflare Cron Triggers (Sun-Thu, UTC):
-# - 07:30 UTC (~09:30 Cairo winter / 10:30 summer): Morning Summary & Event Warnings (Items 8 & 9)
-# - Every 15 min 08:00-12:45 UTC (EGX trading hours): Custom Alerts & SL/TP checks (Item 6)
+# Free Cloudflare Cron Triggers (Sun-Thu, UTC union of Egypt Summer UTC+3 & Winter UTC+2):
+# - "30 6,7 * * 0-4": covers 09:30 Cairo in BOTH Summer (06:30 UTC) and Winter (07:30 UTC)
+# - "*/5 7-12 * * 0-4": every 5 minutes across 07:00-12:55 UTC, covering the FULL EGX session
+#   10:00-14:45 Cairo in BOTH Summer (07:00-11:45 UTC) and Winter (08:00-12:45 UTC).
+#   worker.js gates strictly on Africa/Cairo clock + shared data/egx_holidays.json + KV dedup.
+#   Free tier usage: ~57 session runs/day (<0.1% of 100k req/day; ~60 KV writes/day vs 1,000/day limit).
 [triggers]
 crons = [
-  "30 7 * * 0-4",
-  "*/15 8-12 * * 0-4"
+  "30 6,7 * * 0-4",
+  "*/5 7-12 * * 0-4"
 ]
