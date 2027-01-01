@@ -441,22 +441,29 @@
       <!-- Auto-Sync Status, Unsynced Warning & Shared Holiday Calendar Notice -->
       <div id="journal-sync-bar" style="margin-bottom:10px"></div>
 
-      <!-- Open Risk Controls & Summary (Item 2) -->
-      <div id="journal-open-risk" style="margin-bottom:14px"></div>
+      <!-- Unified Cash Ledger & T+2 Buying Power Bar -->
+      <div id="journal-cash-bar" style="margin-bottom:10px"></div>
+
+      <!-- Open Risk Controls & Summary -->
+      <div id="journal-open-risk" style="margin-bottom:12px"></div>
       <div id="journal-kpis" class="kpi-grid-5"></div>
       <div id="journal-risk-warnings"></div>
-      <!-- Morning Summary & Upcoming Events (Items 8 & 9) -->
-      <div id="journal-morning" style="margin-bottom:14px"></div>
-      <div id="journal-table-wrap" class="tbl-card" style="margin-bottom:16px"></div>
 
-      <!-- Personal Performance Analytics (Item 4) -->
-      <div id="journal-analytics" style="margin-bottom:16px"></div>
+      <!-- Open & Closed Trades Table (Above the Fold) -->
+      <div id="journal-table-wrap" class="tbl-card" style="margin-bottom:14px"></div>
 
-      <!-- Benchmark Comparison vs EGX30 Proxy & T-Bills w/ Deposits/Withdrawals (Item 5) -->
-      <div id="journal-benchmark" style="margin-bottom:16px"></div>
+      <!-- Collapsible Cockpit Cards Below Table -->
+      <!-- Morning Summary & Upcoming Events -->
+      <div id="journal-morning" style="margin-bottom:12px"></div>
 
-      <!-- User-Defined Custom Alerts (Item 6) -->
-      <div id="journal-alerts" style="margin-bottom:16px"></div>
+      <!-- Personal Performance Analytics -->
+      <div id="journal-analytics" style="margin-bottom:12px"></div>
+
+      <!-- Benchmark Comparison vs EGX30 Proxy & T-Bills w/ Deposits/Withdrawals -->
+      <div id="journal-benchmark" style="margin-bottom:12px"></div>
+
+      <!-- User-Defined Custom Alerts -->
+      <div id="journal-alerts" style="margin-bottom:12px"></div>
     </section>
 
     <!-- ================= 8. DATA, BACKUP & TELEGRAM PROFILE ================= -->
@@ -581,7 +588,7 @@
       </div>
       <div class="foot-bot">
         <span>إخلاء مسؤولية: أداة تحليلية وتعليمية للمساعدة في إدارة المخاطر وليست توصية مالية مرخصة أو دعوة للشراء أو البيع.</span>
-        <span class="font-mono ltr">EGX Phoenix v13 • Local-first Portfolio</span>
+        <span class="font-mono ltr">EGX Phoenix v14 • Local-first Portfolio</span>
       </div>
     </div>
   </footer>
@@ -614,15 +621,25 @@
         <button id="btn-close-buy" class="btn-ghost btn-sm">✕</button>
       </div>
       <form id="buy-form" class="modal-body">
+        <div class="buy-paste-row">
+          <input id="buy-paste-inp" type="text" dir="auto" placeholder="لصق سريع: شراء 500 COMI بسعر 128.50" aria-label="لصق سريع من Thndr" />
+          <button type="button" id="btn-buy-parse" class="btn-blue btn-sm">📋 استخراج</button>
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-          <label class="ctrl-lbl"><span>رمز السهم</span><input id="buy-ticker" type="text" list="egx-tickers-dl" placeholder="COMI" required class="font-mono ltr" /></label>
-          <label class="ctrl-lbl"><span>النوع</span><select id="buy-mode"><option value="real">فعلي (حقيقي)</option><option value="paper">ورقي (تجريبي)</option></select></label>
-          <label class="ctrl-lbl"><span>سعر الشراء</span><input id="buy-price" type="number" step="any" min="0.001" required class="font-mono ltr" /></label>
-          <label class="ctrl-lbl"><span>الكمية (أسهم)</span><input id="buy-qty" type="number" step="1" min="1" required class="font-mono ltr" /></label>
-          <label class="ctrl-lbl"><span>وقف الخسارة (SL)</span><input id="buy-sl" type="number" step="any" min="0" dir="auto" placeholder="إلزامي لحساب المخاطرة" class="font-mono" /></label>
-          <label class="ctrl-lbl"><span>تاريخ الشراء</span><input id="buy-date" type="date" class="font-mono ltr" /></label>
-          <label class="ctrl-lbl"><span>الهدف الأول (TP1)</span><input id="buy-tp1" type="number" step="any" min="0" dir="auto" placeholder="اختياري" class="font-mono" /></label>
-          <label class="ctrl-lbl"><span>الهدف الثاني (TP2)</span><input id="buy-tp2" type="number" step="any" min="0" dir="auto" placeholder="اختياري" class="font-mono" /></label>
+          <label class="ctrl-lbl" style="min-width:0"><span>رمز السهم</span><input id="buy-ticker" type="text" list="egx-tickers-dl" placeholder="COMI" required class="font-mono ltr" /></label>
+          <label class="ctrl-lbl" style="min-width:0"><span>النوع</span><select id="buy-mode"><option value="real">فعلي (حقيقي)</option><option value="paper">ورقي (تجريبي)</option></select></label>
+          <label class="ctrl-lbl" style="min-width:0"><span>سعر الشراء</span><input id="buy-price" type="number" step="any" min="0.001" required class="font-mono ltr" /></label>
+          <label class="ctrl-lbl" style="min-width:0"><span>وقف الخسارة (SL)</span><input id="buy-sl" type="number" step="any" min="0" dir="auto" placeholder="إلزامي لحساب المخاطرة" class="font-mono" /></label>
+        </div>
+        <div class="buy-sizer-row">
+          <label class="ctrl-lbl" style="min-width:0"><span>مخاطرة الصفقة (%)</span><input id="buy-risk-pct" type="number" step="any" min="0.1" max="20" value="1.5" class="font-mono ltr" /></label>
+          <label class="ctrl-lbl" style="min-width:0"><span>الكمية (أسهم)</span><input id="buy-qty" type="number" step="1" min="1" required class="font-mono ltr" /></label>
+          <button type="button" id="btn-calc-buy-qty" class="btn-soft btn-sm">⚡ احسب الكمية</button>
+        </div>
+        <div class="tm-grid-3" style="margin-top:0">
+          <label class="ctrl-lbl" style="min-width:0"><span>تاريخ الشراء</span><input id="buy-date" type="date" class="font-mono ltr" /></label>
+          <label class="ctrl-lbl" style="min-width:0"><span>الهدف الأول (TP1)</span><input id="buy-tp1" type="number" step="any" min="0" dir="auto" placeholder="اختياري" class="font-mono" /></label>
+          <label class="ctrl-lbl" style="min-width:0"><span>الهدف الثاني (TP2)</span><input id="buy-tp2" type="number" step="any" min="0" dir="auto" placeholder="اختياري" class="font-mono" /></label>
         </div>
         <label class="ctrl-lbl"><span>سبب الصفقة قبل الشراء (اختياري ومُوصى به)</span><input id="buy-reason" type="text" placeholder="مثال: ارتداد من دعم 120 بحجم تداول مرتفع" /></label>
         <label class="ctrl-lbl"><span>خطة الخروج (متى أبيع/أقلّل؟)</span><input id="buy-exit-plan" type="text" placeholder="مثال: بيع 50% عند TP1 ورفع الوقف للتعادل" /></label>

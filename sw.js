@@ -1,10 +1,10 @@
-/* EGX Phoenix Screener Service Worker v13
+/* EGX Phoenix Screener Service Worker v14
  * - HTML & navigation & live JSON (including track_record.json & news.json): network-first with offline cache fallback
  *   so users ALWAYS see updated code & prices immediately when online.
  * - Normalizes cache keys (strips ?t=... cache-busting query params) so offline fallback always hits.
  * - Static icons/manifest: stale-while-revalidate.
  */
-const CACHE_NAME = "egx-analyzer-v13";
+const CACHE_NAME = "egx-analyzer-v14";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

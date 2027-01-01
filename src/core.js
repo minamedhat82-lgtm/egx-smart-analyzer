@@ -767,15 +767,35 @@
     });
   }
 
-  // Portfolio metrics supporting Real/Paper, DCA, Partial Exits, Dividends, and T+2 settlement
+  function _hasFrozenFee(rawFee) {
+    if (rawFee === null || rawFee === undefined || rawFee === "" || typeof rawFee === "boolean") return false;
+    const n = Number(rawFee);
+    return Number.isFinite(n) && n >= 0;
+  }
+
+  // Portfolio metrics supporting Real/Paper, DCA, Partial Exits, Dividends, frozen fees, R-multiple, and T+2 settlement
   function computePortfolioItem(item, livePrice, fees, todayIso) {
+    const f = fees || DEFAULT_FEES;
     const lots = Array.isArray(item.lots) && item.lots.length > 0
       ? item.lots
-      : [{ shares: item.shares, price: item.entryPrice, date: item.date }];
+      : [{ shares: item.shares, price: item.entryPrice, date: item.date, fee: item.fee, isT0: item.isT0 }];
     const sells = Array.isArray(item.sells) ? item.sells : [];
-    const totalBoughtShares = lots.reduce((s, l) => s + Math.max(0, Number(l.shares || 0)), 0);
-    const totalBuyGross = lots.reduce((s, l) => s + Math.max(0, Number(l.shares || 0)) * Number(l.price || 0), 0);
-    const totalBuyFees = lots.reduce((s, l) => s + calcThndrFee(Math.max(0, Number(l.shares || 0)) * Number(l.price || 0), fees).total, 0);
+
+    const lotDetails = lots.map((l, idx) => {
+      const q = Math.max(0, Number(l.shares || 0));
+      const px = Number(l.price || 0);
+      const gross = q * px;
+      const isT0 = typeof l.isT0 === "boolean" ? l.isT0 : Boolean(f.isT0);
+      const feeCfg = typeof l.isT0 === "boolean" ? { ...f, isT0 } : f;
+      const fee = _hasFrozenFee(l.fee) ? Number(l.fee) : calcThndrFee(gross, feeCfg).total;
+      const date = String(l.date || item.date || "").slice(0, 10);
+      return { idx, date, shares: q, price: px, gross, fee, isT0 };
+    });
+
+    const totalBoughtShares = lotDetails.reduce((s, l) => s + l.shares, 0);
+    const totalBuyGross = lotDetails.reduce((s, l) => s + l.gross, 0);
+    const totalBuyFees = lotDetails.reduce((s, l) => s + l.fee, 0);
+    const totalBuyOutflow = totalBuyGross + totalBuyFees;
 
     let realizedNet = 0;
     let settledProceeds = 0;
@@ -787,35 +807,61 @@
     let lastSellPrice = null;
     let maxSellPrice = null;
     let minSellPrice = null;
+    const sellDetails = [];
 
     // Moving average cost in chronological order: a later buy never changes an earlier sale's profit,
     // and out-of-order or excess sells are clamped to currently held shares so heldGross/remainShares stay consistent.
     const events = [
-      ...lots.map((l, idx) => ({ ...l, buy: true, _idx: idx, _sortDate: String(l.date || item.date || "").slice(0, 10) })),
+      ...lots.map((l, idx) => ({ ...l, buy: true, _idx: idx, _lot: lotDetails[idx], _sortDate: String(l.date || item.date || "").slice(0, 10) })),
       ...sells.map((x, idx) => ({ ...x, buy: false, _idx: idx, _sortDate: String(x.date || todayIso || "9999-12-31").slice(0, 10) })),
     ].sort((a, b) => a._sortDate.localeCompare(b._sortDate) || (a.ts || 0) - (b.ts || 0) || Number(b.buy) - Number(a.buy) || a._idx - b._idx);
 
     let held = 0, heldGross = 0, heldFee = 0, lastAvg = Number(item.entryPrice || 0);
     events.forEach((ev) => {
-      const q = Math.max(0, Number(ev.shares || 0));
-      const px = Number(ev.price || 0);
-      const gross = q * px;
       if (ev.buy) {
-        held += q; heldGross += gross; heldFee += calcThndrFee(gross, fees).total;
+        held += ev._lot.shares;
+        heldGross += ev._lot.gross;
+        heldFee += ev._lot.fee;
         if (held > 0) lastAvg = heldGross / held;
         return;
       }
+      const q = Math.max(0, Number(ev.shares || 0));
+      const px = Number(ev.price || 0);
       const sold = Math.min(q, held);
-      if (sold <= 0) return;
+      const sDate = String(ev.date || todayIso || "").slice(0, 10);
+      const isT0 = typeof ev.isT0 === "boolean" ? ev.isT0 : Boolean(f.isT0);
+      const sellFeeCfg = typeof ev.isT0 === "boolean" ? { ...f, isT0 } : f;
+      if (sold <= 0) {
+        sellDetails.push({
+          idx: ev._idx,
+          date: sDate,
+          shares: 0,
+          price: px,
+          gross: 0,
+          fee: 0,
+          netProceeds: 0,
+          isT0,
+          settled: true,
+          settleDate: sDate || null,
+        });
+        return;
+      }
       const frac = sold / held;
-      const sFee = calcThndrFee(sold * px, fees).total;
+      const sellGross = sold * px;
+      let sFee;
+      if (_hasFrozenFee(ev.fee)) {
+        const rawFrozen = Number(ev.fee);
+        sFee = q > 0 && sold < q ? rawFrozen * (sold / q) : rawFrozen;
+      } else {
+        sFee = calcThndrFee(sellGross, sellFeeCfg).total;
+      }
       totalSellFees += sFee;
       effectiveSoldShares += sold;
-      soldGross += sold * px;
+      soldGross += sellGross;
       lastSellPrice = px;
       if (maxSellPrice === null || px > maxSellPrice) maxSellPrice = px;
       if (minSellPrice === null || px < minSellPrice) minSellPrice = px;
-      const netProceeds = sold * px - sFee;
+      const netProceeds = sellGross - sFee;
       realizedNet += netProceeds - (heldGross + heldFee) * frac;
       held -= sold;
       if (held <= 1e-9) {
@@ -826,16 +872,29 @@
         heldGross *= (1 - frac);
         heldFee *= (1 - frac);
       }
-      const sDate = String(ev.date || todayIso).slice(0, 10);
       const tDays = countTradingDaysBetween(sDate, String(todayIso || "").slice(0, 10));
-      if (fees.isT0 || tDays >= 2) {
+      const settled = isT0 || tDays >= 2;
+      const settleDate = isT0 ? (sDate || null) : (sDate ? addTradingDays(sDate, 2) : null);
+      if (settled) {
         settledProceeds += netProceeds;
       } else {
         unsettledProceeds += netProceeds;
-        const sd = addTradingDays(sDate, 2);
-        if (!nextSettleDate || sd < nextSettleDate) nextSettleDate = sd;
+        if (settleDate && (!nextSettleDate || settleDate < nextSettleDate)) nextSettleDate = settleDate;
       }
+      sellDetails.push({
+        idx: ev._idx,
+        date: sDate,
+        shares: sold,
+        price: px,
+        gross: sellGross,
+        fee: sFee,
+        netProceeds,
+        isT0,
+        settled,
+        settleDate,
+      });
     });
+    sellDetails.sort((a, b) => a.idx - b.idx);
 
     const totalSoldShares = effectiveSoldShares;
     const remainShares = Math.max(0, held);
@@ -850,11 +909,20 @@
 
     const remainCost = remainShares > 0 ? heldGross + heldFee : 0;
     const remainBuyFee = remainShares > 0 ? heldFee : 0;
-    const remainSellFee = remainShares > 0 ? calcThndrFee(remainShares * curPrice, fees).total : 0;
+    const remainSellFee = remainShares > 0 ? calcThndrFee(remainShares * curPrice, f).total : 0;
     const unrealizedNet = remainShares > 0 ? (remainShares * curPrice - remainSellFee - remainCost) : 0;
     const totalNet = unrealizedNet + realizedNet + dividends;
-    const totalInvested = totalBuyGross + totalBuyFees;
+    const totalInvested = totalBuyOutflow;
     const pnlPct = totalInvested > 0 ? (totalNet / totalInvested) * 100 : 0;
+    const status = remainShares === 0 ? "closed" : "open";
+
+    const initialSl = Number(item.initialSl || 0) > 0 ? Number(item.initialSl) : null;
+    const initialRiskEgp = (initialSl !== null && initialSl < avgEntry && totalBoughtShares > 0)
+      ? (totalBoughtShares * (avgEntry - initialSl) + totalBuyFees + calcThndrFee(totalBoughtShares * initialSl, f).total)
+      : null;
+    const rMultiple = (status === "closed" && initialRiskEgp !== null && initialRiskEgp > 0)
+      ? (totalNet / initialRiskEgp)
+      : null;
 
     return {
       ...item,
@@ -879,11 +947,18 @@
       dividends,
       totalNet,
       totalInvested,
+      totalBuyOutflow,
       pnlPct,
       settledProceeds,
+      settledSellInflow: settledProceeds,
       unsettledProceeds,
       nextSettleDate,
-      status: remainShares === 0 ? "closed" : "open",
+      lotDetails,
+      sellDetails,
+      initialSl,
+      initialRiskEgp,
+      rMultiple,
+      status,
     };
   }
 
@@ -1183,6 +1258,8 @@
         expectancyEgp: null,
         totalClosedNetEgp: 0,
         totalFeesPaid,
+        avgR: null,
+        rTrackedCount: 0,
         recurringMistakes: [],
       };
     }
@@ -1200,6 +1277,12 @@
     const avgLossPct = losses.length ? losses.reduce((a, x) => a + Number(x.pnlPct || 0), 0) / losses.length : null;
     const profitFactor = grossLossEgp > 0 ? grossProfitEgp / grossLossEgp : null;
     const profitFactorNoLosses = grossLossEgp === 0 && grossProfitEgp > 0;
+
+    const rVals = closed
+      .filter((x) => x.rMultiple !== null && x.rMultiple !== undefined && Number.isFinite(Number(x.rMultiple)))
+      .map((x) => Number(x.rMultiple));
+    const rTrackedCount = rVals.length;
+    const avgR = rTrackedCount > 0 ? rVals.reduce((a, b) => a + b, 0) / rTrackedCount : null;
 
     // Evidence-based recurring mistakes (derived strictly from recorded closed trades)
     const mistakes = [];
@@ -1273,6 +1356,8 @@
       expectancyEgp: totalClosedNetEgp / closed.length,
       totalClosedNetEgp,
       totalFeesPaid,
+      avgR,
+      rTrackedCount,
       recurringMistakes: mistakes,
     };
   }
@@ -1630,6 +1715,350 @@
     };
   }
 
+  function _maxIntShares(hiBound, limit, fn) {
+    if (!Number.isFinite(limit) || limit <= 0 || !Number.isFinite(hiBound) || hiBound <= 0) return 0;
+    let lo = 0;
+    let hi = Math.floor(hiBound);
+    while (lo < hi) {
+      const mid = lo + Math.floor((hi - lo + 1) / 2);
+      if (fn(mid) <= limit) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  // Phase B: Fee-aware position sizing with remaining open-risk cap, available cash cap, liquidity check, and EGX ±10%/±20% limits
+  function calcPositionSize({
+    capital,
+    riskPct = 1.5,
+    maxPosPct = 25,
+    entryPrice,
+    stopLoss,
+    fees = DEFAULT_FEES,
+    remainingRiskEgp = null,
+    availableCash = null,
+    avgVal30 = null,
+  } = {}) {
+    const cap = Number(capital);
+    const rPct = Number(riskPct);
+    const mPosPct = (maxPosPct === null || maxPosPct === undefined) ? 25 : Number(maxPosPct);
+    const entry = Number(entryPrice);
+    const sl = Number(stopLoss);
+
+    if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(sl) || sl <= 0) {
+      return {
+        valid: false,
+        reasonAr: "سعر الدخول ووقف الخسارة يجب أن يكونا أكبر من صفر",
+        reasonEn: "Entry price and stop loss must be greater than zero",
+        shares: 0,
+      };
+    }
+    if (sl >= entry) {
+      return {
+        valid: false,
+        reasonAr: "وقف الخسارة يجب أن يكون أقل من سعر الدخول",
+        reasonEn: "Stop loss must be below entry price",
+        shares: 0,
+      };
+    }
+    if (!Number.isFinite(cap) || cap <= 0 || !Number.isFinite(rPct) || rPct <= 0) {
+      return {
+        valid: false,
+        reasonAr: "رأس المال ونسبة المخاطرة يجب أن يكونا أكبر من صفر",
+        reasonEn: "Capital and risk % must be greater than zero",
+        shares: 0,
+      };
+    }
+
+    const f = fees || DEFAULT_FEES;
+    const riskPerShare = entry - sl;
+    const riskBudget = cap * (rPct / 100);
+    const hasRemRisk = remainingRiskEgp !== null && remainingRiskEgp !== undefined && remainingRiskEgp !== "" && Number.isFinite(Number(remainingRiskEgp));
+    const remRiskClamped = hasRemRisk ? Math.max(0, Number(remainingRiskEgp)) : null;
+    const exceedsRemainingRisk = hasRemRisk && riskBudget > remRiskClamped;
+    const effectiveRiskBudget = hasRemRisk ? Math.min(riskBudget, remRiskClamped) : riskBudget;
+
+    const maxPosValue = Number.isFinite(mPosPct) && mPosPct > 0 ? cap * (mPosPct / 100) : 0;
+    const hasCash = availableCash !== null && availableCash !== undefined && availableCash !== "" && Number.isFinite(Number(availableCash));
+    const cashLimit = hasCash ? Math.max(0, Number(availableCash)) : null;
+
+    const costAt = (n) => (n <= 0 ? 0 : n * entry + calcThndrFee(n * entry, f).total);
+    const lossAt = (n) => (n <= 0 ? 0 : n * riskPerShare + calcThndrFee(n * entry, f).total + calcThndrFee(n * sl, f).total);
+
+    const qByBaseRisk = _maxIntShares(Math.floor(riskBudget / riskPerShare), riskBudget, lossAt);
+    const qByRemRisk = hasRemRisk ? _maxIntShares(Math.floor(remRiskClamped / riskPerShare), remRiskClamped, lossAt) : Infinity;
+    const qByRisk = _maxIntShares(Math.floor(effectiveRiskBudget / riskPerShare), effectiveRiskBudget, lossAt);
+    const qByMaxPos = _maxIntShares(Math.floor(maxPosValue / entry), maxPosValue, costAt);
+    const qByCash = hasCash ? _maxIntShares(Math.floor(cashLimit / entry), cashLimit, costAt) : Infinity;
+
+    const qBeforeCash = Math.min(qByRisk, qByMaxPos);
+    const shares = Math.max(0, Math.min(qBeforeCash, qByCash));
+    const exceedsCash = hasCash && qByCash < qBeforeCash;
+
+    let cappedBy = "risk";
+    if (hasCash && qByCash < qBeforeCash) {
+      cappedBy = "cash";
+    } else if (hasRemRisk && qByRemRisk < qByBaseRisk && qByRemRisk <= qByMaxPos) {
+      cappedBy = "remainingRisk";
+    } else if (qByMaxPos < qByRisk) {
+      cappedBy = "maxPos";
+    } else if (hasCash && qByCash === 0 && shares === 0 && cashLimit === 0 && !exceedsRemainingRisk) {
+      cappedBy = "cash";
+    }
+
+    const grossCost = shares * entry;
+    const buyFee = shares > 0 ? calcThndrFee(grossCost, f).total : 0;
+    const totalCost = grossCost + buyFee;
+    const sellFeeAtSl = shares > 0 ? calcThndrFee(shares * sl, f).total : 0;
+    const totalRiskEgp = shares > 0 ? (shares * riskPerShare + buyFee + sellFeeAtSl) : 0;
+    const riskOfCapitalPct = (totalRiskEgp / cap) * 100;
+    const posOfCapitalPct = (totalCost / cap) * 100;
+    const liq = Number(avgVal30 || 0);
+    const exceedsLiq5Pct = Number.isFinite(liq) && liq > 0 && grossCost > liq * 0.05;
+
+    return {
+      valid: true,
+      shares,
+      grossCost,
+      buyFee,
+      totalCost,
+      sellFeeAtSl,
+      riskPerShare,
+      totalRiskEgp,
+      riskOfCapitalPct,
+      posOfCapitalPct,
+      cappedBy,
+      exceedsRemainingRisk,
+      exceedsCash,
+      exceedsLiq5Pct,
+      limitUp10: entry * 1.10,
+      limitDown10: entry * 0.90,
+      limitUp20: entry * 1.20,
+      limitDown20: entry * 0.80,
+    };
+  }
+
+  // Phase B: Unified Cash Ledger & T+2 Buying Power (never invents cash when zero deposits are logged!)
+  function computeCashLedger({ enrichedItems, cashflows, todayIso } = {}) {
+    const items = Array.isArray(enrichedItems) ? enrichedItems : [];
+    const refDate = todayIso ? String(todayIso).slice(0, 10) : null;
+    const openMarketValue = items.reduce(
+      (sum, x) => sum + Math.max(0, Number(x && x.remainShares || 0)) * Math.max(0, Number(x && x.curPrice || 0)),
+      0
+    );
+
+    const validCfs = (Array.isArray(cashflows) ? cashflows : [])
+      .filter((cf) => {
+        if (!cf || !cf.date) return false;
+        const amt = Number(cf.amount);
+        if (!Number.isFinite(amt) || amt <= 0) return false;
+        if (cf.type !== "deposit" && cf.type !== "withdrawal") return false;
+        const d = String(cf.date).slice(0, 10);
+        if (refDate && d > refDate) return false;
+        return true;
+      })
+      .map((cf) => ({ ...cf, date: String(cf.date).slice(0, 10), amount: Number(cf.amount) }));
+
+    if (!validCfs.length) {
+      return {
+        hasCashflows: false,
+        totalDeposited: 0,
+        totalWithdrawn: 0,
+        netContributed: 0,
+        totalBuyOutflow: 0,
+        settledSellInflow: 0,
+        unsettledSellInflow: 0,
+        nextSettleDate: null,
+        totalDividends: 0,
+        settledCash: null,
+        totalCash: null,
+        openMarketValue,
+        totalEquity: null,
+      };
+    }
+
+    let totalDeposited = 0;
+    let totalWithdrawn = 0;
+    validCfs.forEach((cf) => {
+      if (cf.type === "deposit") totalDeposited += cf.amount;
+      else totalWithdrawn += cf.amount;
+    });
+    const netContributed = totalDeposited - totalWithdrawn;
+
+    let totalBuyOutflow = 0;
+    let settledSellInflow = 0;
+    let unsettledSellInflow = 0;
+    let nextSettleDate = null;
+    let totalDividends = 0;
+
+    items.forEach((x) => {
+      if (!x) return;
+      if (Array.isArray(x.lotDetails)) {
+        x.lotDetails.forEach((l) => {
+          totalBuyOutflow += Number(l.gross || 0) + Number(l.fee || 0);
+        });
+      } else {
+        totalBuyOutflow += Number(x.totalBuyOutflow ?? x.totalInvested ?? 0);
+      }
+
+      if (Array.isArray(x.sellDetails)) {
+        x.sellDetails.forEach((sd) => {
+          const np = Number(sd.netProceeds || 0);
+          if (sd.settled === true) {
+            settledSellInflow += np;
+          } else {
+            unsettledSellInflow += np;
+            if (sd.settleDate && (!nextSettleDate || sd.settleDate < nextSettleDate)) {
+              nextSettleDate = sd.settleDate;
+            }
+          }
+        });
+      } else {
+        settledSellInflow += Number(x.settledSellInflow ?? x.settledProceeds ?? 0);
+        const uns = Number(x.unsettledProceeds || 0);
+        unsettledSellInflow += uns;
+        if (uns > 0 && x.nextSettleDate && (!nextSettleDate || x.nextSettleDate < nextSettleDate)) {
+          nextSettleDate = x.nextSettleDate;
+        }
+      }
+
+      totalDividends += Number(x.dividends || 0);
+    });
+
+    const settledCash = netContributed - totalBuyOutflow + settledSellInflow + totalDividends;
+    const totalCash = settledCash + unsettledSellInflow;
+    const totalEquity = totalCash + openMarketValue;
+
+    return {
+      hasCashflows: true,
+      totalDeposited,
+      totalWithdrawn,
+      netContributed,
+      totalBuyOutflow,
+      settledSellInflow,
+      unsettledSellInflow,
+      nextSettleDate,
+      totalDividends,
+      settledCash,
+      totalCash,
+      openMarketValue,
+      totalEquity,
+    };
+  }
+
+  function _normalizeDigits(str) {
+    return String(str)
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+      .replace(/٬/g, ",")
+      .replace(/٫/g, ".");
+  }
+
+  const ORDER_PARSE_STOPWORDS = new Set([
+    "BUY", "SELL", "SOLD", "BOUGHT", "EGP", "USD", "EGX", "QTY", "AVG", "SHS",
+    "PER", "FOR", "THE", "AND", "FEE", "FEES", "ORDER", "LIMIT", "PRICE",
+    "SHARE", "SHARES", "TOTAL", "FILL", "FILLED", "EXEC", "DONE", "THNDR",
+    "MARKET", "FROM", "WITH", "AT",
+  ]);
+
+  // Phase B: Arabic/English Thndr-style order fill parser
+  function parseThndrOrderText(rawText, knownTickers = []) {
+    if (typeof rawText !== "string" || !rawText.trim()) return { ok: false };
+    const text = _normalizeDigits(rawText.trim());
+
+    // Side detection (Arabic & English)
+    const sellMatch = /(?:بيع|بعت|مبيعات|مبيع|تخارج)|\b(?:sell|sold|short|exit)\b/i.exec(text);
+    const buyMatch = /(?:شراء|اشتريت|شرا|مشتريات)|\b(?:buy|bought|long)\b/i.exec(text);
+    let side = "buy";
+    if (sellMatch && !buyMatch) side = "sell";
+    else if (sellMatch && buyMatch) side = sellMatch.index < buyMatch.index ? "sell" : "buy";
+
+    // Ticker matching: knownTickers (case-insensitive) first, then valid 3-5 uppercase letters
+    const knownSet = new Set(
+      (Array.isArray(knownTickers) ? knownTickers : [])
+        .filter((t) => typeof t === "string" && t.trim())
+        .map((t) => t.trim().toUpperCase())
+    );
+
+    const latinTokens = [];
+    const tokRe = /(?<![A-Za-z0-9])[A-Za-z][A-Za-z0-9]{1,7}(?![A-Za-z0-9])/g;
+    let tm;
+    while ((tm = tokRe.exec(text)) !== null) {
+      latinTokens.push({ raw: tm[0], up: tm[0].toUpperCase(), index: tm.index, end: tm.index + tm[0].length });
+    }
+
+    let matchedTok = null;
+    if (knownSet.size > 0) {
+      matchedTok = latinTokens.find((t) => knownSet.has(t.up)) || null;
+    }
+    if (!matchedTok) {
+      matchedTok = latinTokens.find((t) => /^[A-Z]{3,5}$/.test(t.raw) && !ORDER_PARSE_STOPWORDS.has(t.raw)) || null;
+    }
+    if (!matchedTok) return { ok: false };
+    const ticker = matchedTok.up;
+
+    // Blank out the matched ticker span and any date/time tokens before extracting numbers
+    let numText = text.slice(0, matchedTok.index) + " ".repeat(matchedTok.raw.length) + text.slice(matchedTok.end);
+    numText = numText
+      .replace(/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g, (s) => " ".repeat(s.length))
+      .replace(/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b/g, (s) => " ".repeat(s.length))
+      .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, (s) => " ".repeat(s.length));
+
+    const nums = [];
+    const numRe = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
+    let nm;
+    while ((nm = numRe.exec(numText)) !== null) {
+      const val = Number(nm[0].replace(/,/g, ""));
+      if (Number.isFinite(val) && val > 0) {
+        nums.push({ raw: nm[0], val, index: nm.index, end: nm.index + nm[0].length });
+      }
+    }
+    if (nums.length < 2) return { ok: false };
+
+    const pricePrefixRe = /(?:@|(?:^|[\s:;,()\-])(?:بسعر|سعر|على|علي|at|price|px|avg))\s*[:=]?\s*$/i;
+    const sharesPrefixRe = /(?:^|[\s:;,()\-])(?:عدد|كمية|كميه|qty|quantity|shares?)\s*[:=]?\s*$/i;
+    const sharesSuffixRe = /^\s*(?:سهم|أسهم|اسهم|سهما|shares?|shs?)(?=$|[\s:;,()\-])/i;
+
+    let priceIdx = null;
+    let sharesIdx = null;
+    nums.forEach((n, idx) => {
+      const before = numText.slice(0, n.index);
+      const after = numText.slice(n.end);
+      if (priceIdx === null && pricePrefixRe.test(before)) {
+        priceIdx = idx;
+      }
+      if (sharesIdx === null && (sharesPrefixRe.test(before) || sharesSuffixRe.test(after))) {
+        if (idx !== priceIdx) sharesIdx = idx;
+      }
+    });
+
+    if (priceIdx !== null && sharesIdx === null) {
+      const intCand = nums.findIndex((n, i) => i !== priceIdx && Number.isInteger(n.val));
+      sharesIdx = intCand >= 0 ? intCand : nums.findIndex((_, i) => i !== priceIdx);
+    } else if (sharesIdx !== null && priceIdx === null) {
+      priceIdx = nums.findIndex((_, i) => i !== sharesIdx);
+    } else if (sharesIdx === null && priceIdx === null) {
+      if (!Number.isInteger(nums[0].val) && Number.isInteger(nums[1].val)) {
+        sharesIdx = 1;
+        priceIdx = 0;
+      } else {
+        sharesIdx = 0;
+        priceIdx = 1;
+      }
+    }
+
+    if (sharesIdx === null || sharesIdx < 0 || priceIdx === null || priceIdx < 0 || sharesIdx === priceIdx) {
+      return { ok: false };
+    }
+
+    const shares = nums[sharesIdx].val;
+    const price = nums[priceIdx].val;
+    if (!Number.isFinite(shares) || shares <= 0 || !Number.isInteger(shares)) return { ok: false };
+    if (!Number.isFinite(price) || price <= 0) return { ok: false };
+
+    return { ok: true, ticker, shares, price, side };
+  }
+
   return {
     sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, DEFAULT_BUY_GATE, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS, EGX_HOLIDAYS,
     setHolidayCalendar, getHolidayName, getHolidayCalendarStatus,
@@ -1639,5 +2068,6 @@
     analyzePortfolioRisk, computeOpenPortfolioRisk, computeJournalAnalytics,
     computeBenchmarkComparison, computeCompletedBreakoutHigh, evaluateCustomAlert, getPortfolioEventsAndMorningSummary,
     computeMarketMood, computeMoneyFlow, computeSessionStats,
+    calcPositionSize, computeCashLedger, parseThndrOrderText,
   };
 });

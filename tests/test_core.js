@@ -649,6 +649,260 @@ test("rebound entry mode never inverts entryLow > close or stopLoss >= close whe
   }
 });
 
+test("calcPositionSize enforces fee-aware risk, maxPos, remainingRisk, availableCash, liquidity 5%, limits, and SL>=entry rejection", () => {
+  const f = EGXCore.DEFAULT_FEES;
+
+  // Reject stopLoss >= entryPrice with exact messages
+  const eqSl = EGXCore.calcPositionSize({ capital: 100000, entryPrice: 100, stopLoss: 100 });
+  assert.strictEqual(eqSl.valid, false);
+  assert.strictEqual(eqSl.shares, 0);
+  assert.strictEqual(eqSl.reasonAr, "وقف الخسارة يجب أن يكون أقل من سعر الدخول");
+  assert.strictEqual(eqSl.reasonEn, "Stop loss must be below entry price");
+
+  const gtSl = EGXCore.calcPositionSize({ capital: 100000, entryPrice: 100, stopLoss: 105 });
+  assert.strictEqual(gtSl.valid, false);
+  assert.strictEqual(gtSl.shares, 0);
+
+  const badCap = EGXCore.calcPositionSize({ capital: 0, entryPrice: 100, stopLoss: 90 });
+  assert.strictEqual(badCap.valid, false);
+
+  // Fee-aware risk sizing: capital 100k, risk 1.5% = 1500 EGP, entry 100, SL 90 (risk/sh = 10)
+  // Without fees, 150 shares = 1500; with Thndr buy+sell fees, max exact integer must be < 150!
+  const rRisk = EGXCore.calcPositionSize({ capital: 100000, riskPct: 1.5, maxPosPct: 25, entryPrice: 100, stopLoss: 90, fees: f });
+  assert.strictEqual(rRisk.valid, true);
+  assert.strictEqual(rRisk.cappedBy, "risk");
+  assert.ok(rRisk.shares > 0 && rRisk.shares < 150, `Fee-aware shares (${rRisk.shares}) must be < 150`);
+  assert.ok(rRisk.totalRiskEgp <= 1500, `Total risk (${rRisk.totalRiskEgp}) must be <= 1500`);
+  const nextLoss = (rRisk.shares + 1) * 10 + EGXCore.calcThndrFee((rRisk.shares + 1) * 100, f).total + EGXCore.calcThndrFee((rRisk.shares + 1) * 90, f).total;
+  assert.ok(nextLoss > 1500, `shares+1 loss (${nextLoss}) must exceed 1500 budget (proves exact maximum)`);
+  approx(rRisk.totalCost, rRisk.grossCost + rRisk.buyFee, 0.001);
+  approx(rRisk.limitUp10, 110, 0.001);
+  approx(rRisk.limitDown10, 90, 0.001);
+  approx(rRisk.limitUp20, 120, 0.001);
+  approx(rRisk.limitDown20, 80, 0.001);
+
+  // Max position % cap: tight stop (entry 100, SL 99) -> capped by 25% maxPos = 25,000 EGP
+  const rPos = EGXCore.calcPositionSize({ capital: 100000, riskPct: 2, maxPosPct: 25, entryPrice: 100, stopLoss: 99, fees: f });
+  assert.strictEqual(rPos.cappedBy, "maxPos");
+  assert.ok(rPos.totalCost <= 25000);
+  const nextCost = (rPos.shares + 1) * 100 + EGXCore.calcThndrFee((rPos.shares + 1) * 100, f).total;
+  assert.ok(nextCost > 25000);
+
+  // Remaining open-risk cap: riskBudget 1500 > remainingRiskEgp 600
+  const rRem = EGXCore.calcPositionSize({ capital: 100000, riskPct: 1.5, maxPosPct: 25, entryPrice: 100, stopLoss: 90, fees: f, remainingRiskEgp: 600 });
+  assert.strictEqual(rRem.exceedsRemainingRisk, true);
+  assert.strictEqual(rRem.cappedBy, "remainingRisk");
+  assert.ok(rRem.totalRiskEgp <= 600 && rRem.shares < rRisk.shares);
+
+  // Exhausted/negative remaining risk -> 0 shares
+  const rZeroRem = EGXCore.calcPositionSize({ capital: 100000, riskPct: 1.5, entryPrice: 100, stopLoss: 90, fees: f, remainingRiskEgp: -100 });
+  assert.strictEqual(rZeroRem.shares, 0);
+  assert.strictEqual(rZeroRem.exceedsRemainingRisk, true);
+
+  // Available cash cap: only 5,000 EGP cash available
+  const rCash = EGXCore.calcPositionSize({ capital: 100000, riskPct: 1.5, maxPosPct: 25, entryPrice: 100, stopLoss: 90, fees: f, availableCash: 5000 });
+  assert.strictEqual(rCash.exceedsCash, true);
+  assert.strictEqual(rCash.cappedBy, "cash");
+  assert.ok(rCash.totalCost <= 5000 && rCash.shares === 49);
+
+  // Liquidity >5% check
+  const rLiq = EGXCore.calcPositionSize({ capital: 100000, riskPct: 1.5, maxPosPct: 25, entryPrice: 100, stopLoss: 90, fees: f, avgVal30: 100000 });
+  assert.strictEqual(rLiq.exceedsLiq5Pct, true, "grossCost ~14k > 5% of 100k avgVal30 must flag exceedsLiq5Pct");
+  const rLiqOk = EGXCore.calcPositionSize({ capital: 100000, riskPct: 1.5, maxPosPct: 25, entryPrice: 100, stopLoss: 90, fees: f, avgVal30: 10000000 });
+  assert.strictEqual(rLiqOk.exceedsLiq5Pct, false);
+});
+
+test("computeCashLedger handles empty cashflows honestly and tracks T+2 settled vs unsettled cash & equity", () => {
+  const f = EGXCore.DEFAULT_FEES;
+  const item = EGXCore.computePortfolioItem({
+    ticker: "COMI",
+    lots: [{ shares: 100, price: 100, date: "2026-12-20" }],
+    sells: [
+      { shares: 40, price: 120, date: "2026-12-22" }, // Tue -> settled on Sat 2026-12-26
+      { shares: 20, price: 125, date: "2026-12-24" }, // Thu -> unsettled on Sat 2026-12-26 (settles Mon 2026-12-28)
+    ],
+    dividends: 300,
+  }, 130, f, "2026-12-26");
+
+  // Zero valid cashflows -> never invent cash!
+  const noCf = EGXCore.computeCashLedger({ enrichedItems: [item], cashflows: [], todayIso: "2026-12-26" });
+  assert.strictEqual(noCf.hasCashflows, false);
+  assert.strictEqual(noCf.settledCash, null);
+  assert.strictEqual(noCf.totalCash, null);
+  assert.strictEqual(noCf.totalEquity, null);
+  approx(noCf.openMarketValue, 40 * 130, 0.01);
+
+  // Future-dated cashflows only -> still hasCashflows: false
+  const futOnly = EGXCore.computeCashLedger({
+    enrichedItems: [item],
+    cashflows: [{ date: "2027-01-10", type: "deposit", amount: 50000 }],
+    todayIso: "2026-12-26",
+  });
+  assert.strictEqual(futOnly.hasCashflows, false);
+  assert.strictEqual(futOnly.settledCash, null);
+
+  // Real cashflows on Saturday 2026-12-26 (Thu sell still unsettled)
+  const cfs = [
+    { date: "2026-12-01", type: "deposit", amount: 50000 },
+    { date: "2026-12-10", type: "withdrawal", amount: 10000 },
+    { date: "2027-01-10", type: "deposit", amount: 99999 }, // future -> ignored
+  ];
+  const satLedger = EGXCore.computeCashLedger({ enrichedItems: [item], cashflows: cfs, todayIso: "2026-12-26" });
+  assert.strictEqual(satLedger.hasCashflows, true);
+  assert.strictEqual(satLedger.totalDeposited, 50000);
+  assert.strictEqual(satLedger.totalWithdrawn, 10000);
+  assert.strictEqual(satLedger.netContributed, 40000);
+  const expBuyOut = 10000 + EGXCore.calcThndrFee(10000, f).total;
+  const expSettledSell = 4800 - EGXCore.calcThndrFee(4800, f).total;
+  const expUnsettledSell = 2500 - EGXCore.calcThndrFee(2500, f).total;
+  approx(satLedger.totalBuyOutflow, expBuyOut, 0.01);
+  approx(satLedger.settledSellInflow, expSettledSell, 0.01);
+  approx(satLedger.unsettledSellInflow, expUnsettledSell, 0.01);
+  assert.strictEqual(satLedger.nextSettleDate, "2026-12-28");
+  assert.strictEqual(satLedger.totalDividends, 300);
+  approx(satLedger.settledCash, 40000 - expBuyOut + expSettledSell + 300, 0.01);
+  approx(satLedger.totalCash, satLedger.settledCash + expUnsettledSell, 0.01);
+  approx(satLedger.openMarketValue, 5200, 0.01);
+  approx(satLedger.totalEquity, satLedger.totalCash + 5200, 0.01);
+
+  // On Monday 2026-12-28, Thu sell settles -> unsettledSellInflow = 0, settledCash === totalCash
+  const monItem = EGXCore.computePortfolioItem({
+    ticker: "COMI",
+    lots: [{ shares: 100, price: 100, date: "2026-12-20" }],
+    sells: [
+      { shares: 40, price: 120, date: "2026-12-22" },
+      { shares: 20, price: 125, date: "2026-12-24" },
+    ],
+    dividends: 300,
+  }, 130, f, "2026-12-28");
+  const monLedger = EGXCore.computeCashLedger({ enrichedItems: [monItem], cashflows: cfs, todayIso: "2026-12-28" });
+  assert.strictEqual(monLedger.unsettledSellInflow, 0);
+  assert.strictEqual(monLedger.nextSettleDate, null);
+  approx(monLedger.settledCash, satLedger.totalCash, 0.01);
+  approx(monLedger.totalEquity, satLedger.totalEquity, 0.01);
+});
+
+test("computePortfolioItem honors frozen fees, per-sell isT0, lotDetails/sellDetails, R-multiple, and computeJournalAnalytics avgR", () => {
+  const stdFees = EGXCore.DEFAULT_FEES;
+  const traderFees = { ...EGXCore.DEFAULT_FEES, thndrTrader: true };
+
+  // Frozen fees must NOT change when user toggles Thndr Trader setting!
+  const frozenTrade = {
+    ticker: "COMI",
+    initialSl: 90,
+    sl: 95,
+    lots: [
+      { shares: 100, price: 100, date: "2026-12-10", fee: 25.5, isT0: false },
+    ],
+    sells: [
+      { shares: 50, price: 120, date: "2026-12-24", fee: 14.25, isT0: true }, // per-sell T0 -> settled immediately!
+      { shares: 50, price: 120, date: "2026-12-24", fee: 0, isT0: false },    // frozen 0 fee, T+2 -> unsettled on Sat!
+    ],
+  };
+
+  const resStd = EGXCore.computePortfolioItem(frozenTrade, 120, stdFees, "2026-12-26");
+  const resTrader = EGXCore.computePortfolioItem(frozenTrade, 120, traderFees, "2026-12-26");
+  approx(resStd.totalBuyFees, 25.5, 0.001);
+  approx(resTrader.totalBuyFees, 25.5, 0.001, "Frozen buy fee must not shift with fee settings");
+  approx(resStd.totalSellFees, 14.25, 0.001, "Frozen sell fee including 0 must be respected");
+  approx(resTrader.totalSellFees, 14.25, 0.001);
+  approx(resStd.totalBuyOutflow, 10025.5, 0.001);
+  assert.strictEqual(resStd.lotDetails.length, 1);
+  assert.strictEqual(resStd.lotDetails[0].fee, 25.5);
+  assert.strictEqual(resStd.sellDetails.length, 2);
+  assert.strictEqual(resStd.sellDetails[0].isT0, true);
+  assert.strictEqual(resStd.sellDetails[0].settled, true);
+  assert.strictEqual(resStd.sellDetails[1].isT0, false);
+  assert.strictEqual(resStd.sellDetails[1].settled, false);
+  assert.strictEqual(resStd.sellDetails[1].settleDate, "2026-12-28");
+  approx(resStd.settledSellInflow, 6000 - 14.25, 0.001);
+  approx(resStd.unsettledProceeds, 6000, 0.001);
+
+  // R-multiple check on closed trade
+  const expInitRisk = 100 * (100 - 90) + 25.5 + EGXCore.calcThndrFee(100 * 90, stdFees).total;
+  approx(resStd.initialRiskEgp, expInitRisk, 0.01);
+  approx(resStd.rMultiple, resStd.totalNet / expInitRisk, 0.001);
+  assert.ok(resStd.rMultiple > 1.8 && resStd.rMultiple < 2.0);
+
+  // Second closed trade with losing -1R
+  const loser = EGXCore.computePortfolioItem({
+    ticker: "ETEL",
+    initialSl: 90,
+    sl: 90,
+    lots: [{ shares: 100, price: 100, date: "2026-12-10" }],
+    sells: [{ shares: 100, price: 90, date: "2026-12-15" }],
+  }, 90, stdFees, "2026-12-26");
+  approx(loser.rMultiple, -1.0, 0.001, "Exact SL exit should yield -1.0R");
+
+  // Legacy closed trade with NO initialSl -> rMultiple must be null and not dilute avgR
+  const legacy = EGXCore.computePortfolioItem({
+    ticker: "EFID",
+    lots: [{ shares: 100, price: 20, date: "2026-12-10" }],
+    sells: [{ shares: 100, price: 25, date: "2026-12-15" }],
+  }, 25, stdFees, "2026-12-26");
+  assert.strictEqual(legacy.initialSl, null);
+  assert.strictEqual(legacy.rMultiple, null);
+
+  // Open trade with initialSl -> rMultiple must be null until closed
+  const openWithSl = EGXCore.computePortfolioItem({
+    ticker: "TMGH",
+    initialSl: 60,
+    lots: [{ shares: 100, price: 70, date: "2026-12-10" }],
+    sells: [],
+  }, 75, stdFees, "2026-12-26");
+  assert.ok(openWithSl.initialRiskEgp > 1000);
+  assert.strictEqual(openWithSl.rMultiple, null);
+
+  // Analytics avgR and rTrackedCount
+  const an = EGXCore.computeJournalAnalytics([resStd, loser, legacy, openWithSl]);
+  assert.strictEqual(an.rTrackedCount, 2);
+  approx(an.avgR, (resStd.rMultiple + loser.rMultiple) / 2, 0.001);
+
+  const anNoR = EGXCore.computeJournalAnalytics([legacy]);
+  assert.strictEqual(anNoR.rTrackedCount, 0);
+  assert.strictEqual(anNoR.avgR, null);
+
+  const anEmpty = EGXCore.computeJournalAnalytics([]);
+  assert.strictEqual(anEmpty.rTrackedCount, 0);
+  assert.strictEqual(anEmpty.avgR, null);
+});
+
+test("parseThndrOrderText parses Arabic, English, minimal, Arabic-Indic digits, and rejects invalid inputs", () => {
+  const known = ["COMI", "ETEL", "EFID", "ARAB", "TMGH", "VLMRA"];
+
+  const p1 = EGXCore.parseThndrOrderText("شراء 500 سهم COMI بسعر 128.50", known);
+  assert.deepStrictEqual(p1, { ok: true, ticker: "COMI", shares: 500, price: 128.5, side: "buy" });
+
+  const p2 = EGXCore.parseThndrOrderText("بيع 200 ETEL @ 145", known);
+  assert.deepStrictEqual(p2, { ok: true, ticker: "ETEL", shares: 200, price: 145, side: "sell" });
+
+  const p3 = EGXCore.parseThndrOrderText("Bought 300 EFID at 22.15");
+  assert.deepStrictEqual(p3, { ok: true, ticker: "EFID", shares: 300, price: 22.15, side: "buy" });
+
+  const p4 = EGXCore.parseThndrOrderText("ARAB 10000 0.276");
+  assert.deepStrictEqual(p4, { ok: true, ticker: "ARAB", shares: 10000, price: 0.276, side: "buy" });
+
+  // Case-insensitive match via knownTickers + commas + Arabic-Indic digits
+  const p5 = EGXCore.parseThndrOrderText("شراء 1,500 سهم comi بسعر 128.50 ج.م", known);
+  assert.deepStrictEqual(p5, { ok: true, ticker: "COMI", shares: 1500, price: 128.5, side: "buy" });
+
+  const p6 = EGXCore.parseThndrOrderText("شراء ٥٠٠ سهم COMI بسعر ١٢٨٫٥٠", known);
+  assert.deepStrictEqual(p6, { ok: true, ticker: "COMI", shares: 500, price: 128.5, side: "buy" });
+
+  // Price before quantity with explicit labels + uppercase BUY stopword skipped
+  const p7 = EGXCore.parseThndrOrderText("BUY TMGH @ 68.40 qty 1,250");
+  assert.deepStrictEqual(p7, { ok: true, ticker: "TMGH", shares: 1250, price: 68.4, side: "buy" });
+
+  const p8 = EGXCore.parseThndrOrderText("شراء COMI بسعر 128.50 عدد 500 سهم", known);
+  assert.deepStrictEqual(p8, { ok: true, ticker: "COMI", shares: 500, price: 128.5, side: "buy" });
+
+  // Invalid inputs
+  assert.strictEqual(EGXCore.parseThndrOrderText("").ok, false);
+  assert.strictEqual(EGXCore.parseThndrOrderText("COMI 500").ok, false);
+  assert.strictEqual(EGXCore.parseThndrOrderText("Buy 100 EGP @ 50").ok, false);
+  assert.strictEqual(EGXCore.parseThndrOrderText("شراء 50.5 سهم COMI بسعر 100", known).ok, false);
+});
+
 if (!process.exitCode) {
   console.log(`\nALL ${passed} EGXCore unit tests passed.`);
 }
