@@ -1051,6 +1051,104 @@ table.exec-hist-tbl th.num, table.exec-hist-tbl td.num { text-align: end; }
 table.exec-hist-tbl td { padding: 6px 6px; border-bottom: 1px solid var(--line2); vertical-align: middle; white-space: nowrap; }
 table.exec-hist-tbl tr:last-child td { border-bottom: none; }
 
+/* ================= TREND FOLLOWING SCREENER MODE ================= */
+.tf-banner {
+  background: var(--surface);
+  border: 1px solid #cfe0fb;
+  border-inline-start: 4px solid var(--blue);
+  border-radius: var(--r-lg);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tf-disclaimer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.tf-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.tf-source-note {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tf-rules-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tf-rule-chip {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink2);
+  background: var(--surface-soft);
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  padding: 4px 9px;
+  max-width: 100%;
+}
+.tf-empty-cell {
+  text-align: center !important;
+  padding: 28px 16px !important;
+}
+.tf-empty-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--navy);
+  margin-bottom: 5px;
+}
+.tf-empty-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+  max-width: 560px;
+  margin: 0 auto;
+  line-height: 1.55;
+}
+.tf-unavail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+}
+.tf-unavail-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line2);
+  min-width: 0;
+}
+.tf-unavail-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+
 @media (max-width: 640px) {
   .topbar { height: 58px; }
   .topbar-in { padding: 0 12px; gap: 6px; }
@@ -1077,6 +1175,9 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
   .pf-item { border-inline-end: none; }
   .dark-cta { padding: 20px 18px; }
   .chart-frame { height: 420px; }
+  .tf-banner { padding: 12px; }
+  .tf-banner .pill { white-space: normal; }
+  .tf-unavail-grid { grid-template-columns: 1fr; }
 }
 
 @media print {
@@ -1411,6 +1512,7 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
             </div>
           </div>
           <div class="chip-row">
+            <button id="btn-trend-toggle" class="btn-soft btn-sm" type="button" aria-pressed="false">📈 تريند فولوينج: متوقف</button>
             <label style="font-size:12px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer">
               <input id="chk-show-filtered" type="checkbox" checked style="width:auto" />
               <span data-i18n="showOnlyEligible">المؤهلة فقط</span>
@@ -1420,6 +1522,8 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
         </div>
       </div>
 
+      <div id="screener-trend-banner" class="hidden" style="margin-bottom:12px"></div>
+
       <div class="tbl-card">
         <div class="tbl-wrap">
           <table class="egx-tbl">
@@ -1428,6 +1532,8 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
           </table>
         </div>
       </div>
+
+      <div id="screener-trend-unavail" class="hidden" style="margin-top:12px"></div>
     </section>
 
     <!-- ================= 5. LIVE CHARTS WORKSPACE (PHOENIX /charts) ================= -->
@@ -1656,7 +1762,7 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
       </div>
       <div class="foot-bot">
         <span>إخلاء مسؤولية: أداة تحليلية وتعليمية للمساعدة في إدارة المخاطر وليست توصية مالية مرخصة أو دعوة للشراء أو البيع.</span>
-        <span class="font-mono ltr">EGX Phoenix v14 • Local-first Portfolio</span>
+        <span class="font-mono ltr">EGX Phoenix v15 • Local-first Portfolio</span>
       </div>
     </div>
   </footer>
@@ -1788,6 +1894,7 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
   <script id="egx-news-data" type="application/json">{"generatedAt":"2026-12-31 17:06 القاهرة","source":"Google News RSS (Arabic EGX disclosures & corporate actions)","count":40,"items":[{"title":"الرقابة المالية تعلن عدم ممانعتها لنشر تقرير إفصاح نظام الإثابة بـ\"إي فاينانس\"","link":"https://news.google.com/rss/articles/CBMi6gRBVV95cUxNR2lpOVNXdERYdG1WTkxCdUk1MDdMM19aMkJKalpaZWFtbWtfQmxjd0RWSDJPS1FKREFLajNiUlJ2TVBfVE5GR2MxN2hKTHJOc2tIUDktUWRua09GOGd6VFEweEtXeTF3U1g5b0JLRmVLd0pOeS1lbkxaX1N6MnNNRl9BbFVHUTR1NDlENzh0dUliTlpBSDRfVWJOa1hYam1QOEdRWTM3S0dvUjlnWlFPUF9EYUpYSWlOcXpJUzFRckxxOEZLOGY1S1c3R2xXNk9wZl9pWUMtOGlIRkZ3Q2RiQlVPYzY0bGdKT1lORGJJb1BkMlNFenlIT3FDanpUTWMyNm5nQnZGMVZsaFlRcHdCdHJteWR1SHpxRXRRUkpZMGtfb3JYQUNtUVFXa1VXSnpSZGxHLUw5UzF3VktoT1UtR3ROOVlIM0hYcmF6Y2pyZUlOUm5adnBwcG9wOTFVeW9FekRMeFB2d2YzQUVzYWhQM1hzbHpINzk1djdzZmd5ZTJWb0V6TThYMDJ5TGI5VGlvOURlSlBsclZjM2RsVUhqU3UzN1hleE5Vai1UQ1p2eENvMHhJUG1GRTlXNUxOVFN4YUM3OXFUdlM5eG1EM2JJSzJUS3R5cDZuTmc5WHN2dEpUeVRmRXFTR2FvQng1eVAzZUNEcVF6ak5hVEdob21zWm9PWjMtd0E2NGRaY3RGVXZORFRjeE5zY0cwWWVRRUJVcWRSbU16elFVMnNwR3oxZHEzU2MweFRtdUZoeFpJSjFra2lnYmFsX3c1U1BpLXA5VmxkMldjOWdIRXNnSXVpQTFrREtxQm53WEE?oc=5","source":"مباشر","publishedAt":"2026-12-31 11:58","category":"disclosure","tickers":["EFIH"]},{"title":"بقيمة 195 مليون جنيه.. الرقابة المالية توافق مبدئيا على زيادة رأس مال شركة المنصورة للدواجن","link":"https://news.google.com/rss/articles/CBMiRkFVX3lxTFBYeml1SkQwclI4cGtOTk5YMFExZE94UFJ2bVdSRzhnS3pPYnhuSEVGLUdoVHBHRkE2UDQ1VWlJOGgtMWtFNHc?oc=5","source":"القاهرة 24","publishedAt":"2026-12-30 15:42","category":"capital","tickers":["MPCO"]},{"title":"أخر حق لمشتري سهم الكابلات الكهربائية في اكتتاب زيادة رأس المال","link":"https://news.google.com/rss/articles/CBMiyAJBVV95cUxOYUpjbnhHLXFEaU9PcXhHSnZ1UXNOWERkTkEwOS1lOGpSdUFFZVRUVHFSWVc4SEd5MDY0MXd0bjRpWmQwR25BbmdFWkdyZEdERHo4Z0cwRjU3RkFhcHFfTGVzMmllUWRPaThSUkpKMFVtYkZnSFlyZWM1Z3hqUkc0aXFWaEM3Vm8wVE5BczF2R3BzLXhrd3laOUNPY3VfNUxNUWx1Y0lkVTJTbGhZV2JqaHE0OXY1TFNpSXBCdFNWUVo4Yk10UG9IRWp3NkJnajRXVENiUG5JdGFvb3dzdUNWQWhHbXJfREZNX0ZaS3g3SlYzMlU3eWxsdjcyWWZpUDlZVHVyc1VIWno2UEpReDBBVnpPUm50cVl6YklRcFE4cUVTUHl2WVpxMTFQQkZTMGdta2dXNVNtQW1iQXpHUmZDSEVuYWgzbUJV?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-30 03:36","category":"capital","tickers":["ELEC"]},{"title":"البورصة تحدد سعر فتح حق اكتتاب الكابلات الكهربائية المصرية عند 0.687 جنيه","link":"https://news.google.com/rss/articles/CBMiRkFVX3lxTE9zOXZYN1d3SF9NYnE2bUlSRUtxMWxuZ3BxTVVjNGpvNmFJcURmMk05OTROdkU0Qy1HNlZJdkJvZ2lrZVFoQmc?oc=5","source":"القاهرة 24","publishedAt":"2026-12-29 15:18","category":"capital","tickers":["ELEC"]},{"title":"اليوم.. نهاية حق اكتتاب مضاعفة رأسمال \"الكابلات الكهربائية\" إلى 1.3 مليار جنيه","link":"https://news.google.com/rss/articles/CBMiVkFVX3lxTE14bHA5bVVnOWlYdkh5cXZSYUFRR1luRUtBd1JZamJzS1RCUG1yaGJ5cWFOeUhYenNHUVV3dHZ0dktmQjJYZHNnSWZVajNmYjNKb18tMEdB?oc=5","source":"جريدة البورصة","publishedAt":"2026-12-29 13:07","category":"capital","tickers":["ELEC"]},{"title":"الرقابة المالية توافق مبدئيًا على زيادة رأسمال شركة الكابلات الكهربائية المصرية إلى 1.31 مليار جنيه","link":"https://news.google.com/rss/articles/CBMiRkFVX3lxTFA4ZFhHbF9sbFNDcFZKd2RoVDFmRm92SlBrWU9oLVU1OWNaV2FJN2RabDlQM1Y0UEhpTU14TU1NT01Tdy1WUFE?oc=5","source":"القاهرة 24","publishedAt":"2026-12-29 12:28","category":"capital","tickers":["ELEC"]},{"title":"بورصة مصر تحدد سعر فتح وضوابط تداول حق اكتتاب \"الكابلات الكهربائية\"","link":"https://news.google.com/rss/articles/CBMilwRBVV95cUxONTV6WWZ4WUhqaTNKaU1kYjhjNExLb0FTb0t1STlySENLMm1mbnVQd1UxTm1VZmFuM2pHVzRSWTBBbTFwRE5JVUtlYmotdHZBeklNek5oVVBpRXY2cnF3UU1iMHZ0M2FGYjBVT3Rrc1FtbTVSTzRCVG1ZRkZLYXVkYVhfVkFnZzZjVnRQU2RwcGIwazcyck1MTG1CaEhHYXFZT29panVqV09YWjNCcWFleHVhYkpDVHRSc3NpWVlLeTZpOTVNcXduM1M3STB2N1pwLTNucWFxdEh0aTdyeTdWWXNXNW1NZmNhNEVBa1BJUE5FbUVYX0NkRkxLVE9FeGhTZXk4N0xtMDNkdDdBV1RTTUczYXlYSldNZm1wYW5IMmdtNkNTa0xhN1lhb04tQzVrcnhua29MN1JiYjVKcmxTUjJhTkx6MllQX3VvdC1RY0lINmtjVnRBSHdnX3hOS2d1dmROMjMwMmVuUkVFaWdFV0RDb25xUmYtUkVOeTFvcHN3YndIY1J3REx4dnJWOEl4ZEp3ZjV5V0QyLTZ5SmVIMzhNNmVfc29MeHAyTHgwQWstZ3lPWXB2dFVjSHZvM0M5NW1jaFp4cHZIVUFSQkpZQlVqTGpHUzg2bUw2NjhvWVAwNlV3cGtyRk9IeEpJT0RScmp2aTl6NlRQT3BrdE9wNEJBdGRuSWdnMlA1M05za0tIeGtVRWtB?oc=5","source":"مباشر","publishedAt":"2026-12-29 12:09","category":"capital","tickers":["ELEC"]},{"title":"الرقابة المالية تطلق خلال أيام منظومة تداول شهادات الكربون فى البورصة المصرية","link":"https://news.google.com/rss/articles/CBMihwRBVV95cUxPTy1KMFExWmN5cmxaeG4xN2czckFPMDNudU1tSmRfX3RSOW5nQzUwamdsbjdXVTZoVnhzVlJkNDVwUjRjbm5ZeEd3M0pPNEJPZWU2SVdyYVdLSFZYY0xFM0k4QVlvQm96RjdpZk5NTnp4WDZKUTA0RmNfS1J0Tl9sekNmd2gwRXdONEs1UGpwTVZmbFZlV0xLbjVoaXVJdVkyTWV3a2J3R0RHcmpzaDdyWkRvZ3JMQk95bm9kZjBZc2ZHY25EVlFJRWh1TEVmMFo4Rjk0TnNWdFgzNG1OY1JnT3BaVFUtRnRCSnVCaWxwamVxSnc4NXVpQ3V4LTdnVVlGalJKeTM1NmlfOXhLMm85Mml2M1NINU9JS3hxVXFpcmlBVHhkN0U3ZDJxdWdVZ1pJVF9rUzdBQjh5VHhzejhUdVlFLUFzdFZVcklNMFFBR2VmVlc5NHpiQnVjSWNtQllZaWV5TGhFOXppR3E5QTdiLTlsZTAzZnktT2prV1BpN18wU1J2RlJ4dUgyM0pqZ2gwdXgxNENuLUFNQ1QzcWlrd00tT0tjNmd4aEdDUkg2ZWt0NnlkZVR2ZEE0MnFBUUVGRDZqYjRKVmNzbmpwSHg0dFFXZWx0N3NjTkVma1JBQ0U0Z1RWMkNoYk9qVWN4TU5zS2pwckI2RWJZWnVYYUNLcGVzb0QyazQ?oc=5","source":"اليوم السابع","publishedAt":"2026-12-29 11:58","category":"disclosure","tickers":[]},{"title":"%7.7 تراجعًا بأرباح القاهرة للأدوية بنهاية سبتمبر 2026","link":"https://news.google.com/rss/articles/CBMimgNBVV95cUxNeWJJN0RvaHU0RWF5bGdMZVRyWS15MzFaWFNRTnRwZDZJVVdBTnVRaHNwWS1FY3dvc2o0eUZsRXZzbXNGN0lyQ0VhMDJaaTduU1JocVRjSmMtWVMxdS1NdUlWSG5OUHVqbDlRbTczVi1sWFFrcjlyVkYxVVRJNE1PYXM5SzBqQ21hYnVVejNHdjlMYlNBQ0laY1pMWXJSTUZGMU9HWnlWZFZmSkNvNjU5blF0Z2RvTG4yY0V2YUtGV1J1SDZHcC1IZ1IzendOTzAzUUhva0xyWXZQQVdITzNuTnk0WlVLUk45NEJVb0d0NEZpbXplQkx1RllTb01iU2dXbXAzQ1ltWElxNDRjSmFYeWViZEtKeUNZN1V4S2NiRnRRY0hnM2dQSmswVzF4OG5JY0hkaHVjejVKaFhkQVFYb2F2cXR3czBXRXBuRlZqZmZWTkN2WjlhWXB5aXFqVERNUG5lX1JKdHpuMGJWMTF5NzlZTHhibnBVeVFhd3VlZ1F0dTNxM2Q1bDROeEZHc1hNbUI0ZWZBZ0N0QQ?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-29 01:51","category":"earnings","tickers":[]},{"title":"أرباح الشركات في مواجهة عواصف التوترات الجيوسياسة.. من يقود البورصة المصرية في 2027؟","link":"https://news.google.com/rss/articles/CBMipgVBVV95cUxQQUZrMWNUd3dvMzNmY1JLSTloeEctcXVRM3ZsLUdOVk1XWWRKRzdiMVdxUHZtdjNxOEl5cXFWSXNxRlVYOE5kODZmUHREMzJ1OVhLbGdiVU04V0VBTmQ0VFhPMm4yYVJjM2RiTGdxWjZfRWhSRWlZVUFJN19oNkZ0SnMwRklFaEZjbm9JTXNWV2JJODdvNUxHSmNRejBZNk9YV201OW5rOW4tTk5PX01SNDdRTnZHcklFNjd3NUNLYTVEemkwU3AxeXVwMUhMVEEwb0tjNXNEU2syLUN1aHMyd3N6WFNSU256elg1bzJlNEhrc1Y1RnFTaHJ6SUtaSDNQWWJsT0ljdEJsaThsSkxxOGRvV3lPaTNKcHhncWJMbG5YZU9kNDh1UDk3bVpfOXdyb0ZqdHdZdFBXczdNblJGUFBqc1BKaTBPVlJZUm5ueEhXRVo1a25IMUdwb3l5dm0tQ2hkVEx5RUJTUEU0YTRzRnVicE1IQzNjQXRmeFVGY2FpQ1gwc2dMUFZybGRnUXlOTjFfSFdaNVBQYzNyckljZ2ZZdU1uWDVVWHVxZUUxYzNpRWREVHNCYlhkYVlzamt5ZDJWYlQyRXo2U0FxVjBZT1k1UHk3RXBUZHludEUwRlFrc3ZLNEN1dHZSQ2FuWTRqSmZrR0VjNjh4WnBNR1dxOVNpbWhSRV8ybE1yWjlSaXlOX2pqZ2l0a0h1enJaQ2Jfa3FtUWlIc0hqMXZsLUJzS1Z2el9SUl9GemZvYmVJS0l3QnBkd2tralpIYUNqSEVKX3F4eWx0VlA3dldDS3RuV1pqeUZFWlpIOVlMOVNBQVFlWUs0eEo5cTA5TS05NlBNanF1Nl95dHhlMVRURUVfTWxZV3VWbHFTVXVQME85eXMtYW1NMnc?oc=5","source":"مجلة البوصلة الاقتصادية","publishedAt":"2026-12-28 16:03","category":"earnings","tickers":[]},{"title":"اليوم.. نهاية فترة تداول حق اكتتاب الدلتا للتأمين","link":"https://news.google.com/rss/articles/CBMi1gJBVV95cUxNUE9yM2VfSi05YVhFSE1VTUFKVC1zcjlBNEl0ZU5uMkEzYzczdGdxZk0zV003RVJ3QzdRVmJyNnk2WEhmWEthTXRpczZsZUpad0tYa0tuQ2tkWHFDSHFlUGpvVHQ5c3o2U1Z1c3duZXV1UV9uR0hOMW1pSEY0NURDQTBpTm5WZDdKQ05LUVJqNEtfSk95anpDOVcxTzFOa0I0QzE5QWVMcHBTbjNuekdNQUxfd1dUOEt1MF9pck53SE4teHRMT2FkX3EzUVJCbm9OSEFHTHpkV0F3YlhjLURwdl9MNkdsSmYzZG1DVTRiYUFpVmFfTThtYWwyLTlmU0lYa0pDYmFXWmR0MkIyUUFQUHNfY29kX0w2VVo0dTlyVGVJTWdEWkNjSFBBWXA2ZEpQelAtR1VmRTRDN3pxdUcwdmRmZGVGZ0E2R2lxcjRmeGZpaEhsN1E?oc=5","source":"جريدة المال","publishedAt":"2026-12-28 09:49","category":"capital","tickers":[]},{"title":"البورصة تعلن انتهاء تداول حق اكتتاب «الدلتا للتأمين» بنهاية جلسة 28 ديسمبر | أموال الغد","link":"https://news.google.com/rss/articles/CBMijAVBVV95cUxOMU9tcS1NcFByVmI4UXBETVlpMmM2NF9SUkJlUFdzemNnNXlnMHRtWWM4NFh1ek15UGdHRmZidHg2dVNLZE5qZ2hxNUs5czRadGNqNnZMRVk5MUx0VURldlRRNGdzUVJuMmJGOTRReGM1VXA5WFFXellSUXRRQnZKWFRSQ1Q5dXpPRE9xalctN3NoU29kYXRoVW5zQXdaU1phR01DclFqV29Qay1ZUXVVM2d5eFZENmZLU0dZSFZwU2djSW5pbExfcTFaYVRzNGFiZTdRdUlWeTdpckphT1IxNGJySUcxZ3V4ZjBwZW1lM1FzSmkxOGZQTFhFb3g0UHNNVWxpdHJ2Zjd0N2tRbnVFMmUxQk5iOHRjM1cxTXBfdkZMcDNiNk43NWVMQUloaGhxeDcydGdjU0xvS3hzNUZCYktfaldPckNVSmtOVks5UlY5TEJrN1VGeXl3VU9PZjBQUnN2UGFONnkzaFJoX2pkUGZBbmIxNzF0Z0VpbjdaM21DSTRtUGFPdUhpTmU5NjdhMHQ3M2Q1OTBGV0Zjc192TlpQVDVIRDBTMThpeWladUFEQ2JIal84WG1lTFYwcGdHMHhIck45MnpZTVQ1bFFIUGt4VVpYTWtHamZVQjlsa1VrQ0FvS3ZEcUpBV1NnSFR4NmQxTUNBREE4ZUVBUEJKa1Z3WkR3WnE3UGQ1UlliNFp1ZWZLLXNiUll2YVZPd2c4VTY2dEZ4d2xGWnotUHVBWTdXdVN6eUMtLTZmRzZtUWNRMlFTRjhwVGRRWWYzeHlPTERDZ0JXYUZZdkYtemZLWWRkRnRLcUlzNlQ4Y3FjNnJHZjA2S0h2czJLZDlmYTloNXlrWmJlcUxCZDdW?oc=5","source":"اخبارك نت","publishedAt":"2026-12-28 09:42","category":"capital","tickers":[]},{"title":"انتهاء تداول حق اكتتاب الدلتا للتأمين بعد زيادة رأس المال إلى 750 مليون جنيه","link":"https://news.google.com/rss/articles/CBMiRkFVX3lxTE5LZnY5eDF4N2s5RkxGd0NyU1RfZEhDZlhsM2V1bnNKT1UyVy1SWFpZN3BYektDdmJ0Sm1SSl9YeUJoRGtQa0E?oc=5","source":"القاهرة 24","publishedAt":"2026-12-28 09:37","category":"capital","tickers":[]},{"title":"الشرقية للدخان ترتفع بأرباحها قليلا بنهاية يونيو 2026","link":"https://news.google.com/rss/articles/CBMi5ANBVV95cUxNQ3M1TGJ6RkVRbzRBUmpWczVXUS1XTzJBc0FUYnJNWXphT0t2UDR5YUZocWxxMVdTNVNUMk5VenBfc2ZsZFBKV3NNcVFucUJ3amxvdjFzamNyM01TNERfd0xuM3FNeHRZRlBqVURrUWN3V1FrM2VuV0ZhSEdKNWVPbjBKUldhN1ExR05xZVNJQkRVZGNwbmNJSUxWaUJLOVc5YVVKZjNpaXZ3WURDLVJnNUpjamh5dG9uTnp5SHNtLXRjTDcxV2VWOUtoVVM4RHhqSU4zNEQ2MzM3bTFSSUN5ZkhKeWtBYkN2dEh3OXhkb3hWUjZSNkJuMDFucVBCVmR6UkRvNVBkY3V5aC1qTV80TWtjSDF2dzBzZjJvOGNSUXljcHVlZUM0NjcyT0wtc19scHNVeEVPQ25TUVJVal9SdmkwQ2Z1dlpwTExheHFjcWpWQUlRYUpCajFFZC03cDFtY2hwdUxWRjlHWVJhM0ZPZVFSOWZVd0d6MUZUOEV3STdLRjhQWF9rYnVvZEp4dlJPUkoyTmJRU2o4QmtRZ2VlbEFzZERRSTdFeTc1ZE1WcWRmaVg5SktSa1ZwUjNudjFGNjZ4MjNJRHFEWUR0czY5OW0zNExUbHFsZWFVQ3dmVUQ4UjdW?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-28 00:20","category":"earnings","tickers":["EAST"]},{"title":"القلعة\" تتصدر.. 10 أسهم تجذب 1.7 مليار جنيه من سيولة البورصة","link":"https://news.google.com/rss/articles/CBMitgNBVV95cUxPT0gyQ3h2aGp1VTdDd0dacW4wVGlXYXFhZGtUSy01VVVTeWlnNXcyQnpSX0hVb1pjMVZqUm1ocE5jMjZsMjZDSzZCdjEyTzZXcmF1SUJhcjZqNFB4eV9ZNTZiZ1ZJd1o1aUM4Y0dWc1E2dC0wSzZfSWZuLWVKTFhMSDFBRVFPS1NBcXFIdlJEWnVLR0VTRHA2dTBWdUVMUEJUNEpIMFRZbXJQczlVZTNCLWdBeFJ3dkFrYWp6T3kyX2U2QW45TFdRTGdOQUlkX1lKb3pTVmEyNkZ3UWNnenV5eXM3QURSNExLNk1kQWJjemlnOEE4X09OazhxQW5PeHlOTFR2OUs3ZDBJbU5UaVluWHoyc1lGMWpyeEU1VHR0ZHFfRWVxZnNLYVhGdWR4TXF2WWhwT2ZaWHVncmN2NURMUW9POXFoQWlpZVV0Qlp2WmY4UExWZHBZT2h5Y2lQck5Zcm5FZnlGMUJ2Q3JkWkg5QUphSmN2d2YwRGp3aTdGQVQ5ZFZVaGZEX09kNWVsMENMVEVTcmUzVS1paGYxTG9EQ1hPUkRGdmNxX3ljdFgwM3pRWTE2YkE?oc=5","source":"مباشر","publishedAt":"2026-12-27 13:49","category":"disclosure","tickers":["CCAP"]},{"title":"فتح باب اكتتاب كوبر للاستثمار التجارى والتطوير العقارى -1","link":"https://news.google.com/rss/articles/CBMiUkFVX3lxTE53akJwdm0waGgtbE5DNHMwTXJnQVF5ZlFQVWQ5ZXdTVGM3UzVERWZCaU55cVdHbG9HMTF3MzZiN2g0aHdGSnNEbkFScllaX0xuQmc?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-27 03:05","category":"capital","tickers":[]},{"title":"اعتماد زيادة رأسمال «المتكاملة للأعمال الهندسية»","link":"https://news.google.com/rss/articles/CBMiX0FVX3lxTFB6R0NVX1ptcGNPaHUzZE04ZWdGQS02aDFCUWZlQ21TRXR5M2Q5YjRtbTE3SjFKelRHY01jdG5OVkRyWHZaU1hpam9SWTVHbko0c3dUZy1FZmFDT0p1ZjM0?oc=5","source":"المصري اليوم","publishedAt":"2026-12-25 07:55","category":"capital","tickers":[]},{"title":"الطروحات في البورصة المصرية: من حصيلة البيع إلى جدوى الاستثمار","link":"https://news.google.com/rss/articles/CBMiP0FVX3lxTE4wUkFpU1hBZ3JTV0xsOVVJRFB5RW8wTnJiemh2cVFERkpTWUFaTTVVN0lNaWs3NVBhVkpCX2dXVQ?oc=5","source":"المركز المصري للفكر والدراسات الاستراتيجية","publishedAt":"2026-12-23 17:19","category":"disclosure","tickers":[]},{"title":"\"لجنة القيد بالبورصة\" توافق على قيد 3.25 مليار حق اكتتاب لـ \"الكابلات الكهربائية\"","link":"https://news.google.com/rss/articles/CBMihAVBVV95cUxPRjlUdXMtME9EaTMtSVdjemZpWXNOOVdtSDF4elJsUlRVYjdaVU5zdnl2OVlMQ0plbllseEd0dEI1dWdMamEyMm1BWGlEZ0tfaDVtXzlickxWTHc1cE9mOHR4N2JHZmEyS3lPVTlRelpaSUxQR1JxZFB5OG9OY2hVTUF3X3V5UXJxeDZxSktGYnpYZE8zT0R4WGZrQnE2eVIySTdkakd1RWZ0QUJDRG4yUlRQbF9tQXNkWGJJVXp6bDNaRTRhVHZMc1IwMVpuX1FmZllXMkNMazVwY285b0lnRmZjUDk1cEc0cUpUcjlDLWtUaERWbHd5bHBlNVY4eUtJcGw3emJPRDlZb3A2bmVEbnZEdjE3czF6QTZrWHhLRTJtUndScTJIMElHb0FpRTZsOUlLNUxKOXl2S05rNnFKZTBvNWpSYXRfclJaenpzOE5tNnBoSk5RVVRpWHRJSWFzWWwxd2xqaUNxNmVKWVl2UmcxVVFkMnRIOG5lTlNqejRleGtuZElPWEZOQ1VEWnhSNm1oUEp4M01kNjhIVU1tSFZhSmtqbGxlWWhRSmllM1YzWHJjdTlQaV9UWkxmOVlaQ2F0c1R2VGlDMTExU19DU21QdnBFNG5tcUNIYXJieGd4dTJPTVA0TlM3WGJBTVBKeGtMZEVIenE3SUFIbGh3dG1uNlRqT1ZhLXpRa1RMUzJ0ejFpMy1JdWJ6N1pvdzN3X2x0TW9LaTgyVTIxUDBXTEgzVW9zcE9JdFFyc282bUlPVDh3X1ExOG9oSF9xYnF2aUxRVVpYTmJHUm1nMElMcTJlY2w0bWpKYTlHWFpjVWVYaXFjR3VySGRuekc3SG0zbjNxcQ?oc=5","source":"مجلة البوصلة الاقتصادية","publishedAt":"2026-12-23 15:39","category":"capital","tickers":["ELEC"]},{"title":"الرئيس التنفيذي لـ \"قرة إنرجي\" يرفع حصته في حقوق اكتتاب الشركة إلى 75.98%","link":"https://news.google.com/rss/articles/CBMiywRBVV95cUxNSV8yb2JfRnFVYUJqQzNjMHM2WWNYZGMwaFZLUW5UY1JfX0Rzc251ejZmT0trMFZqcGZIWV91c1R4emctWTRSYkZhNldrUDYxbU9CR0hubElqc3B5VGRDZFF6TENxR2ZJeFpUNS05ZklsRElaWFlaMFJWd1lPcUFfN05rVEFuRWxhYTJHTUV6YjlwZTRieVY5Z3ZaSzlvSkwtZkZkVXRXM29GcFpfdVBjeDAtUEV0OW1INndSLUtzUkVQcktodk9uejYweXdKWE1EeURWRk0tV083NHlnRUpsUFM3T2w2eXRMSzBHMElJSm1lMjUtUGtBaXFSeVNhWVNUcWRzY3BtM1dRY0dEWGN6TlZ4X2JYZ3Nfa1FHM2phVjFWamFHRWtjSmZIQlE3R0FCSTFfY3FtdTI2aHh5S3lac3ZGTkx2VmljS3IzeHNpbjUzYmJVYWlkZmtLb3ljaHE3NXFYQnliaWFCUzZIcllDUjRJTmpPNGVHVkQ0U2Y5Njc1Y0s3QXRvMTFpY185QjhVbVF2YVlSaXRPMFNtTDZjRnNoN2tGeVNiVGJMTDVSLWpEdEFBMzh0NHlKUTJVX09CeWEtYlZJZzV4emJiT0hIQUtQYjFfWW5mN0VlQTZEUUdkcnZoMUVnREhIZDhLUDJRekliRXNoaUJGdHFsTnd2RFcwdXFRNjN6b3lZYm1Zb0hjUlk5eEl0VGdIc3FFODM4LUR3YWFrTFVfeUQ2MzY1ODNGemRUekxIUHdSUW1USWkzeUVnc1RSY3hkaw?oc=5","source":"مجلة البوصلة الاقتصادية","publishedAt":"2026-12-23 14:59","category":"capital","tickers":[]},{"title":"بـ650 مليون جنيه.. البورصة تقر قيد 3.25 مليار حق اكتتاب منفصل لزيادة رأسمال الكابلات الكهربائية","link":"https://news.google.com/rss/articles/CBMiRkFVX3lxTE1tVldoS1FDbXJiemZhM1p0THBOU3VrakNnUHFxVjdkQWpZa0Z6a2RWRnZQZGJaMTNvTDJCYjJxS1VVdjlkQXc?oc=5","source":"القاهرة 24","publishedAt":"2026-12-23 14:57","category":"capital","tickers":["ELEC"]},{"title":"البورصة تقر قيد 3.25 مليار حق اكتتاب في أسهم زيادة رأسمال الكابلات الكهربائية","link":"https://news.google.com/rss/articles/CBMizwRBVV95cUxNMWxMWldHR2tKTkwxdklEOEx6VHhwcTRBVXczdkhnTEQ4VFJyWVhZLWVwc2Q3WXJ5Y19ReU9KQzlGcUR3UWJTMF9vSy1uV05rWF8tbmQ5U2J1bVlQNC01b0xwc25PWFBRNFdPRi1BNEdscUg1SXNWZ2xoOXplZ2JtQ1o5Q21qbUQ1STU0enhTU0FBaml1ZldXNmdCUmhGMnotbGFJN2s0TXZ6ZVVTVlJlVEYweHZMc1p4cEFKS1l6aXpjN1NTd3loNGNNQkNZTmJTQ3AxS25MWHZGbzJ5VXJTSVo1OWdPWTZwTDI1MjNKSG1JNXpDQlhZQndaZW1rZ0U3cVJPRzBmbW5aZW10OHgwYTdTbUl0eWROaFlQWUx0NlBabWxHZ0hhQjB4ZXQ0XzVjRDVUaTZ1Nm5vV2RiRHZFRk5mUnBHaFBfTUM3UFRWVldGa3JiU3VnZEFFNGVBcktLcG14SGVEc2tfdmpQWEk5ZjVxbEV4aGE2RHV2SjRDekdHalF1aFIybGZvX203dDM5SmdzYUQ5Mk1IbEdLREpEZXpyMEdHdmlkLVFVTlFjLXlJZWl6bjNpbG5kX0tvWW1OSldmM1pLdlN1NkhTeVU0NTB2NW1nbkFXcmctNFJpcV90VFFrNmFrb3JqTml5XzRWWVZiSmROSTBVdl9OX1RFMWpyQzJiZWZTNHFjN0FpRVJOWG91ODFrelpBSmIwd2wwM0hoeE01S3hBME5BN0ZTX1IwVVNvQTBadjdaZVpJSWxPRzNHSGt0Z2NhQ2dNYms?oc=5","source":"مباشر","publishedAt":"2026-12-23 12:40","category":"capital","tickers":["ELEC"]},{"title":"البورصة تفحص مستندات قيد 3.25 مليار حق اكتتاب لـ الكابلات الكهربائية منفصلًا عن السهم الأصلي","link":"https://news.google.com/rss/articles/CBMi9AVBVV95cUxPYlZsUGFZQXp2RjItTjAyaFlHNUFBajRELXZtTXhDVVNlenRDUzV1NG1jeGRQN3JMZElhaElyME5XR2pSR1d0dktlSVhYRkMzcHZ6c29CNWpGRXZOTGdwbmhMNE5RRDBJZHQ5MGFlbnh6ODBMOW5zaS1SVEpyVGszNG4ta0gwQUtIQnFYRjBTd3hVUXdEcnRNNzNGZGZZUkhwN25vbTNISWVBakdPM3lNdTVHa1E1NzV5aDZ1eG90QUxmMVpDTGFwYjh0Q3NuOW95c2Vzek1XTXc5TUNKS0J2YW1XWTJtLS1XWl9QZGNnNVdYbTcxYzlRdlM5cjM0cVIxb0FsU0g5R1Z2QlBKb29BWEw2VU0xUVRFRW41WURaWVVwXzAxVUN2Mi1iZ0NlNUFHbmdQaVNYcW9FbEZEc1c2WnJ5Mlc4WkpZMWRsNGtBcThwSEY2amFtX0IyMnF0b1M4MEliQW5MaEFRSzk2MlkwV19OeHh1NTRPSGV0S0xvc1NHSk1pUWlpSEtMVTFoWG9KOWRYcVNCTjhvdW91YzBSYjdyUWljUk8wRkM0N0dGcGFRVUNUSlpFNFNWUkV2ZEpnMmVFbjFmenkyTHdGODQ2elVnV0tfRXlQTHl4UVF6SWZJamNqTXE3OFpNNEliNnBHUmN0U2lLR3FEQU1sdHM4bWFWQWVKc2g2RThPUFpwdW1nMXJqeV85WTRZZDZxRm9ud2ltVkJWZEFadGZ5YTRocU9nejVfSW1vam9LajhnX2pBdjRjVmJNRmhIYUlFSUNtUGpkejRFVXFnZHF5ZmRJUlNCTXZiNmFFcGRfNVFiOUhjNXExWnRhS3pOY1JxVlhYU3VLSktKeXNzTF9MZzRpcm1pSXlGWXJxOS1WQ0Q4b1E1UEhzcjIyZkRqSy1kSGJ5MnFkRnUyOUJKbHRsbEpBOERiclNzMlNHemM1Q3oyUHhHeDhDYkNEbXpnRF9qOUk5TVkyaG1LNHNMQUNBNXk3WVJRMTg?oc=5","source":"مجلة البوصلة الاقتصادية","publishedAt":"2026-12-22 16:23","category":"capital","tickers":["ELEC"]},{"title":"بورصة مصر تفحص قيد 3.25 مليار حق اكتتاب زيادة رأسمال الكابلات الكهربائية","link":"https://news.google.com/rss/articles/CBMirgRBVV95cUxPMXVqbGVPU2JuQ0loNjFRVGh0cGszMFA0Nm50VGRYVllkYVc3bHc4QVFBeHFaR0UtOGdUUFR3WGRheTEtWE5jbklRUTNhdWd3VTFBQjgtTUR2U0RQeUh0cXBGNWtnYm5aY1NBUHpRU1M0eFdKekV5SXVIVjUtS0FsZ0J0RVRmd1FzdVJmM0FuV1BEVktsRi1oOHo1SEZYaVZ5cnpxNG1IZzlTM2tRdHRkZ2MwZGRmRjdSM19ibFRNdXltZ3V2emQ0WWpVQTFTbFo2OW01bC1zN1NpdFZ1UzhfT0dBdFM1T0l0M24xMmgtVVFiU0wxS2FPQTVLVEctVUYtWFplaG5peElJckpySkRwREptd3gwbThwc3owLVc4SWt1MGZ4RkhWLTUyMnN3UzgwVThzTTdZVkIzeHJtTEc5NlhQVjFEcTRlQlIyb1ZMT2MwY2FWbnhfY2ZZTnJXNFQ1UHgzVjJuUjFWc1lpSFFraGJmOVloc2tURzhZeTFyOEJiSFpzZ2o1THdFRTZuUTBBNmprUGZhaG1OV09GZXlFbnpmTGdvcmt4UFlWQWZTYTZFeXhibHFXclc1UXN5QWR5WXM3Umg1dmpsVG55TWNwZzhCTTRUNWI0cHBiSTNHSTZfZ0NzekpEeWJNYUNGOC1vdDhrRmY0dEIzSDNkQ0NVb2hLNVB4N0xxVnBqSVBRN29sQnZwdzVIazRjdDJnZU5YQ2o1MjJ2X3gxbG1BZFE?oc=5","source":"مباشر","publishedAt":"2026-12-22 13:34","category":"capital","tickers":["ELEC"]},{"title":"إيجيترانس نوسكو تمضي في إجراءات الشطب الاختياري من البورصة المصرية","link":"https://news.google.com/rss/articles/CBMilgNBVV95cUxONUZQX3JtdzdMT0JoUHhhQnNaNjBTbkh0elY1TTQ0VkhON2dEMGd1RkVLbzlGOGwwM2xaOVFQaUM2ZzJZcjFZR1E5VkY4NGRKTVBwR3JPU1QyNVJncjdDdDJEZzF3QTBOd2NNRnh4eUw5NFFxRTBKUEJqQ1lFOTRtZXRNMm9Tenh1aktYTTczZEgtWHRlemt0Q3VBZE91ODZqWU1JeGdhbkxJakdOcUNoOC1XbHlJaU4zbkptbXEwMU9sUXF4Ull6MHMxSFhXQl85a2FVcTNfR2FQTHlLWnpRbDAxNFRCdU40LWltTldjY3BuLWoyS1g3SkpwZV9Ia2w1VFBMZkJiemR4RVBKcUFUUHEyR3dIT1ZUUjBDVkktVFJiakhpOTBJUGgyRzZYU0FIZ18yZDc0V0lvdUp1ZTB2ZTFHYTI3SkZrV0FRTURFYnlIQlBFLVBPTUtLeFR2cHdTR29yVG1uQnhvREozbDZmdUxDaFJudE9pQkFYLTd1dm03d0N3bTgtUUZUOVlTM3prLTFnZ1pB?oc=5","source":"جريدة المال","publishedAt":"2026-12-21 10:36","category":"disclosure","tickers":["ETRS"]},{"title":"تراجع التداولات وهبوط أسهم الطروحات.. ما الذي يضغط على البورصة المصرية؟","link":"https://news.google.com/rss/articles/CBMi1wRBVV95cUxQRFQxdlJEUko4LXZGVW41V1NLLVdkX2g3M0NfSlBublczTWZiWEtfc1Z4MFNGa25SS2lCZ3hZSzBlZi0tbE5rVTBTZGZVWlY1V3RwTGUwa0swMjVGd2R0Q2NhOFk1eVJtWEtfVmNJOXdHTU92MGQ5SGxtR2xnU1QzQ2txOXBIS2l1bFhkQWlFU1lFdHRYTGRIdGNjVE9FN2RoSGtNQWg2UVFVNmJ3aWFyWjl2RnZzaFdMc0JuRVpUUUhMNGZrSmRRZWZaUWtJczJtNWZzckxnZ2hJekktTzhyNEQxM0xGS2RkTjRSSjNyTEFvRHBWdWVUMER0c3NGR2U4LXRFeHdqdFNKY0owaEhXVXJJbEx3RVh3dnp6NWc5RVRjS1lrUllkT2s2UzNYSzZTN0Nyb09JV1R3d3RmcjhLYmt6Qm8wbkdXay0tWnJLWmNaLWlqV0oxNmluUnpVZlhDNDRiSEpERXc5RFFZRHpiV0pfaXlZOTY3aFBfQWM2TEhrUjlONFB3NE1pR1VOZ21xRzFONXVUR2JDLVM1XzFqNnRvcG9uUllYbGRNRkxEblJ6b1YteGJNUTFHWTliaTRueUVOdzRWcklVRFVCckZ4cG9VOUJiNjJiZlNPQmZVQnc3c29Fekd6XzNKb284bE9JMWdkcXZianlPRVpsbjJucDVsazRjdHI3dHJaUFZpeU9DNjdENF8xbG52R3l2MHNaQ0p5YlZWYkJoUFRMZllfSjhkRVdnSnNYN0syT2lHVWxyNGNqS2VzbHRYREN1elM0MWVFQkFRTdIB3ARBVV95cUxNS0ZjWDJkMzh6OXR4ak5lTUFwaGlvNDhJek1tSGNGWmRNRmxBa21qZ2xFR2tqMjVCWDBPWmhOb1JhVnB3TU5yMVNlakZjaWp5LWJ1UlRISXhNM1dscWhQNWpfUVJHQVlGX2ZaUUpmMFZEanFkb2wxNi1FLWc0alJRMVF6M3MtZWhDaU1vVUdzd0huTFVncjF1MGJvNlRRcElwR0VqbV9mRHpEQTktS2ZVdVJaTi1XQl9NVmU5TzJzM0k1ZFNycWlwNXg2akhVN1hsZ1NwaVdEZjQ5d0pJd1lWVTdONDlfaDdpeTg3eWV6NnR2ckM0ZUcxSjdsNk14TzlTVHVDNGNyRlRYdmhtNWtKMU02d2JYaDV4T1B4c0tSWEcyYnhXR25CbFZ3aVoxNGNRbUg3RzVHUkJxNFU4a1VzZkhUMTRiY0ZnVHZfVVFocFljLVFlQnU2QkpLX1lySzdLekdLYU9IRHBPRkMwOWpEQlhGekFlMllfNV9RWWNqNmJqM2c4SmZQRHJBVG90dWtZLU96MFBZZlp2akdlZ0luamxKXzdoS001aFhINGN2UndNRnFsVVgxNG5tVUtldlVza3Z4T0p6YkVRNElyT1hMb1A2OE42WlExX2xrSzNwcDhjOV8xMnFqcWV0bWhEWDhIRHdtbTJSRU9TalRBZXp1SlA4c3BvQ3RfNndlVmNtQThvMkNQdGVwckdFa09aTTVoZVdTdGZFN2lrZWNiT0NhUjQ1aXIyclhoN2NuNHNnczJlc1I1OTlmQlhKb0R4d0Z1WVAwNzYwbDVHeHFD?oc=5","source":"Masrawy","publishedAt":"2026-12-21 10:00","category":"disclosure","tickers":[]},{"title":"مطاحن مصر العليا ترتفع بأرباحها بنهاية سبتمبر","link":"https://news.google.com/rss/articles/CBMimwNBVV95cUxQMjlZVzlGNDFYYTRxdDJKTDJFbDYyLVhkSVJJX1B0RnhsNUZUTzh0Y0tnaHZ5QXZPU0RnOXluamJpejktUXRCU2gxQndTdDcydzBsbjlLdW10Q1pnUUNMcXFNWU82SWpyRHlRVEp6TEJfOTVmTTJXRGhqODJkSlVXWVVqQTNtNUtrd1FVUV9MandXM2I3RVlTdXJFVHd1NDRhSGVSTklHdFNMSVUwZHNoMUtYOVFtZURhaHNKeDdpV09FdzE4dGI1OTR0dVN5NGVhYjhDWUJVYVMtT2NUdkFaVWYzWkV1ajFkdzJ5bFl2T1N1V0x0N1pWYllLVS1ockxoSWRBbGxMQTMtYmZTQlNMVkVWdUFwVkYxV19PejBiNnUxSjRYMG4wM3pmbmljNngzcGxvNzBkQUNJMmlyMEl4UVprdGJZMXo5cDBmMElqa0ctT1FjcWFTMG00RjBDWnRHemowdXYteFlEaGVEZlFYdENvdS1lVGVvbUdZU3N6cTlqbXM4T0JPcFRaakZkWUwwdlA2Q3FwajFSQ2s?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-21 10:00","category":"earnings","tickers":[]},{"title":"أخر حق لمشتري سهم التوفيق للتأجير التمويلي في زيادة رأس المال","link":"https://news.google.com/rss/articles/CBMiU0FVX3lxTFBTUjlLNWRIVV9RQlJ4ZmRUS0I0Ukw5cTk2Skh5d2czN213RldpYkVZWVJFbWhScEpWSEVjYVo3Vm92eUk2cE45OFNQdTNvX2tKRzBZ?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-20 21:06","category":"capital","tickers":["ATLC"]},{"title":"حق اكتتاب القلعة يكسب 24% في أسبوع نزيف البورصة","link":"https://news.google.com/rss/articles/CBMipwFBVV95cUxQbWVvNnRiM2F2LTM1WFVuWU5XQWc2TWgzbWpnSEJuUVRad1hDcEtaNzktdnY2YXpYS1ZhcFVFYjZGRVBiVXlFMk9Jb01DeVh4czhLVm0wcy1KcVRjRTdITzJhOU5OUGNraWUtbU5LWmR2a2NNaUUtVmpoWnRUMno3dFZjazNoUTVfRFpfcjY2NEJxY282N3lWT3o0ZHBBYjR6Zl8xZklPRQ?oc=5","source":"بوابة الشروق","publishedAt":"2026-12-19 14:49","category":"capital","tickers":["CCAP"]},{"title":"مينا فارم تقرر زيادة رأس المال عبر أسهم مجانية","link":"https://news.google.com/rss/articles/CBMiUkFVX3lxTE9UZHYtU2VRbE1Cb0pGa2dkblJxcEQyX2FyX29yZDlnYzVWcnF6aDVpcVVRVDBic2xWNFdzRzJRQk5HZ1FnZExEQmhxTmprRHNxWkE?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-17 21:27","category":"capital","tickers":[]},{"title":"الرقابة المالية تعلن مواعيد اكتتاب زيادة رأسمال \"الكابلات الكهربائية المصرية\" | مباشر","link":"https://news.google.com/rss/articles/CBMi7gRBVV95cUxNQUZWQ19LRFRBcms1bTA3c3R5WWhIV0NCX1JSZGgyM3hOSGtfelVyS1hJUUJTM3E4TnRLanY3dEtjOG5TVkJNUVhvSkVjMXdvU0ZEQzA3c2VmNTB2MUFtVlZYWjZhWjUyczViSE9vSEdEUlhaVHBNblZ1VGNLRmJqMEtiTlpxSDJaSXA2U0M2OXlrZjM5Z1V6M3NjY2FZOHlGQ0ZUTUZSLUhtODNjZWI3dUVuZ3kwbEJxazQyNGFORll0QWNzOXRSZXU5aHdaMldRYktoeUdUVEE3bDc1YzZ1MVVzZ1FvM3c3OUdXaXpvN3NqRGdScDQwRUxUeXJPSVdSWGw2LWgzbUtsTG9neVhlMU1wbk5yaERwcnVtdTg3MEZPRkhaRHRsUHhYYzI5anljMVR0cXVDRVdzMzFEbmRjNUdLN2ItS0poQkVsM1ZydEN0M24tS3lSd2tob2I5ZXIxaHpHNnFOMWo2MVlVTklrUXk3bl9VTEpia1ZQeC1aaC0xYV9zYUg1TnNaX2pjRVlFMnJPUFdwMVBuU2lVd2gyVjktWmxlQ3lmOHlwNUJIZ1ZoWnpTdklBRVNVN0JxODdrNHFiRUNzRDZBYmQxa09feTNqaHJCMC0xMjI0OWJucm9hazM5SHFQLXFhWGdYYXJHTDk4NHJhYjF6bG5pTlBhOGhiaWo5UlhrRExYYzEza2ZEQklDU3NuTi1YbkIycmNzd3o4NlFEX3BCbVdoS3J6enpIYU1ieC1yWHRWVHZ6T3N4dnp5MlkzWFVaNEdLQklBQlRHaEszOEtYa2FNamNva1RPS1hyUzdNd0hCNVNn?oc=5","source":"مباشر","publishedAt":"2026-12-17 10:00","category":"capital","tickers":["ELEC"]},{"title":"«الكابلات الكهربائية المصرية» تحصل على موافقة مبدئية لزيادة رأس المال 650 مليون جنيه","link":"https://news.google.com/rss/articles/CBMivgNBVV95cUxOd2t5OVVEa2tsanZzSVI3YzVPcWtKRlhPYzVUVm55OEhqdHJGc2hGV2F5MGsyT2VKOTBRMVNETklGNk5nRTBERXZETGt3bnNVLTFfOTVzYnd2RkxkZkNLY2dhQVVTYVJ5SDRGYzZKdy1KalNYTG9QOTRrRjFra3BFWHJ1RFBXNTNzSVFIS2pralBJcGVrMFFuMmFNSy0ydERadXhmWUFLeHpubEM0cGhRLWJzaHVLdVJtVWRkVkt6TUdpZk9qYld4bGtYeHlCX3pEeFZWd1V0TDdETEtEZjZRS1ViZzJSS1pYbU42bHdEazEycmhCZ09wc0VtdzVhSS1pLTRYTTlyZXBtUXplblRxTmZyLVNnVjAydC1VVUV5Vy00MVRaaHdqVXg1b3hTd05YY3JZRzJRUmFJUXNlaXRxajBPQ2xra2dMXzR4T3BEQkRlZ21WUVowQ3ExWjhzVWhqVHIxdjhLLTBNNndlQzd6cVY1bXBpZ0xZMHNzYndNbmFkZFpyQXBrZFhWYjhPeURobE1CVkVtMXpPOFUxWWpweThNd0FGVlJSZTNlcWRJa256UFNQTXBGSDdXR1Bxdw?oc=5","source":"جريدة المال","publishedAt":"2026-12-17 10:00","category":"capital","tickers":["ELEC"]},{"title":"أخر حق لمشتري سهم أم بي للهندسة في اكتتاب زيادة رأس المال","link":"https://news.google.com/rss/articles/CBMiUkFVX3lxTE13MDd4Y1Q0UE5Qc2U1T20tNTZfdlFuVWozYjNoXzJQc1JSZmR0RUtLYXVWNkZzWElvcGlqVmFxR2JJY3lTQlMwT18ybmRvX3p5MlE?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-16 20:52","category":"capital","tickers":[]},{"title":"البورصة تحدد سعر فتح حق اكتتاب زيادة رأسمال\"روبكس العالمية\"","link":"https://news.google.com/rss/articles/CBMi5gNBVV95cUxOMGJGbnRrU1JaQTNHX2gtdnVIc0JiQ2xLZDRqZ1R2TWZQOXlsanp2OXRmT05ob19xVlNtV1NXMlBqY3BMVVk1eFhiNUNhb2xESXZSOFF2TEZXZkFXYVRqbXQyVjJYV3RpeGVTeDhNX0ZIQ0JUWWNxbElOdGxBVmpaNFF0enZTdldsYVZxTlhoWlpldkJwd0xOZnhxbTZEMlFleUpMOHdzakdianh3RUw4Mm11ckstN1JSREl5MC1JajlyZloyR0VrN1NMNVlkdXZmMkM1dnZfRTBuLWNsam9BdlAyUndMYng1QzlBM3RSa0hCUmoxd0phWDRIQnFUQkUzbXU0QTlUendOdVJNemh3eFhmSXN1b1g4YldOdnJWR1ZVenRWVy1KcWhxU1dNdk9tVGVscjRPUWpBSjB3dlhNeDRWSXo5VUVsMTFvT1J3UWdmaWZJdkFyS1B4WEMydWVVTk9TN3pUUFRQU3hkY3RpRVd3bkduYkt5d0dlckh1alRSLXUzYlN5TWxyWThVTHlWU1l3MmZvTFZsTXhPZ2pHNEhzOVJZbm41MkQxUlFscG93XzFGcUZHWkV5aDU2RXJKYWZKeGpvdFB4X09Va01BNnlGRTliM2Q3SC1SM013MFcyMi1ZZVE?oc=5","source":"مباشر","publishedAt":"2026-12-16 10:00","category":"capital","tickers":[]},{"title":"اليوم.. بدء اكتتاب وتداول حق زيادة رأسمال \"الدلتا للتأمين\"","link":"https://news.google.com/rss/articles/CBMizANBVV95cUxPcHA0RFUxdmFkRHdQdXRneURTbmZZQU82UHdrSUlROVhsNzFzMmdHNElJM3lNUFJFd3RabEdoYk1XOXFrU2FrRGpoNGc1V3hGc1JRbVd5LWp2S3JDTFhWbEF1S0V3aFNhNnBHcGkyR1hOTy1oVmp2aE5RRlNPRkRlN1dIQXhwTjVMd08ySWNFekNHZm90RG91b0kzeWRZcFkyTElJejNHYUhxczQzZ1JkYzQ1alJlSW5wdEwycU91Yjg3Sk52RXFBMEI5bTdLQWFQck5YUFpnNHphQzJ2Ylg4Ti1YRHpKSUNpa0Q1Wk02aTVaWDN1OFFOdkNzZEkwSFVjUmFfRmFpQ0FuMGNVcE1hY21vQVpzY0xfUEJhdmxlenNzTl9WV2Z5Z1RwS1B5alVxM21KNDN2dC1ORmsyemtydjBZdmdna0duOWVtaXd0amN1OXNVbjk1UnN0a2RCSHNKN1ZyYW9HcUMwT1dZMUJ4UV9TYUVEdEJJcUJMRWdmYnhvbGhxREZ6RjU4eERWQ0RuZ2U5QnVWaHBrMXZrODRndkZxOF9iMnBmVGRuOEZ2RGMwVmtCN25rczFvXzdyU3pQMEJQNHE4SnlDaWUt?oc=5","source":"مباشر","publishedAt":"2026-12-16 10:00","category":"capital","tickers":[]},{"title":"المجموعة المتكاملة للأعمال الهندسية تطرح 9.6 مليون سهم متبقية من زيادة رأس المال للاكتتاب مجددًا","link":"https://news.google.com/rss/articles/CBMi8AJBVV95cUxPVFNXTG9raEV1bjhoTk9ZVHpQaGZYZ1BXTlhHYXluTUpyZ2huUzR6cFJYX2p3LUtVajkxLUc1MWNGWmxVcXdYOWV1ZlRLQkxXLTlmWF9UcUlTX2Z4OURybHFBR0luRHRsM3VLYmYwV3M1NU5FeW5lXzN4OS1PeWtKSWF3YmhWclJjdlR6aFVGQ19UNktXNVVna19MWXhYVU5FRVNVWEVqNl9MUTZjai1oV1VKVDhyMWJ3cXZDdkI2Z3JfT1VMQWliVTBZTndYMHd1MHcxeGpFVlRUVXNXMEFrZnEyM2UwX2dUMmRtSGVHcXpEVV9oREtsQV85c1RvM3pISGh5TXpQbzUwWjVoNzRkRnJfNHJ5bHdldElINElQU0dvZUpQdDdpZVVMbFRuWXQ2c0hKak9pSWEtSVNqa0hUVmxtM1gwdVBrejBDRkdicGlod19SRUoxYWpIYXBCTHBsZ0p1emMzdVA0N051Z3RYRQ?oc=5","source":"جريدة المال","publishedAt":"2026-12-16 10:00","category":"capital","tickers":[]},{"title":"بورصة مصر تعلن نهاية حق وموعد توزيع كوبون \"إي فاينانس للاستثمارات\"","link":"https://news.google.com/rss/articles/CBMijwRBVV95cUxNWG1GdGxFcEd2Z29jaFFoVlMyWm9tam9kbGpXS3NKUVVaRkp3Z3FsUWZmWFA3SVlsZUVrN1ZoLU5SU2lkY21FVGtkaDVXOVYzNU1abkZxV1JUNExFUmZpMmRTaV92OUxEMjA2VEFYRHZEcG5aYTFNc0NFV3lkRjVwVWtfOHZXVEpEYkMxVFZxUXJyUDE4R050N3pMNjZSTDNpNm5IZVJveW1HYzM1aUsyblZPRjN0MHVabjZhUnhsb2RQUC1zQ1Iza0NCNnlIYXJDeENwWmtjdmFTNWd5VGdoVWFDdVhoeTR6NGlwcnN3Z2NqbTkwUnkwTVktN1pSUS1jYjU1RjhaMF9zeHFqVGFJMGg1bzcybG1WVUY0d1pTWHlTTjVfeUkyeG40LUNSdjYycG1mbHNiSUI3TTg3SDU5aVFSRDJfcFQwcl9Qb0kyM3dDcWk4Q2w1ekNid1plZTNIaWU2ZUFRRjYyWmh1ZnZCZWNJV3h6NW9PNVZ3VWhoR1RWNFd5eFhXMm0zU3FSSGhmYVJmNVpWZ3pTRUlNT1NiRWZubDJ5a05FZzc1cmozQXBJaEQ2UkVFb1pEVWJtWEY4N0NwZi1Oa1RNTHNNR0JXQlhQZEwyN1VOV0NIMVRmbUUtcl93V2lqeEdyN2VXUlNuR04za2YyUFNqTkk0Z3pNRlFFMlVhSlJnalVRVDNWdw?oc=5","source":"مباشر","publishedAt":"2026-12-15 10:00","category":"dividend","tickers":["EFIH"]},{"title":"البورصة تقر قيد 773.5 مليون حق اكتتاب لزيادة رأس مال القلعة إلى 25 مليار جنيه","link":"https://news.google.com/rss/articles/CBMivgRBVV95cUxQLTFQdG9va3FRYjhBX1pvLTd2UDBBbDNEXzFuVTRTbnhNTF9QNHpYTDF5STlEYVRsbkZLUFFkd1dZYVlCQ29uV0xvZFFXT0dkdl9ZR0hrYkVLQW1RdEJqaEhzUkh3Nkl1WVNQVlJZdnd6QWNKQmN0Q2MtTG1oNUx0ZDNULWNBXzJtZWN4QW1PbVJlYlZaSVV5OU1EX2VZOVhuR2lnaDBMb01fVnh4dzdXZ1FYSFFtbkd6bHJzU0gwVG9UX0NiN0ZkOE9GZWlxZVdoQzJkaGlEYWpveVl6TnE1ejJJRkpTUWFZUGk1aE9Uakp5Q0ZIMDVaS25mamZEQVYtcU5rYlZrWHRadFFsUk4ycVprRExYeVk0Z0Z2bFBBMkxKTGVzU3J3TnZ1ZkZ0TTFyZXh3dmdVSmRodlVsQ25CRW5RTkxvek1VbmRnVmYxVy1NMTBXaG5kTDNQRWtNWVFWWWNSZUtTU1hxZFF1MGYydnczNTQzT201MzZLM0syN3plVzVGQm5kaXFNNmM2YWktdFF4alkyVnBHZDczRFI1UWhkYy1qQUQ2TU1rcVgtT1lORkUyVlFUVVFUdmJzcjRpRTlEbVRxQV9jRjByeTBHYmpETE1sa0RfeFdhbWxvVC11ZzBpUVZrdktKV2c0UHc3WUhISVhWekhuWmpaakU0VElWai0xMVRkSHJIZmUxRlFkMHlIU2NES2lCQUJzUExXQkJjR3JORE5tVTdkZVFOMHBRRmJFbHpReHVHUjRn?oc=5","source":"آراب فاينانس","publishedAt":"2026-12-15 03:56","category":"capital","tickers":["CCAP"]},{"title":"مع ظهور نتائج الأعمال.. البورصة تستهل بتراجع جماعي للمؤشرات","link":"https://news.google.com/rss/articles/CBMi9wJBVV95cUxNZ3NoblF0UkdtZnIxRjhYUE9lTHQydThBMDVRWG5oX3V2cGJBdTBSSk4yWUNBZ1JwREZrbVlwYkw1SzNTbGloNjdhNkZ6RkRKdXFISkhtSW9KbGNzcXJLbVdDdUwyOXpCMkhKelZZNjNKby1jeVk1dUxSUXNOaHhJNzJCaVhmTGVTcFp5RXVsQkg1YjltSGt4S0hnMXhvVzhzOGxuOTlJQldCbWktX05vRUlsTnZVQ3RHS21mc1NxU2VaNmpfUFhpZEN5WUpjcFUwdlc2X2RnRWs2N0V0dG1oVkZjN2hlbHRFc0lTbHpwY0ppc0ZLNnpzRkpyWUJkNFpZVXRhc2dpWHBOV09SV3k2X0JhZ0JfbjRYMTJXX0F0OXk1UzI0RVNtNDZObXk0WE5GRnlzaGU2WkoyN1ZCbUZDOVlCVlB1N0VUNEdFN2VqSTlTN3c4TFUwOGhhRFltV09UQnVMTUZlbXp6Q1ZFUUw5akVVYWdNd28?oc=5","source":"بوابة أخبار اليوم الإلكترونية","publishedAt":"2026-12-14 10:00","category":"disclosure","tickers":[]},{"title":"العبور للاستثمار العقاري ترسي أعمال مقاولات بقيمة 620 مليون جنيه بمشروع تابع لجهاز مستقبل مصر","link":"https://news.google.com/rss/articles/CBMi7wVBVV95cUxOZGp0ZmtrUzMtWWIzUHNqcVdFUjl6WWFIRzZwRVZ4Y2ZUMnpYUUZsWGY0b1ZhTVJuSEI5SHR4VUdMSHlwOFhZbU9Kc082ZHNhUFFQLXA2OERoaEVtYmM1NndIUGxURTN1d0ZCRWRzcUplcmJRTTZmallhdzFHWnV6dEpkYVN5QXBieV8wMlJBMHY2eERmdXk3SjB2RDdvanl4aG5LVngwenBId2lwM1BXLVROc081XzNZeFFlcDRYc050YWQxVE8yVHNYcllEa1hYZ1UzU2hMN1JRWktKR3ZGUDN1aTY4MnVtcVJtRjdFVEJ6elFQUExFQTEzcGR3TEs2TnFzSXh2Q3Fxa1ljVlJTNnVpRDVxVjV2azFsSUN6STlJVUhjSzA5Yk42anZCQ3lvdHZQcURiOUFWTUk2cHh2UW0yVWJvVmV1WnI1YmV3ZTJXbzlmR3lxUDdTNG5LMjQ0VzNXSUl3OHZhN1lkTFl0M0NVRzR3YnlHcGZPYUc3Z1ZHS0RNWEcybGt5OGxhbFloRWhaZzNsU3NSTmlwRmtmQWZDQzdjVjhzN19ja3huQkhYMk9DN0dMaG43b1lmWnV2YVA2d3hnOXE4U0Vabkxab2hHVXdEbVlEQnU2dUNwNWVSaTRGSmN6RjZyN1pydG1ld1ZTZGQ3Y0Ntb0wzcTU1Ul9xMEl2NzR0TnFkRVRzVnIzOFgtYkEzQU5SNG5CbklVTG1hcWVYZkd1NkZsb2lXaUx3ZG92OG9ZTjNFNTFSWlNyTUxGSmp0R1piNGN6OXk2MnJhOC13VFpyNGt6bVlRMmR5XzZfSVVFTnNtZ3RZTDJIdWJHanZ6aXhjekRuUU9FcjQ4TUkwR0RCUVZQRllRSGhvSnVGa3k5LXNVQ3pudHNVcEQzaF9pS0duc0xIX0x1WjR3TDJtZzVhdjZHLS02TTVDNnFPQ3BlT2JuR2JTenhmUm41cE9NRjBwai1adkF5Z01RMHBodVVkUEtUVmpr0gH0BUFVX3lxTE1UYWRLMThWNTItejFMb21wck9JWWJXRnV2Sk5La2NoQWhvNjdIZU9ZekhYRnRlS1FOVXlVNUxnNGZSRUNENlFsRGtyZnNZVW9nT3cyQzJtVUFEM1hxNk9qRzNJYUtmVVk3aHB2T19lYUFaVFVEWldzRXJPdHpLR2JQeXZkb2dtWVVUejVvRnBsTmlmenVMdnZ4RHZpdWZSejlrUmZqeFRDbHVFVDRKZTFEaUc5ekk5VlFHSEROdnhYdHJXMXd2YVJ1YVBhZVFWWUtmZkJJZ3ZvYzgzUTBKaXM1eEpja2RLTFJOZHlLMmEtT1R6aWZvdjg2aGxFQWVTNDVBd2ZCTndJWVQ5NDN6Tjg5NG1tLXNxU2doS3dMdnBEcDkyTGJ1bS03STZGUUtZRUlvMTIxQ2daM1M5YkYydGpIR1V2ZTJ6c0dhWk1ybjR4bkxVTWNIVnVOYzFfWUI5bTFTVFJaVVczRmRvRW9BdlFuUTEtYkQydDZXQ0Y5SzMyR2FYRjY2c2stRWRvR1JxVC1semluaVpFNWdXT2VSb1NEeWlPaWtPN1U3RVJYcnVjQ0tNV1RydXVMbHNhSmR4azFRSk90cmw1bzJGUkRKZEtGOEJfcHBEWWpDcWdGOW01aVBfbUdCSUVNbFlvYWZITFNQUHhUTy1qRnNBdkEtenhkN0FBaDJpZ3UwVEF1YnZuZXJhR2RwcW92ckRDTjVfS3lWSEhlMTVaU1VxRmtNY01OTTZaMkxFdGVEWHFhVHE0OFdSMmNhVUZIQTVJQTJ1Smlub0tHTVlsY1liYnJ2U3lPcXNDendoekpjWUUyVmFXMjdzYmxjTDdvcFo2SDkyMElHTEp6QWdaYV9uS2l6VWdTdDJBTWRqbnV0cXptYmhTQmpvNG1vSS1SRWNyS1g0N3dDczFnRldfOU4wQnhOWlltOERFeWxTNFNvNlhpbWg3ZGJMRmhIQ3Z0UmlZdE5RY1ctZjYzX0I5bmh0bTkxYzhBcVJIRg?oc=5","source":"Masrawy","publishedAt":"2026-12-14 10:00","category":"disclosure","tickers":["OBRI"]}]}</script>
   <script id="egx-backtest-data" type="application/json">{"generatedAt":"2026-12-31T15:55:23.971Z","engine":"src/core.js (EGXCore.analyzeStock + calcThndrFee + TP1/BE/TP2)","universeCount":90,"totalQueried":100,"startDate":"2024-11-10","endDate":"2026-12-30","tradingDaysTested":521,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"egx30ProxyCalibration":{"proxy2025Pct":50,"published2025Note":"~+40% (EGX30 closed 41,829 on Dec 31, 2025)","proxy2026Pct":31.3,"published2026Note":"+22.4% YTD to 51,197 (Dec 31, 2026)"},"bestProfile":"short_regime","bestEquityCurve":[{"date":"2024-11-10","value":100},{"date":"2024-11-24","value":95.67},{"date":"2024-12-08","value":99.54},{"date":"2024-12-22","value":97.58},{"date":"2025-01-06","value":99.98},{"date":"2025-01-21","value":96.81},{"date":"2025-02-04","value":100.74},{"date":"2025-02-18","value":98.89},{"date":"2025-03-04","value":100.49},{"date":"2025-03-18","value":102.9},{"date":"2025-04-07","value":97.49},{"date":"2025-04-23","value":102.7},{"date":"2025-05-11","value":99.94},{"date":"2025-05-25","value":97.5},{"date":"2025-06-11","value":97.08},{"date":"2025-06-25","value":94.98},{"date":"2025-07-14","value":96.02},{"date":"2025-07-29","value":96.97},{"date":"2025-08-12","value":96.11},{"date":"2025-08-26","value":95.69},{"date":"2025-09-10","value":92.65},{"date":"2025-09-24","value":89.52},{"date":"2025-10-08","value":93.09},{"date":"2025-10-23","value":103.68},{"date":"2025-11-06","value":103.84},{"date":"2025-11-20","value":105.31},{"date":"2025-12-04","value":103.18},{"date":"2025-12-18","value":101.73},{"date":"2026-01-04","value":103.76},{"date":"2026-01-19","value":100.89},{"date":"2026-02-03","value":104.19},{"date":"2026-02-17","value":103.25},{"date":"2026-03-03","value":90.54},{"date":"2026-03-17","value":85.72},{"date":"2026-04-05","value":85.44},{"date":"2026-04-21","value":92.86},{"date":"2026-05-05","value":100.76},{"date":"2026-05-20","value":101.19},{"date":"2026-06-09","value":101.83},{"date":"2026-06-24","value":97.69},{"date":"2026-07-09","value":104.51},{"date":"2026-07-26","value":105.94},{"date":"2026-08-09","value":105.89},{"date":"2026-08-23","value":101.81},{"date":"2026-09-07","value":107.71},{"date":"2026-09-21","value":98.04},{"date":"2026-10-05","value":89.22},{"date":"2026-10-20","value":80.32},{"date":"2026-11-03","value":72.99},{"date":"2026-11-18","value":72.99},{"date":"2026-12-02","value":74},{"date":"2026-12-16","value":73.16},{"date":"2026-12-30","value":73.9}],"noRegimeCurve":[{"date":"2024-11-10","value":100},{"date":"2024-11-24","value":95.67},{"date":"2024-12-08","value":99.54},{"date":"2024-12-22","value":97.58},{"date":"2025-01-06","value":100.33},{"date":"2025-01-21","value":99.29},{"date":"2025-02-04","value":100.48},{"date":"2025-02-18","value":100.83},{"date":"2025-03-04","value":105.7},{"date":"2025-03-18","value":107.16},{"date":"2025-04-07","value":103.67},{"date":"2025-04-23","value":108.83},{"date":"2025-05-11","value":105.54},{"date":"2025-05-25","value":100.5},{"date":"2025-06-11","value":99.51},{"date":"2025-06-25","value":98.13},{"date":"2025-07-14","value":99.2},{"date":"2025-07-29","value":100.19},{"date":"2025-08-12","value":99.29},{"date":"2025-08-26","value":98.86},{"date":"2025-09-10","value":95.72},{"date":"2025-09-24","value":92.48},{"date":"2025-10-08","value":96.17},{"date":"2025-10-23","value":107.12},{"date":"2025-11-06","value":107.3},{"date":"2025-11-20","value":108.82},{"date":"2025-12-04","value":106.63},{"date":"2025-12-18","value":105.14},{"date":"2026-01-04","value":107.22},{"date":"2026-01-19","value":104.26},{"date":"2026-02-03","value":107.67},{"date":"2026-02-17","value":106.7},{"date":"2026-03-03","value":93.56},{"date":"2026-03-17","value":88.58},{"date":"2026-04-05","value":88.3},{"date":"2026-04-21","value":95.97},{"date":"2026-05-05","value":104.13},{"date":"2026-05-20","value":104.57},{"date":"2026-06-09","value":105.22},{"date":"2026-06-24","value":100.94},{"date":"2026-07-09","value":108},{"date":"2026-07-26","value":109.48},{"date":"2026-08-09","value":109.43},{"date":"2026-08-23","value":105.23},{"date":"2026-09-07","value":111.33},{"date":"2026-09-21","value":101.33},{"date":"2026-10-05","value":92.22},{"date":"2026-10-20","value":82.76},{"date":"2026-11-03","value":73.59},{"date":"2026-11-18","value":73.59},{"date":"2026-12-02","value":74.02},{"date":"2026-12-16","value":69.44},{"date":"2026-12-30","value":71.12}],"bestBenchmarkCurve":[{"date":"2024-11-10","value":100},{"date":"2024-11-24","value":96.41},{"date":"2024-12-08","value":100.01},{"date":"2024-12-22","value":98.03},{"date":"2025-01-06","value":96.93},{"date":"2025-01-21","value":95.83},{"date":"2025-02-04","value":95.66},{"date":"2025-02-18","value":98.33},{"date":"2025-03-04","value":98.7},{"date":"2025-03-18","value":101.51},{"date":"2025-04-07","value":97.62},{"date":"2025-04-23","value":102.92},{"date":"2025-05-11","value":103.04},{"date":"2025-05-25","value":105.21},{"date":"2025-06-11","value":108.59},{"date":"2025-06-25","value":109.43},{"date":"2025-07-14","value":112.07},{"date":"2025-07-29","value":114.46},{"date":"2025-08-12","value":121.63},{"date":"2025-08-26","value":119.42},{"date":"2025-09-10","value":116.68},{"date":"2025-09-24","value":120.77},{"date":"2025-10-08","value":126.48},{"date":"2025-10-23","value":128.68},{"date":"2025-11-06","value":136.06},{"date":"2025-11-20","value":138.61},{"date":"2025-12-04","value":144.25},{"date":"2025-12-18","value":139.99},{"date":"2026-01-04","value":140.49},{"date":"2026-01-19","value":155.22},{"date":"2026-02-03","value":168.58},{"date":"2026-02-17","value":179.3},{"date":"2026-03-03","value":162.79},{"date":"2026-03-17","value":161.72},{"date":"2026-04-05","value":166.15},{"date":"2026-04-21","value":184.37},{"date":"2026-05-05","value":187.92},{"date":"2026-05-20","value":186.35},{"date":"2026-06-09","value":187.98},{"date":"2026-06-24","value":185.21},{"date":"2026-07-09","value":188.6},{"date":"2026-07-26","value":192.83},{"date":"2026-08-09","value":197.19},{"date":"2026-08-23","value":199.68},{"date":"2026-09-07","value":203.88},{"date":"2026-09-21","value":198.75},{"date":"2026-10-05","value":194.1},{"date":"2026-10-20","value":189.01},{"date":"2026-11-03","value":180.13},{"date":"2026-11-18","value":188.98},{"date":"2026-12-02","value":187.92},{"date":"2026-12-16","value":181.06},{"date":"2026-12-30","value":188.75}],"ewBenchmarkCurve":[{"date":"2024-11-10","value":100},{"date":"2024-11-24","value":97.85},{"date":"2024-12-08","value":102.27},{"date":"2024-12-22","value":99.99},{"date":"2025-01-06","value":99.79},{"date":"2025-01-21","value":101.9},{"date":"2025-02-04","value":102.2},{"date":"2025-02-18","value":103.95},{"date":"2025-03-04","value":105.99},{"date":"2025-03-18","value":110.73},{"date":"2025-04-07","value":108.01},{"date":"2025-04-23","value":115.03},{"date":"2025-05-11","value":117.34},{"date":"2025-05-25","value":118.78},{"date":"2025-06-11","value":124.53},{"date":"2025-06-25","value":123.24},{"date":"2025-07-14","value":127.78},{"date":"2025-07-29","value":127.97},{"date":"2025-08-12","value":132.31},{"date":"2025-08-26","value":132.57},{"date":"2025-09-10","value":133.8},{"date":"2025-09-24","value":132.13},{"date":"2025-10-08","value":140.49},{"date":"2025-10-23","value":149.1},{"date":"2025-11-06","value":150.34},{"date":"2025-11-20","value":152.9},{"date":"2025-12-04","value":154.83},{"date":"2025-12-18","value":160.29},{"date":"2026-01-04","value":164.9},{"date":"2026-01-19","value":162.09},{"date":"2026-02-03","value":168.17},{"date":"2026-02-17","value":173.43},{"date":"2026-03-03","value":161.69},{"date":"2026-03-17","value":166.74},{"date":"2026-04-05","value":169.72},{"date":"2026-04-21","value":182},{"date":"2026-05-05","value":191.14},{"date":"2026-05-20","value":193.2},{"date":"2026-06-09","value":204.81},{"date":"2026-06-24","value":203.86},{"date":"2026-07-09","value":211.77},{"date":"2026-07-26","value":225.17},{"date":"2026-08-09","value":235.41},{"date":"2026-08-23","value":244.83},{"date":"2026-09-07","value":256.01},{"date":"2026-09-21","value":244.12},{"date":"2026-10-05","value":235.81},{"date":"2026-10-20","value":215.64},{"date":"2026-11-03","value":202.14},{"date":"2026-11-18","value":213.53},{"date":"2026-12-02","value":214.4},{"date":"2026-12-16","value":197.07},{"date":"2026-12-30","value":207.42}],"regimeComparison":{"withoutFilter":{"key":"core_no_regime","labelAr":"core.js بدون فلتر السوق","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":false,"totalReturnPct":-28.88,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-117.63,"alphaPct":-117.63,"maxDrawdownPct":-38.25,"winRatePct":36.3,"profitFactor":0.82,"totalTrades":146,"cashDaysPct":3.1},"withFilter":{"key":"core_with_regime","labelAr":"core.js مع إيقاف الشراء في السوق الهابط","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-26.1,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-114.85,"alphaPct":-114.85,"maxDrawdownPct":-33.31,"winRatePct":36.3,"profitFactor":0.84,"totalTrades":146,"cashDaysPct":3.1}},"gateSensitivity":[{"key":"s65_rr08","labelAr":"تقييم ≥65 | R:R ≥0.8","minScore":65,"minRR":0.8,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-7.47,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-96.22,"alphaPct":-96.22,"maxDrawdownPct":-39.94,"winRatePct":48.2,"profitFactor":0.98,"totalTrades":164,"cashDaysPct":2.1},{"key":"s65_rr10","labelAr":"تقييم ≥65 | R:R ≥1.0","minScore":65,"minRR":1,"minLiqM":10,"pauseInBear":true,"totalReturnPct":81.39,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-7.36,"alphaPct":-7.36,"maxDrawdownPct":-26.47,"winRatePct":58.5,"profitFactor":1.57,"totalTrades":147,"cashDaysPct":1},{"key":"s65_rr13","labelAr":"تقييم ≥65 | R:R ≥1.3","minScore":65,"minRR":1.3,"minLiqM":10,"pauseInBear":true,"totalReturnPct":32.01,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-56.74,"alphaPct":-56.74,"maxDrawdownPct":-26.63,"winRatePct":46.4,"profitFactor":1.21,"totalTrades":140,"cashDaysPct":1.3},{"key":"s65_rr15","labelAr":"تقييم ≥65 | R:R ≥1.5 (الحالي)","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-26.1,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-114.85,"alphaPct":-114.85,"maxDrawdownPct":-33.31,"winRatePct":36.3,"profitFactor":0.84,"totalTrades":146,"cashDaysPct":3.1},{"key":"s65_rr18","labelAr":"تقييم ≥65 | R:R ≥1.8","minScore":65,"minRR":1.8,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-13.14,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-101.89,"alphaPct":-101.89,"maxDrawdownPct":-32.56,"winRatePct":39.4,"profitFactor":0.94,"totalTrades":109,"cashDaysPct":10.2},{"key":"s55_rr10","labelAr":"تقييم ≥55 | R:R ≥1.0","minScore":55,"minRR":1,"minLiqM":10,"pauseInBear":true,"totalReturnPct":88.21,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-0.54,"alphaPct":-0.54,"maxDrawdownPct":-24.67,"winRatePct":59.2,"profitFactor":1.62,"totalTrades":147,"cashDaysPct":1},{"key":"s70_rr15","labelAr":"تقييم ≥70 | R:R ≥1.5","minScore":70,"minRR":1.5,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-12.51,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-101.26,"alphaPct":-101.26,"maxDrawdownPct":-31.88,"winRatePct":38.7,"profitFactor":0.93,"totalTrades":137,"cashDaysPct":4.2}],"profiles":[{"key":"core_with_regime","labelAr":"core.js مع إيقاف الشراء في السوق الهابط","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-26.1,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-114.85,"alphaPct":-114.85,"maxDrawdownPct":-33.31,"winRatePct":36.3,"profitFactor":0.84,"totalTrades":146,"cashDaysPct":3.1},{"key":"core_no_regime","labelAr":"core.js بدون فلتر السوق","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":false,"totalReturnPct":-28.88,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-117.63,"alphaPct":-117.63,"maxDrawdownPct":-38.25,"winRatePct":36.3,"profitFactor":0.82,"totalTrades":146,"cashDaysPct":3.1},{"key":"short_regime","labelAr":"قصير الأجل (مع فلتر السوق)","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-5.02,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-93.77,"alphaPct":-93.77,"maxDrawdownPct":-35.03,"winRatePct":38,"profitFactor":0.98,"totalTrades":166,"cashDaysPct":4},{"key":"long_regime","labelAr":"طويل الأجل (مع فلتر السوق)","minScore":65,"minRR":1.5,"minLiqM":10,"pauseInBear":true,"totalReturnPct":-23.58,"egx30ProxyReturnPct":88.75,"ewBenchmarkReturnPct":107.42,"benchmarkReturnPct":88.75,"alphaVsEgx30Pct":-112.33,"alphaPct":-112.33,"maxDrawdownPct":-32.25,"winRatePct":41,"profitFactor":0.81,"totalTrades":83,"cashDaysPct":10}],"highCorrPairs":{"ABUK:MFPC":0.72,"AMER:DAPH":0.66,"AMER:ISMA":0.62,"ARAB:GDWA":0.63,"ARCC:CNFN":0.61,"ARCC:GDWA":0.62,"ARCC:MCQE":0.79,"ARCC:OBRI":0.69,"ARCC:SCEM":0.63,"ARCC:SVCE":0.71,"ASCM:EGTS":0.61,"ASCM:ELSH":0.64,"ASCM:GDWA":0.69,"ASCM:IDRE":0.61,"ASCM:ISMQ":0.64,"ASCM:MOED":0.64,"ASCM:OBRI":0.63,"ASCM:TMGH":0.64,"ASPI:EHDR":0.63,"ASPI:ISMA":0.61,"ASPI:UNIP":0.63,"ATLC:EHDR":0.62,"ATLC:GDWA":0.66,"ATLC:IDRE":0.66,"ATLC:ISMQ":0.61,"ATLC:OBRI":0.64,"ATLC:SVCE":0.72,"ATLC:UNIP":0.64,"ATQA:ISMQ":0.62,"ATQA:SVCE":0.61,"BTFH:CNFN":0.67,"BTFH:EHDR":0.7,"BTFH:ELKA":0.65,"BTFH:ELSH":0.63,"BTFH:GDWA":0.73,"BTFH:HELI":0.62,"BTFH:IDRE":0.64,"BTFH:ISMQ":0.64,"BTFH:MASR":0.68,"BTFH:MCRO":0.64,"BTFH:MEPA":0.62,"BTFH:OBRI":0.65,"BTFH:UNIP":0.6,"CIEB:CNFN":0.69,"CIEB:EHDR":0.63,"CIEB:EXPA":0.61,"CIEB:GDWA":0.66,"CIEB:IDRE":0.64,"CIEB:MEPA":0.6,"CIEB:OBRI":0.67,"CIEB:UNIP":0.63,"CNFN:COSG":0.64,"CNFN:DSCW":0.64,"CNFN:EGTS":0.65,"CNFN:EHDR":0.63,"CNFN:ELEC":0.65,"CNFN:GDWA":0.75,"CNFN:IDRE":0.65,"CNFN:ISMA":0.6,"CNFN:ISMQ":0.66,"CNFN:MASR":0.63,"CNFN:OBRI":0.7,"CNFN:UNIP":0.68,"COSG:GDWA":0.67,"COSG:MEPA":0.61,"COSG:OBRI":0.62,"COSG:ZEOT":0.72,"DAPH:EGTS":0.6,"DAPH:EHDR":0.63,"DAPH:ELSH":0.62,"DAPH:GDWA":0.7,"DAPH:HELI":0.6,"DAPH:IDRE":0.61,"DAPH:ISMQ":0.61,"DAPH:OBRI":0.61,"DAPH:UNIP":0.62,"DSCW:EGCH":0.62,"DSCW:EGTS":0.62,"DSCW:EHDR":0.6,"DSCW:ELEC":0.62,"DSCW:GDWA":0.62,"DSCW:ISMA":0.6,"DSCW:OCDI":0.62,"DSCW:UNIP":0.63,"EGAL:EHDR":0.67,"EGAL:ISMA":0.63,"EGAL:SVCE":0.63,"EGCH:GDWA":0.64,"EGTS:EHDR":0.67,"EGTS:EXPA":0.62,"EGTS:GDWA":0.64,"EGTS:ISMA":0.71,"EGTS:ISMQ":0.65,"EGTS:OBRI":0.64,"EGTS:ORHD":0.61,"EGTS:UNIP":0.64,"EHDR:ELEC":0.66,"EHDR:ELKA":0.69,"EHDR:ENGC":0.62,"EHDR:GDWA":0.7,"EHDR:HELI":0.63,"EHDR:IDRE":0.67,"EHDR:ISMA":0.72,"EHDR:ISMQ":0.7,"EHDR:MCRO":0.65,"EHDR:MEPA":0.66,"EHDR:MOED":0.61,"EHDR:OBRI":0.73,"EHDR:PRCL":0.64,"EHDR:SVCE":0.62,"EHDR:UNIP":0.71,"ELEC:ELKA":0.63,"ELEC:GDWA":0.71,"ELEC:MOED":0.62,"ELEC:OBRI":0.61,"ELKA:GDWA":0.73,"ELKA:HELI":0.62,"ELKA:MASR":0.65,"ELKA:OBRI":0.64,"ELKA:PRCL":0.6,"ELKA:PRDC":0.65,"ELKA:UEGC":0.61,"ELKA:UNIP":0.6,"ELSH:GDWA":0.72,"ELSH:IDRE":0.63,"ELSH:ISMA":0.6,"ELSH:ISMQ":0.62,"ELSH:MOED":0.62,"ELSH:OBRI":0.66,"ENGC:IDRE":0.63,"ENGC:OBRI":0.6,"ETRS:ZEOT":0.61,"FWRY:RAYA":0.61,"GDWA:HELI":0.68,"GDWA:IDRE":0.73,"GDWA:ISMA":0.66,"GDWA:ISMQ":0.69,"GDWA:MASR":0.71,"GDWA:MCQE":0.61,"GDWA:MCRO":0.66,"GDWA:MEPA":0.67,"GDWA:MOED":0.76,"GDWA:MTIE":0.61,"GDWA:OBRI":0.79,"GDWA:ORHD":0.62,"GDWA:PRCL":0.61,"GDWA:UNIP":0.74,"GDWA:ZEOT":0.63,"HELI:MCRO":0.61,"HELI:UNIP":0.6,"HELI:ZMID":0.66,"IDRE:ISMA":0.62,"IDRE:ISMQ":0.71,"IDRE:MEPA":0.71,"IDRE:MOED":0.67,"IDRE:OBRI":0.73,"IDRE:UNIP":0.76,"ISMA:ISMQ":0.68,"ISMA:MOED":0.62,"ISMA:MPRC":0.6,"ISMA:OBRI":0.72,"ISMA:PRCL":0.61,"ISMA:UNIP":0.61,"ISMA:ZEOT":0.6,"ISMQ:MCQE":0.61,"ISMQ:MCRO":0.6,"ISMQ:MEPA":0.6,"ISMQ:MOED":0.66,"ISMQ:MPRC":0.61,"ISMQ:OBRI":0.76,"ISMQ:PRCL":0.64,"ISMQ:SVCE":0.67,"ISMQ:UNIP":0.7,"ISMQ:ZEOT":0.61,"ISPH:PHAR":0.65,"ISPH:RMDA":0.73,"MASR:MCRO":0.66,"MASR:MEPA":0.64,"MASR:OBRI":0.62,"MASR:UNIP":0.61,"MBSC:MCQE":0.66,"MCQE:OBRI":0.69,"MCQE:SVCE":0.66,"MCRO:MEPA":0.71,"MCRO:MOED":0.62,"MCRO:MPCI":0.64,"MCRO:RMDA":0.61,"MCRO:SIPC":0.6,"MCRO:UNIP":0.63,"MEPA:MOED":0.65,"MEPA:OBRI":0.66,"MEPA:SIPC":0.64,"MEPA:UNIP":0.73,"MOED:OBRI":0.72,"MPCI:NIPH":0.69,"OBRI:PRCL":0.62,"OBRI:SCEM":0.61,"OBRI:UNIP":0.7,"OBRI:ZEOT":0.61,"PHAR:RMDA":0.72,"PRCL:SWDY":0.65,"UEGC:UNIP":0.64},"limitation":"ينفّذ كود src/core.js الحقيقي (TP1 بيع 50% + نقل الوقف للتعادل + TP2 + عمولات Thndr + انزلاق 0.25% + فلتر سيولة تاريخي). تبقى محدوديتان: (1) لا توجد قوائم مالية ربع سنوية تاريخية مجانية للبورصة المصرية لذا يعمل الاختبار فنياً (wFund=0)، (2) انحياز البقاء (Survivorship Bias) لعدم توفر الأسهم المشطوبة على Yahoo، و(3) EGX30 Proxy مبني بأوزان المؤشر الحالية (31 سهم) لأن Yahoo يوفر يوم واحد فقط لـ ^CASE30."}</script>
   <script id="egx-holidays-data" type="application/json">{"version":"2027","validThrough":"2027-12-31","warnDaysBeforeExpiry":45,"note":"Single shared EGX official holiday calendar used by EGX Phoenix Web App, Python scripts, and Cloudflare Worker.","holidays":{"2027-01-01":"رأس السنة / عطلة البنوك","2027-01-07":"عيد الميلاد المجيد","2027-01-25":"عيد الشرطة وثورة 25 يناير","2027-01-28":"إجازة محتملة (ترحيل 25 يناير)","2027-03-09":"عيد الفطر المبارك (تقديري)","2027-03-10":"عيد الفطر المبارك","2027-03-11":"عيد الفطر المبارك","2027-04-25":"عيد تحرير سيناء","2027-05-02":"عيد القيامة المجيد (الأحد)","2027-05-03":"شم النسيم","2027-05-16":"عيد الأضحى المبارك (تقديري)","2027-05-17":"عيد الأضحى المبارك","2027-05-18":"عيد الأضحى المبارك","2027-05-19":"عيد الأضحى المبارك","2027-06-06":"رأس السنة الهجرية (تقديري)","2027-06-07":"رأس السنة الهجرية (تقديري)","2027-06-30":"ثورة 30 يونيو","2027-07-01":"إجازة محتملة (ترحيل 30 يونيو)","2027-08-15":"المولد النبوي الشريف (تقديري)","2027-10-06":"عيد القوات المسلحة (6 أكتوبر)","2027-10-07":"إجازة محتملة (ترحيل 6 أكتوبر)"}}</script>
+  <script id="egx-trend-data" type="application/json">{"generatedAt":"2027-01-01T21:15:06Z","lastDate":"2026-12-31","minBarsRequired":300,"index":{"available":true,"source":"egx30_daily_proxy","labelAr":"مؤشر تقريبي لـ EGX30 (مرجّح بالمكونات — 726 جلسة)","barsCount":726,"close":243.46,"ema100":241.15,"aboveEma100":true,"lastDate":"2026-12-31"},"summary":{"total":101,"availableCount":90,"unavailableCount":11,"passedCount":1},"stocks":{"ABUK":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":70.95,"ema20":70.419,"ema50":73.957,"ema100":76.558,"ema100Prev20":80.047,"high55":95.75,"distHigh55Pct":-25.9,"lastVol":406944,"avgVol20Before":1093390.5,"volRatio":0.37,"avgValEgp":109614881.0,"atr14":1.738,"highestClose55":95.75,"trailingStop3Atr":90.536,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"ACTF":{"available":false,"passed":false,"barsCount":0,"reasonAr":"غير متاح (أقل من 300 جلسة)"},"ADIB":{"available":true,"passed":false,"barsCount":3707,"lastDate":"2026-12-31","close":45.56,"ema20":46.003,"ema50":46.833,"ema100":47.322,"ema100Prev20":47.997,"high55":50.49,"distHigh55Pct":-9.76,"lastVol":558885,"avgVol20Before":567136.7,"volRatio":0.99,"avgValEgp":38821296.0,"atr14":0.873,"highestClose55":50.44,"trailingStop3Atr":47.82,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"AIDC":{"available":false,"passed":false,"barsCount":0,"reasonAr":"غير متاح (أقل من 300 جلسة)"},"AIFI":{"available":true,"passed":true,"barsCount":3419,"lastDate":"2026-12-31","close":3.0,"ema20":2.747,"ema50":2.561,"ema100":2.402,"ema100Prev20":2.229,"high55":2.89,"distHigh55Pct":3.81,"lastVol":38491848,"avgVol20Before":8446546.8,"volRatio":4.56,"avgValEgp":34246873.0,"atr14":0.113,"highestClose55":3.0,"trailingStop3Atr":2.662,"conditions":{"emaStack":true,"ema100Rising":true,"breakout55":true,"volExpansion":true,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":[]},"AIHC":{"available":false,"passed":false,"barsCount":0,"reasonAr":"غير متاح (أقل من 300 جلسة)"},"ALCN":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":29.95,"ema20":29.946,"ema50":30.75,"ema100":30.914,"ema100Prev20":31.475,"high55":33.89,"distHigh55Pct":-11.63,"lastVol":103022,"avgVol20Before":175674.5,"volRatio":0.59,"avgValEgp":6566957.0,"atr14":0.842,"highestClose55":33.77,"trailingStop3Atr":31.245,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"AMER":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":3.83,"ema20":3.76,"ema50":3.96,"ema100":4.066,"ema100Prev20":4.243,"high55":4.98,"distHigh55Pct":-23.09,"lastVol":12157636,"avgVol20Before":21376645.4,"volRatio":0.57,"avgValEgp":86833722.0,"atr14":0.18,"highestClose55":4.62,"trailingStop3Atr":4.08,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"AMIA":{"available":true,"passed":false,"barsCount":3710,"lastDate":"2026-12-31","close":14.45,"ema20":14.694,"ema50":15.552,"ema100":15.274,"ema100Prev20":15.615,"high55":19.08,"distHigh55Pct":-24.27,"lastVol":993807,"avgVol20Before":549727.8,"volRatio":1.81,"avgValEgp":8024489.0,"atr14":0.528,"highestClose55":19.0,"trailingStop3Atr":17.416,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":true,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","liquidity10M"]},"AMOC":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":11.26,"ema20":11.296,"ema50":11.824,"ema100":11.686,"ema100Prev20":11.969,"high55":15.15,"distHigh55Pct":-25.68,"lastVol":1547866,"avgVol20Before":4066301.2,"volRatio":0.38,"avgValEgp":59941190.0,"atr14":0.302,"highestClose55":14.31,"trailingStop3Atr":13.404,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"ARAB":{"available":true,"passed":false,"barsCount":2489,"lastDate":"2026-12-31","close":0.276,"ema20":0.279,"ema50":0.268,"ema100":0.257,"ema100Prev20":0.246,"high55":0.318,"distHigh55Pct":-13.21,"lastVol":1086682410,"avgVol20Before":407717422.1,"volRatio":2.67,"avgValEgp":170911002.0,"atr14":0.012,"highestClose55":0.3,"trailingStop3Atr":0.265,"conditions":{"emaStack":false,"ema100Rising":true,"breakout55":false,"volExpansion":true,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","breakout55"]},"ARCC":{"available":true,"passed":false,"barsCount":3115,"lastDate":"2026-12-31","close":55.45,"ema20":56.929,"ema50":59.158,"ema100":59.423,"ema100Prev20":60.749,"high55":68.927,"distHigh55Pct":-19.55,"lastVol":362680,"avgVol20Before":659198.7,"volRatio":0.55,"avgValEgp":29291950.0,"atr14":1.465,"highestClose55":65.147,"trailingStop3Atr":60.752,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"ASCM":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":47.57,"ema20":48.49,"ema50":49.49,"ema100":51.205,"ema100Prev20":52.179,"high55":61.9,"distHigh55Pct":-23.15,"lastVol":85856,"avgVol20Before":354868.5,"volRatio":0.24,"avgValEgp":22372835.0,"atr14":2.246,"highestClose55":56.3,"trailingStop3Atr":49.561,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"ASPI":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":0.313,"ema20":0.313,"ema50":0.324,"ema100":0.338,"ema100Prev20":0.351,"high55":0.358,"distHigh55Pct":-12.57,"lastVol":20495966,"avgVol20Before":65943024.4,"volRatio":0.31,"avgValEgp":18775816.0,"atr14":0.011,"highestClose55":0.35,"trailingStop3Atr":0.316,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"ATLC":{"available":true,"passed":false,"barsCount":2218,"lastDate":"2026-12-31","close":5.0,"ema20":5.03,"ema50":5.179,"ema100":5.286,"ema100Prev20":5.418,"high55":6.06,"distHigh55Pct":-17.49,"lastVol":492830,"avgVol20Before":1634526.9,"volRatio":0.3,"avgValEgp":7913151.0,"atr14":0.205,"highestClose55":5.7,"trailingStop3Atr":5.085,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"ATQA":{"available":true,"passed":false,"barsCount":3012,"lastDate":"2026-12-31","close":9.12,"ema20":9.373,"ema50":9.769,"ema100":10.093,"ema100Prev20":10.46,"high55":12.0,"distHigh55Pct":-24.0,"lastVol":2214775,"avgVol20Before":2378794.5,"volRatio":0.93,"avgValEgp":28514142.0,"atr14":0.324,"highestClose55":11.7,"trailingStop3Atr":10.727,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"BONY":{"available":false,"passed":false,"barsCount":0,"reasonAr":"غير متاح (أقل من 300 جلسة)"},"BTFH":{"available":true,"passed":false,"barsCount":3706,"lastDate":"2026-12-31","close":2.04,"ema20":2.094,"ema50":2.244,"ema100":2.456,"ema100Prev20":2.638,"high55":2.84,"distHigh55Pct":-28.17,"lastVol":31179410,"avgVol20Before":29166557.2,"volRatio":1.07,"avgValEgp":64783953.0,"atr14":0.051,"highestClose55":2.75,"trailingStop3Atr":2.596,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"CCAP":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":5.64,"ema20":5.708,"ema50":5.801,"ema100":5.764,"ema100Prev20":5.82,"high55":6.45,"distHigh55Pct":-12.56,"lastVol":46906601,"avgVol20Before":56900391.2,"volRatio":0.82,"avgValEgp":316945072.0,"atr14":0.175,"highestClose55":6.4,"trailingStop3Atr":5.875,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"CIEB":{"available":true,"passed":false,"barsCount":3706,"lastDate":"2026-12-31","close":23.45,"ema20":23.142,"ema50":23.212,"ema100":23.344,"ema100Prev20":23.426,"high55":24.0,"distHigh55Pct":-2.29,"lastVol":132130,"avgVol20Before":313347.2,"volRatio":0.42,"avgValEgp":7823395.0,"atr14":0.475,"highestClose55":23.92,"trailingStop3Atr":22.495,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"CLHO":{"available":true,"passed":false,"barsCount":2488,"lastDate":"2026-12-31","close":13.8,"ema20":13.217,"ema50":13.678,"ema100":14.261,"ema100Prev20":14.902,"high55":15.15,"distHigh55Pct":-8.91,"lastVol":1662042,"avgVol20Before":1774832.4,"volRatio":0.94,"avgValEgp":23424236.0,"atr14":0.45,"highestClose55":14.87,"trailingStop3Atr":13.52,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"CNFN":{"available":true,"passed":false,"barsCount":2011,"lastDate":"2026-12-31","close":4.0,"ema20":3.92,"ema50":3.972,"ema100":4.126,"ema100Prev20":4.244,"high55":4.32,"distHigh55Pct":-7.41,"lastVol":217704,"avgVol20Before":649590.8,"volRatio":0.34,"avgValEgp":3043879.0,"atr14":0.122,"highestClose55":4.29,"trailingStop3Atr":3.923,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"COMI":{"available":true,"passed":false,"barsCount":3708,"lastDate":"2026-12-31","close":128.6,"ema20":126.832,"ema50":126.871,"ema100":127.99,"ema100Prev20":128.716,"high55":131.36,"distHigh55Pct":-2.1,"lastVol":1775883,"avgVol20Before":1927338.8,"volRatio":0.92,"avgValEgp":278723375.0,"atr14":1.998,"highestClose55":131.0,"trailingStop3Atr":125.007,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"COSG":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":1.8,"ema20":1.555,"ema50":1.475,"ema100":1.493,"ema100Prev20":1.492,"high55":1.86,"distHigh55Pct":-3.23,"lastVol":42752021,"avgVol20Before":30939963.2,"volRatio":1.38,"avgValEgp":49295024.0,"atr14":0.091,"highestClose55":1.83,"trailingStop3Atr":1.556,"conditions":{"emaStack":false,"ema100Rising":true,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","breakout55","volExpansion"]},"CSAG":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":34.23,"ema20":34.545,"ema50":34.148,"ema100":33.52,"ema100Prev20":32.909,"high55":37.69,"distHigh55Pct":-9.18,"lastVol":22480,"avgVol20Before":150793.5,"volRatio":0.15,"avgValEgp":6798920.0,"atr14":0.931,"highestClose55":37.5,"trailingStop3Atr":34.706,"conditions":{"emaStack":false,"ema100Rising":true,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","breakout55","volExpansion","liquidity10M"]},"DAPH":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":78.09,"ema20":79.529,"ema50":84.146,"ema100":88.603,"ema100Prev20":93.212,"high55":101.5,"distHigh55Pct":-23.06,"lastVol":39496,"avgVol20Before":103570.1,"volRatio":0.38,"avgValEgp":10451985.0,"atr14":3.248,"highestClose55":94.5,"trailingStop3Atr":84.757,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"DSCW":{"available":true,"passed":false,"barsCount":2927,"lastDate":"2026-12-31","close":1.44,"ema20":1.396,"ema50":1.461,"ema100":1.569,"ema100Prev20":1.662,"high55":1.66,"distHigh55Pct":-13.25,"lastVol":8921237,"avgVol20Before":6205528.6,"volRatio":1.44,"avgValEgp":8552328.0,"atr14":0.038,"highestClose55":1.62,"trailingStop3Atr":1.506,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"EAST":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":33.0,"ema20":33.067,"ema50":33.012,"ema100":33.415,"ema100Prev20":33.5,"high55":36.09,"distHigh55Pct":-8.56,"lastVol":809597,"avgVol20Before":4541468.8,"volRatio":0.18,"avgValEgp":241495421.0,"atr14":0.733,"highestClose55":35.0,"trailingStop3Atr":32.8,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"EFID":{"available":true,"passed":false,"barsCount":2889,"lastDate":"2026-12-31","close":23.36,"ema20":21.864,"ema50":21.521,"ema100":22.594,"ema100Prev20":22.998,"high55":23.1,"distHigh55Pct":1.13,"lastVol":1451769,"avgVol20Before":834276.2,"volRatio":1.74,"avgValEgp":33215761.0,"atr14":0.609,"highestClose55":23.36,"trailingStop3Atr":21.532,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":true,"volExpansion":true,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising"]},"EFIH":{"available":true,"passed":false,"barsCount":1263,"lastDate":"2026-12-31","close":25.5,"ema20":24.3,"ema50":23.988,"ema100":23.508,"ema100Prev20":23.238,"high55":26.059,"distHigh55Pct":-2.14,"lastVol":1757700,"avgVol20Before":871634.2,"volRatio":2.02,"avgValEgp":34477459.0,"atr14":0.65,"highestClose55":25.5,"trailingStop3Atr":23.55,"conditions":{"emaStack":true,"ema100Rising":true,"breakout55":false,"volExpansion":true,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["breakout55"]},"EGAL":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":280.08,"ema20":281.637,"ema50":290.463,"ema100":295.512,"ema100Prev20":303.221,"high55":318.0,"distHigh55Pct":-11.92,"lastVol":52756,"avgVol20Before":99612.4,"volRatio":0.53,"avgValEgp":31273509.0,"atr14":5.389,"highestClose55":310.99,"trailingStop3Atr":294.822,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"EGCH":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":9.6,"ema20":9.683,"ema50":10.312,"ema100":11.157,"ema100Prev20":11.92,"high55":12.25,"distHigh55Pct":-21.63,"lastVol":1035349,"avgVol20Before":1330206.4,"volRatio":0.78,"avgValEgp":16141851.0,"atr14":0.266,"highestClose55":12.05,"trailingStop3Atr":11.252,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"EGTS":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":12.63,"ema20":12.467,"ema50":12.986,"ema100":13.791,"ema100Prev20":14.508,"high55":14.8,"distHigh55Pct":-14.66,"lastVol":914741,"avgVol20Before":1830282.9,"volRatio":0.5,"avgValEgp":21568855.0,"atr14":0.629,"highestClose55":14.2,"trailingStop3Atr":12.314,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"EHDR":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":2.07,"ema20":2.005,"ema50":2.096,"ema100":2.228,"ema100Prev20":2.346,"high55":2.32,"distHigh55Pct":-10.78,"lastVol":1715994,"avgVol20Before":2814082.5,"volRatio":0.61,"avgValEgp":5553470.0,"atr14":0.072,"highestClose55":2.3,"trailingStop3Atr":2.084,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"ELEC":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":1.0,"ema20":1.179,"ema50":1.418,"ema100":1.632,"ema100Prev20":1.835,"high55":1.96,"distHigh55Pct":-48.98,"lastVol":55313055,"avgVol20Before":29111891.4,"volRatio":1.9,"avgValEgp":29644087.0,"atr14":0.08,"highestClose55":1.79,"trailingStop3Atr":1.551,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":true,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":false},"failedRules":["emaStack","ema100Rising","breakout55","noCorpAction"]},"ELKA":{"available":true,"passed":false,"barsCount":3706,"lastDate":"2026-12-31","close":1.39,"ema20":1.381,"ema50":1.431,"ema100":1.481,"ema100Prev20":1.536,"high55":1.63,"distHigh55Pct":-14.72,"lastVol":3768118,"avgVol20Before":4453399.6,"volRatio":0.85,"avgValEgp":8337769.0,"atr14":0.047,"highestClose55":1.61,"trailingStop3Atr":1.468,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"ELSH":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":10.42,"ema20":10.475,"ema50":10.716,"ema100":11.017,"ema100Prev20":11.319,"high55":11.8,"distHigh55Pct":-11.69,"lastVol":540925,"avgVol20Before":1870712.0,"volRatio":0.29,"avgValEgp":16843075.0,"atr14":0.46,"highestClose55":11.49,"trailingStop3Atr":10.109,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"EMFD":{"available":true,"passed":false,"barsCount":2833,"lastDate":"2026-12-31","close":11.85,"ema20":12.101,"ema50":12.264,"ema100":12.217,"ema100Prev20":12.253,"high55":13.09,"distHigh55Pct":-9.47,"lastVol":1013983,"avgVol20Before":1510327.8,"volRatio":0.67,"avgValEgp":33204471.0,"atr14":0.311,"highestClose55":13.0,"trailingStop3Atr":12.066,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"ENGC":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":33.9,"ema20":34.799,"ema50":35.91,"ema100":36.892,"ema100Prev20":37.972,"high55":43.0,"distHigh55Pct":-21.16,"lastVol":102723,"avgVol20Before":114325.2,"volRatio":0.9,"avgValEgp":5224531.0,"atr14":1.282,"highestClose55":41.9,"trailingStop3Atr":38.055,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"ETEL":{"available":true,"passed":false,"barsCount":3707,"lastDate":"2026-12-31","close":149.11,"ema20":142.087,"ema50":137.547,"ema100":130.133,"ema100Prev20":124.708,"high55":148.8,"distHigh55Pct":0.21,"lastVol":1095652,"avgVol20Before":1446661.4,"volRatio":0.76,"avgValEgp":404063890.0,"atr14":3.595,"highestClose55":149.11,"trailingStop3Atr":138.324,"conditions":{"emaStack":true,"ema100Rising":true,"breakout55":true,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["volExpansion"]},"ETRS":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":11.55,"ema20":11.358,"ema50":11.117,"ema100":10.757,"ema100Prev20":10.455,"high55":11.77,"distHigh55Pct":-1.87,"lastVol":1201982,"avgVol20Before":2100127.4,"volRatio":0.57,"avgValEgp":21389532.0,"atr14":0.276,"highestClose55":11.64,"trailingStop3Atr":10.811,"conditions":{"emaStack":true,"ema100Rising":true,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["breakout55","volExpansion"]},"EXPA":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":13.3,"ema20":13.355,"ema50":14.162,"ema100":15.435,"ema100Prev20":16.527,"high55":15.0,"distHigh55Pct":-11.33,"lastVol":225471,"avgVol20Before":753800.7,"volRatio":0.3,"avgValEgp":11671119.0,"atr14":0.303,"highestClose55":14.98,"trailingStop3Atr":14.072,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"FWRY":{"available":true,"passed":false,"barsCount":1795,"lastDate":"2026-12-31","close":17.95,"ema20":17.865,"ema50":17.882,"ema100":18.075,"ema100Prev20":18.135,"high55":18.94,"distHigh55Pct":-5.23,"lastVol":3853668,"avgVol20Before":3487368.9,"volRatio":1.11,"avgValEgp":69519843.0,"atr14":0.492,"highestClose55":18.79,"trailingStop3Atr":17.315,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"GBCO":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":19.2,"ema20":19.627,"ema50":21.713,"ema100":24.084,"ema100Prev20":26.398,"high55":31.0,"distHigh55Pct":-38.06,"lastVol":1720766,"avgVol20Before":3021152.3,"volRatio":0.57,"avgValEgp":57077948.0,"atr14":0.622,"highestClose55":30.8,"trailingStop3Atr":28.934,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"GDWA":{"available":true,"passed":false,"barsCount":1268,"lastDate":"2026-12-31","close":0.516,"ema20":0.508,"ema50":0.539,"ema100":0.608,"ema100Prev20":0.659,"high55":0.609,"distHigh55Pct":-15.31,"lastVol":14961592,"avgVol20Before":8340664.5,"volRatio":1.79,"avgValEgp":5699130.0,"atr14":0.015,"highestClose55":0.608,"trailingStop3Atr":0.564,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":true,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","liquidity10M"]},"GOUR":{"available":false,"passed":false,"barsCount":0,"reasonAr":"غير متاح (أقل من 300 جلسة)"},"GPIM":{"available":false,"passed":false,"barsCount":0,"reasonAr":"غير متاح (أقل من 300 جلسة)"},"HDBK":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":101.0,"ema20":97.895,"ema50":99.69,"ema100":101.996,"ema100Prev20":104.428,"high55":111.2,"distHigh55Pct":-9.17,"lastVol":344152,"avgVol20Before":211604.2,"volRatio":1.63,"avgValEgp":36299807.0,"atr14":2.928,"highestClose55":108.99,"trailingStop3Atr":100.205,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":true,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55"]},"HELI":{"available":true,"passed":false,"barsCount":3708,"lastDate":"2026-12-31","close":6.3,"ema20":6.299,"ema50":6.514,"ema100":6.701,"ema100Prev20":6.925,"high55":7.43,"distHigh55Pct":-15.21,"lastVol":5267166,"avgVol20Before":6454767.3,"volRatio":0.82,"avgValEgp":42136718.0,"atr14":0.193,"highestClose55":7.31,"trailingStop3Atr":6.731,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"HRHO":{"available":true,"passed":false,"barsCount":3710,"lastDate":"2026-12-31","close":24.5,"ema20":25.168,"ema50":25.281,"ema100":25.466,"ema100Prev20":25.543,"high55":27.75,"distHigh55Pct":-11.71,"lastVol":3732866,"avgVol20Before":3341136.2,"volRatio":1.12,"avgValEgp":117520128.0,"atr14":0.656,"highestClose55":27.3,"trailingStop3Atr":25.333,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"ICFC":{"available":true,"passed":false,"barsCount":2040,"lastDate":"2026-12-31","close":30.5,"ema20":28.638,"ema50":26.847,"ema100":24.404,"ema100Prev20":22.269,"high55":31.0,"distHigh55Pct":-1.61,"lastVol":402307,"avgVol20Before":894560.3,"volRatio":0.45,"avgValEgp":29564115.0,"atr14":1.504,"highestClose55":30.5,"trailingStop3Atr":25.988,"conditions":{"emaStack":true,"ema100Rising":true,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["breakout55","volExpansion"]},"IDRE":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":38.32,"ema20":38.792,"ema50":40.373,"ema100":42.217,"ema100Prev20":43.967,"high55":47.25,"distHigh55Pct":-18.9,"lastVol":45996,"avgVol20Before":50883.1,"volRatio":0.9,"avgValEgp":2461359.0,"atr14":1.558,"highestClose55":45.33,"trailingStop3Atr":40.655,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"IEEC":{"available":false,"passed":false,"barsCount":0,"reasonAr":"غير متاح (أقل من 300 جلسة)"},"ISMA":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":20.15,"ema20":19.742,"ema50":20.824,"ema100":22.46,"ema100Prev20":23.846,"high55":23.44,"distHigh55Pct":-14.04,"lastVol":214883,"avgVol20Before":177576.0,"volRatio":1.21,"avgValEgp":4832311.0,"atr14":0.91,"highestClose55":22.19,"trailingStop3Atr":19.459,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"ISMQ":{"available":true,"passed":false,"barsCount":1247,"lastDate":"2026-12-31","close":6.53,"ema20":6.574,"ema50":6.815,"ema100":7.159,"ema100Prev20":7.458,"high55":7.337,"distHigh55Pct":-11.0,"lastVol":488009,"avgVol20Before":1059741.8,"volRatio":0.46,"avgValEgp":7562018.0,"atr14":0.187,"highestClose55":7.242,"trailingStop3Atr":6.68,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"ISPH":{"available":true,"passed":false,"barsCount":2229,"lastDate":"2026-12-31","close":9.65,"ema20":9.653,"ema50":10.057,"ema100":10.572,"ema100Prev20":11.045,"high55":11.3,"distHigh55Pct":-14.6,"lastVol":902962,"avgVol20Before":2965601.4,"volRatio":0.3,"avgValEgp":29020036.0,"atr14":0.231,"highestClose55":11.27,"trailingStop3Atr":10.577,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"JUFO":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":21.39,"ema20":20.978,"ema50":22.106,"ema100":23.594,"ema100Prev20":24.959,"high55":25.51,"distHigh55Pct":-16.15,"lastVol":865840,"avgVol20Before":781720.8,"volRatio":1.11,"avgValEgp":19170808.0,"atr14":0.561,"highestClose55":24.95,"trailingStop3Atr":23.266,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"KABO":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":9.0,"ema20":8.173,"ema50":7.847,"ema100":7.765,"ema100Prev20":7.672,"high55":9.35,"distHigh55Pct":-3.74,"lastVol":9573212,"avgVol20Before":3682369.5,"volRatio":2.6,"avgValEgp":40588134.0,"atr14":0.428,"highestClose55":9.35,"trailingStop3Atr":8.066,"conditions":{"emaStack":true,"ema100Rising":true,"breakout55":false,"volExpansion":true,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["breakout55"]},"LCSW":{"available":true,"passed":false,"barsCount":3707,"lastDate":"2026-12-31","close":28.35,"ema20":32.488,"ema50":34.568,"ema100":34.261,"ema100Prev20":35.053,"high55":44.38,"distHigh55Pct":-36.12,"lastVol":1113584,"avgVol20Before":838223.8,"volRatio":1.33,"avgValEgp":22795181.0,"atr14":1.499,"highestClose55":43.96,"trailingStop3Atr":39.464,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"MASR":{"available":true,"passed":false,"barsCount":3708,"lastDate":"2026-12-31","close":6.12,"ema20":6.17,"ema50":6.457,"ema100":6.718,"ema100Prev20":7.01,"high55":8.0,"distHigh55Pct":-23.5,"lastVol":3140248,"avgVol20Before":3385542.3,"volRatio":0.93,"avgValEgp":21047328.0,"atr14":0.165,"highestClose55":7.46,"trailingStop3Atr":6.966,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"MBSC":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":323.26,"ema20":320.607,"ema50":325.791,"ema100":321.973,"ema100Prev20":324.172,"high55":400.0,"distHigh55Pct":-19.19,"lastVol":22832,"avgVol20Before":54849.2,"volRatio":0.42,"avgValEgp":21358456.0,"atr14":10.386,"highestClose55":363.5,"trailingStop3Atr":332.342,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"MCQE":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":170.0,"ema20":169.19,"ema50":174.3,"ema100":180.231,"ema100Prev20":186.043,"high55":205.0,"distHigh55Pct":-17.07,"lastVol":41856,"avgVol20Before":73667.4,"volRatio":0.57,"avgValEgp":16502818.0,"atr14":4.391,"highestClose55":187.12,"trailingStop3Atr":173.948,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"MCRO":{"available":true,"passed":false,"barsCount":679,"lastDate":"2026-12-31","close":1.23,"ema20":1.231,"ema50":1.283,"ema100":1.336,"ema100Prev20":1.394,"high55":1.48,"distHigh55Pct":-16.89,"lastVol":13541320,"avgVol20Before":18091285.8,"volRatio":0.75,"avgValEgp":26007121.0,"atr14":0.044,"highestClose55":1.43,"trailingStop3Atr":1.299,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"MEPA":{"available":true,"passed":false,"barsCount":3706,"lastDate":"2026-12-31","close":1.31,"ema20":1.294,"ema50":1.358,"ema100":1.468,"ema100Prev20":1.561,"high55":1.65,"distHigh55Pct":-20.61,"lastVol":1467832,"avgVol20Before":4686030.7,"volRatio":0.31,"avgValEgp":6136460.0,"atr14":0.043,"highestClose55":1.65,"trailingStop3Atr":1.522,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"MFPC":{"available":true,"passed":false,"barsCount":2532,"lastDate":"2026-12-31","close":36.7,"ema20":36.395,"ema50":38.218,"ema100":39.47,"ema100Prev20":41.09,"high55":47.96,"distHigh55Pct":-23.48,"lastVol":1302357,"avgVol20Before":1900595.2,"volRatio":0.69,"avgValEgp":119383373.0,"atr14":1.055,"highestClose55":47.6,"trailingStop3Atr":44.436,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"MOED":{"available":true,"passed":false,"barsCount":1595,"lastDate":"2026-12-31","close":0.473,"ema20":0.467,"ema50":0.502,"ema100":0.564,"ema100Prev20":0.612,"high55":0.622,"distHigh55Pct":-23.95,"lastVol":14459914,"avgVol20Before":17364553.6,"volRatio":0.83,"avgValEgp":9467525.0,"atr14":0.019,"highestClose55":0.609,"trailingStop3Atr":0.553,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"MPCI":{"available":true,"passed":false,"barsCount":3708,"lastDate":"2026-12-31","close":295.1,"ema20":301.556,"ema50":308.17,"ema100":303.626,"ema100Prev20":305.025,"high55":362.045,"distHigh55Pct":-18.49,"lastVol":178649,"avgVol20Before":243944.8,"volRatio":0.73,"avgValEgp":71602631.0,"atr14":11.194,"highestClose55":353.515,"trailingStop3Atr":319.932,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"MPCO":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":2.3,"ema20":2.152,"ema50":2.11,"ema100":2.083,"ema100Prev20":2.038,"high55":2.58,"distHigh55Pct":-10.85,"lastVol":134554747,"avgVol20Before":44304841.2,"volRatio":3.04,"avgValEgp":98431572.0,"atr14":0.091,"highestClose55":2.3,"trailingStop3Atr":2.026,"conditions":{"emaStack":true,"ema100Rising":true,"breakout55":false,"volExpansion":true,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["breakout55"]},"MPRC":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":31.0,"ema20":31.204,"ema50":33.424,"ema100":35.051,"ema100Prev20":37.244,"high55":40.8,"distHigh55Pct":-24.02,"lastVol":337239,"avgVol20Before":406544.2,"volRatio":0.83,"avgValEgp":14153288.0,"atr14":1.473,"highestClose55":39.99,"trailingStop3Atr":35.572,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"MTIE":{"available":true,"passed":false,"barsCount":2397,"lastDate":"2026-12-31","close":6.65,"ema20":6.59,"ema50":6.856,"ema100":7.324,"ema100Prev20":7.697,"high55":8.04,"distHigh55Pct":-17.29,"lastVol":681045,"avgVol20Before":3100788.4,"volRatio":0.22,"avgValEgp":30501340.0,"atr14":0.231,"highestClose55":7.66,"trailingStop3Atr":6.966,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"NCCW":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":5.45,"ema20":5.42,"ema50":5.552,"ema100":5.746,"ema100Prev20":5.911,"high55":6.34,"distHigh55Pct":-14.04,"lastVol":1789839,"avgVol20Before":3945564.1,"volRatio":0.45,"avgValEgp":17903803.0,"atr14":0.238,"highestClose55":6.11,"trailingStop3Atr":5.397,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"NIPH":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":221.0,"ema20":230.054,"ema50":253.506,"ema100":258.985,"ema100Prev20":275.409,"high55":364.879,"distHigh55Pct":-39.43,"lastVol":286410,"avgVol20Before":292411.0,"volRatio":0.98,"avgValEgp":66869237.0,"atr14":10.585,"highestClose55":334.431,"trailingStop3Atr":302.677,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"OBRI":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":21.9,"ema20":22.099,"ema50":23.261,"ema100":25.677,"ema100Prev20":27.539,"high55":27.5,"distHigh55Pct":-20.36,"lastVol":101409,"avgVol20Before":211161.2,"volRatio":0.48,"avgValEgp":5799716.0,"atr14":0.92,"highestClose55":27.05,"trailingStop3Atr":24.29,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"OCDI":{"available":true,"passed":false,"barsCount":3710,"lastDate":"2026-12-31","close":23.14,"ema20":23.538,"ema50":24.445,"ema100":25.223,"ema100Prev20":26.028,"high55":26.8,"distHigh55Pct":-13.66,"lastVol":1268718,"avgVol20Before":746595.5,"volRatio":1.7,"avgValEgp":22516068.0,"atr14":0.739,"highestClose55":26.4,"trailingStop3Atr":24.184,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":true,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55"]},"OFH":{"available":true,"passed":false,"barsCount":1422,"lastDate":"2026-12-31","close":0.722,"ema20":0.704,"ema50":0.731,"ema100":0.753,"ema100Prev20":0.78,"high55":0.825,"distHigh55Pct":-12.48,"lastVol":15588412,"avgVol20Before":25061178.8,"volRatio":0.62,"avgValEgp":16599892.0,"atr14":0.028,"highestClose55":0.804,"trailingStop3Atr":0.721,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"OIH":{"available":true,"passed":false,"barsCount":3690,"lastDate":"2026-12-31","close":1.51,"ema20":1.538,"ema50":1.604,"ema100":1.642,"ema100Prev20":1.701,"high55":1.84,"distHigh55Pct":-17.93,"lastVol":33890767,"avgVol20Before":21565185.9,"volRatio":1.57,"avgValEgp":34197756.0,"atr14":0.052,"highestClose55":1.81,"trailingStop3Atr":1.654,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":true,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55"]},"ORAS":{"available":true,"passed":false,"barsCount":1312,"lastDate":"2026-12-31","close":730.0,"ema20":730.0,"ema50":730.0,"ema100":729.997,"ema100Prev20":729.996,"high55":730.0,"distHigh55Pct":0.0,"lastVol":106470,"avgVol20Before":0.0,"volRatio":0.0,"avgValEgp":262637721.0,"atr14":0.564,"highestClose55":730.0,"trailingStop3Atr":728.309,"conditions":{"emaStack":true,"ema100Rising":true,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["breakout55","volExpansion"]},"ORHD":{"available":true,"passed":false,"barsCount":3702,"lastDate":"2026-12-31","close":10.35,"ema20":10.339,"ema50":12.479,"ema100":17.76,"ema100Prev20":21.416,"high55":11.41,"distHigh55Pct":-9.29,"lastVol":3399031,"avgVol20Before":5823069.0,"volRatio":0.58,"avgValEgp":75424678.0,"atr14":0.303,"highestClose55":11.2,"trailingStop3Atr":10.29,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"ORWE":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":24.49,"ema20":23.439,"ema50":24.086,"ema100":24.425,"ema100Prev20":25.052,"high55":28.39,"distHigh55Pct":-13.74,"lastVol":685682,"avgVol20Before":536902.7,"volRatio":1.28,"avgValEgp":12726202.0,"atr14":0.617,"highestClose55":27.71,"trailingStop3Atr":25.859,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"PHAR":{"available":true,"passed":false,"barsCount":3710,"lastDate":"2026-12-31","close":94.8,"ema20":96.524,"ema50":100.242,"ema100":102.342,"ema100Prev20":105.431,"high55":113.97,"distHigh55Pct":-16.82,"lastVol":342635,"avgVol20Before":199645.4,"volRatio":1.72,"avgValEgp":21068602.0,"atr14":2.354,"highestClose55":112.48,"trailingStop3Atr":105.417,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":true,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55"]},"PHDC":{"available":true,"passed":false,"barsCount":3708,"lastDate":"2026-12-31","close":11.01,"ema20":11.144,"ema50":11.565,"ema100":12.119,"ema100Prev20":12.616,"high55":13.3,"distHigh55Pct":-17.22,"lastVol":2058619,"avgVol20Before":5258592.8,"volRatio":0.39,"avgValEgp":82803712.0,"atr14":0.283,"highestClose55":13.09,"trailingStop3Atr":12.24,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"POUL":{"available":true,"passed":false,"barsCount":3707,"lastDate":"2026-12-31","close":6.4,"ema20":6.538,"ema50":9.347,"ema100":15.381,"ema100Prev20":19.833,"high55":10.81,"distHigh55Pct":-40.8,"lastVol":3302475,"avgVol20Before":5317487.8,"volRatio":0.62,"avgValEgp":43077096.0,"atr14":0.203,"highestClose55":10.3,"trailingStop3Atr":9.692,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"PRCL":{"available":true,"passed":false,"barsCount":3710,"lastDate":"2026-12-31","close":17.33,"ema20":17.691,"ema50":19.554,"ema100":22.013,"ema100Prev20":24.193,"high55":23.2,"distHigh55Pct":-25.3,"lastVol":858147,"avgVol20Before":560604.2,"volRatio":1.53,"avgValEgp":11716486.0,"atr14":0.668,"highestClose55":22.49,"trailingStop3Atr":20.486,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":true,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55"]},"PRDC":{"available":true,"passed":false,"barsCount":1268,"lastDate":"2026-12-31","close":6.36,"ema20":6.379,"ema50":6.494,"ema100":6.688,"ema100Prev20":6.854,"high55":7.083,"distHigh55Pct":-10.21,"lastVol":1003644,"avgVol20Before":1074708.8,"volRatio":0.93,"avgValEgp":8542463.0,"atr14":0.225,"highestClose55":6.946,"trailingStop3Atr":6.271,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"RAYA":{"available":true,"passed":false,"barsCount":3709,"lastDate":"2026-12-31","close":6.19,"ema20":6.039,"ema50":6.093,"ema100":6.243,"ema100Prev20":6.344,"high55":6.75,"distHigh55Pct":-8.3,"lastVol":3343819,"avgVol20Before":5312244.8,"volRatio":0.63,"avgValEgp":38111343.0,"atr14":0.263,"highestClose55":6.72,"trailingStop3Atr":5.93,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"RMDA":{"available":true,"passed":false,"barsCount":1712,"lastDate":"2026-12-31","close":5.05,"ema20":4.992,"ema50":5.114,"ema100":5.202,"ema100Prev20":5.32,"high55":5.72,"distHigh55Pct":-11.71,"lastVol":2465390,"avgVol20Before":2573085.2,"volRatio":0.96,"avgValEgp":13047280.0,"atr14":0.123,"highestClose55":5.68,"trailingStop3Atr":5.312,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"SCEM":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":79.3,"ema20":84.835,"ema50":88.145,"ema100":86.66,"ema100Prev20":87.364,"high55":106.55,"distHigh55Pct":-25.57,"lastVol":276035,"avgVol20Before":433996.6,"volRatio":0.64,"avgValEgp":35063833.0,"atr14":2.837,"highestClose55":100.51,"trailingStop3Atr":92.0,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"SDTI":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":90.0,"ema20":86.552,"ema50":84.951,"ema100":78.942,"ema100Prev20":75.149,"high55":97.96,"distHigh55Pct":-8.13,"lastVol":228124,"avgVol20Before":194986.9,"volRatio":1.17,"avgValEgp":22094955.0,"atr14":2.977,"highestClose55":95.0,"trailingStop3Atr":86.069,"conditions":{"emaStack":true,"ema100Rising":true,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["breakout55","volExpansion"]},"SIPC":{"available":true,"passed":false,"barsCount":3014,"lastDate":"2026-12-31","close":4.31,"ema20":4.384,"ema50":4.622,"ema100":4.657,"ema100Prev20":4.818,"high55":6.08,"distHigh55Pct":-29.11,"lastVol":1745689,"avgVol20Before":2487022.9,"volRatio":0.7,"avgValEgp":11654955.0,"atr14":0.184,"highestClose55":5.66,"trailingStop3Atr":5.107,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"SKPC":{"available":true,"passed":false,"barsCount":3708,"lastDate":"2026-12-31","close":14.19,"ema20":14.129,"ema50":14.401,"ema100":14.922,"ema100Prev20":15.333,"high55":15.355,"distHigh55Pct":-7.59,"lastVol":626489,"avgVol20Before":1388819.4,"volRatio":0.45,"avgValEgp":28981792.0,"atr14":0.286,"highestClose55":15.152,"trailingStop3Atr":14.296,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"SVCE":{"available":true,"passed":false,"barsCount":3710,"lastDate":"2026-12-31","close":8.57,"ema20":8.592,"ema50":8.865,"ema100":9.144,"ema100Prev20":9.443,"high55":10.0,"distHigh55Pct":-14.3,"lastVol":4932865,"avgVol20Before":4274539.3,"volRatio":1.15,"avgValEgp":38060411.0,"atr14":0.301,"highestClose55":9.51,"trailingStop3Atr":8.607,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"SWDY":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":111.19,"ema20":111.877,"ema50":113.262,"ema100":111.3,"ema100Prev20":111.179,"high55":123.45,"distHigh55Pct":-9.93,"lastVol":78897,"avgVol20Before":2935242.1,"volRatio":0.03,"avgValEgp":229372658.0,"atr14":2.655,"highestClose55":121.94,"trailingStop3Atr":113.975,"conditions":{"emaStack":false,"ema100Rising":true,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","breakout55","volExpansion"]},"TAQA":{"available":false,"passed":false,"barsCount":0,"reasonAr":"غير متاح (أقل من 300 جلسة)"},"TMGH":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":86.42,"ema20":85.293,"ema50":85.489,"ema100":87.131,"ema100Prev20":87.78,"high55":93.0,"distHigh55Pct":-7.08,"lastVol":1651110,"avgVol20Before":2159687.9,"volRatio":0.76,"avgValEgp":246527096.0,"atr14":1.973,"highestClose55":90.7,"trailingStop3Atr":84.782,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"UEGC":{"available":true,"passed":false,"barsCount":3710,"lastDate":"2026-12-31","close":1.4,"ema20":1.398,"ema50":1.449,"ema100":1.53,"ema100Prev20":1.603,"high55":1.77,"distHigh55Pct":-20.9,"lastVol":5516605,"avgVol20Before":10621951.1,"volRatio":0.52,"avgValEgp":14300576.0,"atr14":0.051,"highestClose55":1.67,"trailingStop3Atr":1.516,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]},"UNIP":{"available":true,"passed":false,"barsCount":3706,"lastDate":"2026-12-31","close":0.306,"ema20":0.308,"ema50":0.313,"ema100":0.322,"ema100Prev20":0.328,"high55":0.338,"distHigh55Pct":-9.47,"lastVol":9721606,"avgVol20Before":11350758.1,"volRatio":0.86,"avgValEgp":4162627.0,"atr14":0.01,"highestClose55":0.335,"trailingStop3Atr":0.304,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":false,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion","liquidity10M"]},"VALU":{"available":false,"passed":false,"barsCount":0,"reasonAr":"غير متاح (أقل من 300 جلسة)"},"VLMR":{"available":false,"passed":false,"barsCount":0,"reasonAr":"غير متاح (أقل من 300 جلسة)"},"VLMRA":{"available":false,"passed":false,"barsCount":0,"reasonAr":"غير متاح (أقل من 300 جلسة)"},"ZEOT":{"available":true,"passed":false,"barsCount":3704,"lastDate":"2026-12-31","close":13.39,"ema20":12.943,"ema50":12.54,"ema100":12.095,"ema100Prev20":11.648,"high55":13.98,"distHigh55Pct":-4.22,"lastVol":812180,"avgVol20Before":873632.4,"volRatio":0.93,"avgValEgp":18715805.0,"atr14":0.618,"highestClose55":13.45,"trailingStop3Atr":11.595,"conditions":{"emaStack":true,"ema100Rising":true,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["breakout55","volExpansion"]},"ZMID":{"available":true,"passed":false,"barsCount":3705,"lastDate":"2026-12-31","close":6.24,"ema20":6.314,"ema50":6.591,"ema100":6.81,"ema100Prev20":7.06,"high55":7.4,"distHigh55Pct":-15.68,"lastVol":9583346,"avgVol20Before":10709998.7,"volRatio":0.89,"avgValEgp":78129205.0,"atr14":0.207,"highestClose55":7.2,"trailingStop3Atr":6.579,"conditions":{"emaStack":false,"ema100Rising":false,"breakout55":false,"volExpansion":false,"liquidity10M":true,"indexAboveEma100":true,"noCorpAction":true},"failedRules":["emaStack","ema100Rising","breakout55","volExpansion"]}}}</script>
   <script>/* EGX Smart Analyzer — Pure Core Logic (zero DOM, shared by browser UI & Node unit tests) */
 (function (root, factory) {
   const api = factory();
@@ -3849,6 +3956,214 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
     return { ok: true, ticker, shares, price, side };
   }
 
+  // Trend Following Engine: pure EMA, Wilder ATR(14), and strict 7-rule breakout filter (>= 300 daily bars)
+  function calcEMAArray(values, period) {
+    if (!Array.isArray(values) || values.length === 0) return [];
+    const p = Math.floor(Number(period));
+    const out = new Array(values.length).fill(null);
+    if (!Number.isFinite(p) || p <= 0 || values.length < p) return out;
+
+    let sum = 0;
+    for (let i = 0; i < p; i++) {
+      const v = Number(values[i]);
+      if (!Number.isFinite(v)) return out;
+      sum += v;
+    }
+    let prev = sum / p;
+    out[p - 1] = prev;
+    const k = 2 / (p + 1);
+    for (let i = p; i < values.length; i++) {
+      const v = Number(values[i]);
+      if (!Number.isFinite(v)) {
+        out[i] = null;
+        continue;
+      }
+      prev = v * k + prev * (1 - k);
+      out[i] = prev;
+    }
+    return out;
+  }
+
+  function calcATR14Array(bars) {
+    if (!Array.isArray(bars) || bars.length === 0) return [];
+    const out = new Array(bars.length).fill(null);
+    const trs = new Array(bars.length).fill(null);
+
+    for (let i = 0; i < bars.length; i++) {
+      const b = bars[i];
+      if (!Array.isArray(b) || b.length < 5) continue;
+      const h = Number(b[2]);
+      const l = Number(b[3]);
+      const c = Number(b[4]);
+      if (!Number.isFinite(h) || !Number.isFinite(l) || !Number.isFinite(c)) continue;
+      if (i === 0) {
+        trs[i] = h - l;
+      } else {
+        const prevBar = bars[i - 1];
+        const prevC = Array.isArray(prevBar) ? Number(prevBar[4]) : NaN;
+        trs[i] = Number.isFinite(prevC)
+          ? Math.max(h - l, Math.abs(h - prevC), Math.abs(l - prevC))
+          : (h - l);
+      }
+    }
+
+    if (bars.length < 14) return out;
+    let sum = 0;
+    for (let i = 0; i < 14; i++) {
+      if (trs[i] === null || !Number.isFinite(trs[i])) return out;
+      sum += trs[i];
+    }
+    let prev = sum / 14;
+    out[13] = prev;
+    for (let i = 14; i < bars.length; i++) {
+      const tr = trs[i];
+      if (tr === null || !Number.isFinite(tr)) {
+        out[i] = null;
+        continue;
+      }
+      prev = (prev * 13 + tr) / 14;
+      out[i] = prev;
+    }
+    return out;
+  }
+
+  function evaluateTrendFollowing({ bars, indexBars, avgVal30 = null, currency = "EGP", corpActionFlag = false } = {}) {
+    const validBars = (Array.isArray(bars) ? bars : []).filter((b) => {
+      if (!Array.isArray(b) || b.length < 5) return false;
+      const h = Number(b[2]);
+      const l = Number(b[3]);
+      const c = Number(b[4]);
+      return Number.isFinite(h) && Number.isFinite(l) && Number.isFinite(c) && h > 0 && l > 0 && c > 0;
+    });
+
+    const validIdxCloses = (Array.isArray(indexBars) ? indexBars : [])
+      .map((b) => {
+        if (b === null || b === undefined) return NaN;
+        if (Array.isArray(b)) return Number(b[4]);
+        if (typeof b === "object") return Number(b.value ?? b.close);
+        return Number(b);
+      })
+      .filter((v) => Number.isFinite(v) && v > 0);
+
+    if (validBars.length < 300) {
+      return {
+        available: false,
+        passed: false,
+        reasonCode: "insufficient_stock_history",
+        reasonAr: "غير متاح (أقل من 300 جلسة)",
+        reasonEn: "N/A (< 300 sessions)",
+        barsCount: validBars.length,
+        indexBarsCount: validIdxCloses.length,
+      };
+    }
+
+    if (validIdxCloses.length < 300) {
+      return {
+        available: false,
+        passed: false,
+        reasonCode: "insufficient_index_history",
+        reasonAr: "بيانات المؤشر غير متاحة (أقل من 300 جلسة)",
+        reasonEn: "Index N/A (< 300 sessions)",
+        barsCount: validBars.length,
+        indexBarsCount: validIdxCloses.length,
+      };
+    }
+
+    const last = validBars.length - 1;
+    const closes = validBars.map((b) => Number(b[4]));
+    const highs = validBars.map((b) => Number(b[2]));
+    const vols = validBars.map((b) => {
+      const v = Number(b[5] || 0);
+      return Number.isFinite(v) && v >= 0 ? v : 0;
+    });
+
+    const close = closes[last];
+    const ema20 = calcEMAArray(closes, 20)[last];
+    const ema50 = calcEMAArray(closes, 50)[last];
+    const ema100Arr = calcEMAArray(closes, 100);
+    const ema100 = ema100Arr[last];
+    const ema100Prev20 = ema100Arr[last - 20];
+
+    const high55 = Math.max(...highs.slice(last - 55, last));
+    const priorVols20 = vols.slice(last - 20, last);
+    const avgVol20Before = priorVols20.reduce((sum, v) => sum + v, 0) / priorVols20.length;
+    const lastVol = vols[last];
+    const volRatio = avgVol20Before > 0 ? lastVol / avgVol20Before : null;
+    const distHigh55Pct = high55 > 0 ? ((close - high55) / high55) * 100 : null;
+
+    const atr14 = calcATR14Array(validBars)[last];
+    const highestClose55 = Math.max(...closes.slice(last - 54, last + 1));
+    const trailingStop3Atr = (atr14 !== null && atr14 > 0 && highestClose55 > 0)
+      ? (highestClose55 - 3 * atr14)
+      : null;
+
+    const providedAvgVal = (avgVal30 !== null && avgVal30 !== undefined && avgVal30 !== "")
+      ? Number(avgVal30)
+      : NaN;
+    let avgValEgp;
+    if (Number.isFinite(providedAvgVal) && providedAvgVal > 0) {
+      avgValEgp = providedAvgVal;
+    } else {
+      const slice30 = validBars.slice(last - 29, last + 1);
+      avgValEgp = slice30.reduce((sum, b) => {
+        const c = Number(b[4]);
+        const v = Number(b[5] || 0);
+        return sum + (Number.isFinite(c) && Number.isFinite(v) && v >= 0 ? c * v : 0);
+      }, 0) / slice30.length;
+    }
+
+    const idxLast = validIdxCloses.length - 1;
+    const indexClose = validIdxCloses[idxLast];
+    const indexEma100 = calcEMAArray(validIdxCloses, 100)[idxLast];
+    const indexAboveEma100 = indexEma100 !== null && indexClose > indexEma100;
+
+    const emaStack = ema20 !== null && ema50 !== null && ema100 !== null && close > ema20 && ema20 > ema50 && ema50 > ema100;
+    const ema100Rising = ema100 !== null && ema100Prev20 !== null && ema100 > ema100Prev20;
+    const breakout55 = close > high55;
+    const volExpansion = volRatio !== null && volRatio >= 1.5;
+    const liquidity10M = currency === "EGP" && avgValEgp >= 10e6;
+    const noCorpAction = !corpActionFlag;
+
+    const conditions = {
+      emaStack,
+      ema100Rising,
+      breakout55,
+      volExpansion,
+      liquidity10M,
+      indexAboveEma100,
+      noCorpAction,
+    };
+    const failedRules = Object.keys(conditions).filter((k) => !conditions[k]);
+    const passed = failedRules.length === 0;
+
+    return {
+      available: true,
+      passed,
+      conditions,
+      failedRules,
+      close,
+      ema20,
+      ema50,
+      ema100,
+      ema100Prev20,
+      high55,
+      distHigh55Pct,
+      lastVol,
+      avgVol20Before,
+      volRatio,
+      avgValEgp,
+      atr14,
+      highestClose55,
+      trailingStop3Atr,
+      indexClose,
+      indexEma100,
+      indexAboveEma100,
+      barsCount: validBars.length,
+      indexBarsCount: validIdxCloses.length,
+      lastDate: validBars[last][0],
+    };
+  }
+
   return {
     sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, DEFAULT_BUY_GATE, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS, EGX_HOLIDAYS,
     setHolidayCalendar, getHolidayName, getHolidayCalendarStatus,
@@ -3859,6 +4174,7 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
     computeBenchmarkComparison, computeCompletedBreakoutHigh, evaluateCustomAlert, getPortfolioEventsAndMorningSummary,
     computeMarketMood, computeMoneyFlow, computeSessionStats,
     calcPositionSize, computeCashLedger, parseThndrOrderText,
+    calcEMAArray, calcATR14Array, evaluateTrendFollowing,
   };
 });
 </script>
@@ -3919,6 +4235,7 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
     pauseInBear: true,
     onePerSector: false,
     showOnlyEligible: true,
+    trendFollowingMode: false,
     search: "",
     sortKey: "totalScore",
     sortDir: "desc",
@@ -4102,6 +4419,8 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
   fetchJsonRel("data/egx_holidays.json").then((cal) => {
     if (cal && cal.holidays && C.setHolidayCalendar(cal) && state.tab === "journal") renderPortfolio();
   });
+  let trendData = readEmbedded("egx-trend-data", null);
+  if (!trendData || !trendData.stocks || typeof trendData.stocks !== "object") trendData = null;
 
   // Auto-sync state for Private Cloudflare Worker (Option A — Fix #1)
   let workerSyncMeta = loadRaw(LS.workerSyncMeta, { lastSyncedAt: null, lastSyncedHash: null, lastError: null, pendingSince: null });
@@ -4470,6 +4789,19 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
     const effPct = state.riskPct * (state.applyRegime ? reg.riskMult : 1);
     document.getElementById("filter-stats").textContent = `${isAr() ? "المؤهل:" : "Eligible:"} ${lastResult.eligible.length}/${lastResult.all.length}`;
     document.getElementById("effective-risk-note").textContent = `${isAr() ? "المخاطرة الفعلية:" : "Eff Risk:"} ${effPct.toFixed(2)}% (${fmtInt(state.capital * effPct / 100)} ${isAr() ? "ج.م" : "EGP"})`;
+    syncTrendToggleUI();
+  }
+
+  function syncTrendToggleUI() {
+    const btn = document.getElementById("btn-trend-toggle");
+    if (!btn) return;
+    const on = Boolean(state.trendFollowingMode);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.classList.toggle("btn-blue", on);
+    btn.classList.toggle("btn-soft", !on);
+    btn.textContent = on
+      ? (isAr() ? "📈 تريند فولوينج: مفعّل" : "📈 Trend Following: ON")
+      : (isAr() ? "📈 تريند فولوينج: متوقف" : "📈 Trend Following: OFF");
   }
 
   // ================= 1. HOME / PHOENIX EDITORIAL PULSE =================
@@ -5176,8 +5508,244 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
   }
 
   // ================= 4. SCREENER TABLE =================
+  function escHtml(v) {
+    return String(v ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
+  }
+
   function renderScreener() {
+    syncTrendToggleUI();
+    const bannerEl = document.getElementById("screener-trend-banner");
+    const unavailEl = document.getElementById("screener-trend-unavail");
     const q = C.normAr(state.search);
+
+    if (state.trendFollowingMode) {
+      const rows = lastResult.all.filter((s) => {
+        if (state.egpOnly && s.currency !== "EGP") return false;
+        if (state.universe !== "ALL" && !(s.indices || []).includes(state.universe)) return false;
+        if (state.sector !== "ALL" && s.sectorKey !== state.sector) return false;
+        if (state.fx !== "ALL" && s.fxExposure !== state.fx) return false;
+        if (state.shariahOnly && !s.shariah) return false;
+        if (state.scrPreset === "SHARIAH" && !s.shariah) return false;
+        if (state.scrPreset === "DIV" && !(s.divYield && s.divYield >= 4 && s.divYield <= 15)) return false;
+        if (state.scrPreset === "USD" && !(s.fxExposure === "usd_exporter" || s.fxExposure === "commodity")) return false;
+        if (state.scrPreset === "VALUE" && !(s.pe && s.pe > 0 && s.pe <= 10)) return false;
+        if (q && !C.normAr(`${s.ticker} ${s.nameAr} ${s.nameEn} ${sectorLabel(s.sectorKey)}`).includes(q)) return false;
+        return true;
+      });
+      const hasTfData = Boolean(trendData && trendData.stocks && typeof trendData.stocks === "object" && Object.keys(trendData.stocks).length > 0);
+      const tfStocks = hasTfData ? trendData.stocks : {};
+      const minBars = Number(trendData?.minBarsRequired) || 300;
+      const idx = trendData?.index || null;
+      const allTfEntries = Object.entries(tfStocks);
+      const availCount = trendData?.summary?.availableCount ?? allTfEntries.filter(([, v]) => v && v.available).length;
+      const unavailCount = trendData?.summary?.unavailableCount ?? allTfEntries.filter(([, v]) => !v || !v.available).length;
+      const totalPassedAll = trendData?.summary?.passedCount ?? allTfEntries.filter(([, v]) => v && v.available && v.passed).length;
+
+      const idxPill = idx && idx.available && idx.close != null && idx.ema100 != null
+        ? (idx.aboveEma100
+          ? `<span class="pill pill-up">${isAr() ? "المؤشر" : "Index"}: <span class="font-mono ltr">${fmt(idx.close, 2)} &gt; EMA100 (${fmt(idx.ema100, 2)})</span> ✅</span>`
+          : `<span class="pill pill-dn">${isAr() ? "المؤشر" : "Index"}: <span class="font-mono ltr">${fmt(idx.close, 2)} &lt; EMA100 (${fmt(idx.ema100, 2)})</span> ❌ ${isAr() ? "تحت EMA100" : "Below EMA100"}</span>`)
+        : `<span class="pill pill-slate">${isAr() ? "المؤشر: غير متاح" : "Index: Unavailable"}</span>`;
+
+      const covNote = hasTfData
+        ? (isAr()
+          ? `متاح ≥ ${minBars} جلسة: ${availCount} سهم • غير متاح (< ${minBars} جلسة): ${unavailCount} سهم${trendData.lastDate ? ` • آخر جلسة: ${escHtml(trendData.lastDate)}` : ""}`
+          : `Available ≥ ${minBars} bars: ${availCount} • Unavailable (< ${minBars} bars): ${unavailCount}${trendData.lastDate ? ` • Last date: ${escHtml(trendData.lastDate)}` : ""}`)
+        : (isAr()
+          ? `بيانات تريند فولوينج غير متاحة حالياً (تتطلب ≥ ${minBars} جلسة معدّلة).`
+          : `Trend Following data currently unavailable (requires ≥ ${minBars} adjusted sessions).`);
+
+      const rules = isAr()
+        ? [
+          "1) Close > EMA20 > EMA50 > EMA100",
+          "2) صعود EMA100 عن 20 جلسة",
+          "3) اختراق أعلى High لـ 55 جلسة سابقة",
+          "4) حجم التداول ≥ 1.5× متوسط 20 جلسة قبلها",
+          "5) السيولة ≥ 10M ج.م",
+          "6) المؤشر فوق EMA100",
+          "7) بدون إجراء رأسمالي",
+        ]
+        : [
+          "1) Close > EMA20 > EMA50 > EMA100",
+          "2) EMA100 rising vs 20 bars ago",
+          "3) Breakout above prior 55-bar High",
+          "4) Volume ≥ 1.5× prior 20-bar avg",
+          "5) Liquidity ≥ 10M EGP",
+          "6) Index above EMA100",
+          "7) No corporate action",
+        ];
+
+      if (bannerEl) {
+        bannerEl.classList.remove("hidden");
+        bannerEl.innerHTML = `<div class="tf-banner">
+          <div class="tf-disclaimer">
+            <span>⚠️ ${isAr() ? "فرز فقط، ربحيته لم تثبت — لا توجد إشارة شراء" : "Screen only, profitability unproven — NO buy signal"}</span>
+            <span class="pill pill-slate" style="font-size:11px">${isAr() ? "متوسطات EMA فقط • ≥ 300 جلسة" : "EMA only • ≥ 300 bars"}</span>
+          </div>
+          <div class="tf-status-row">
+            ${idxPill}
+            <span class="pill pill-blue font-mono">${escHtml(covNote)}</span>
+          </div>
+          ${idx && idx.labelAr ? `<div class="tf-source-note">${escHtml(idx.labelAr)}${idx.lastDate ? ` (${escHtml(idx.lastDate)})` : ""}</div>` : ""}
+          <ul class="tf-rules-list">${rules.map((r) => `<li class="tf-rule-chip">${escHtml(r)}</li>`).join("")}</ul>
+        </div>`;
+      }
+
+      let scopeUnavail = 0;
+      let scopeFailed = 0;
+      const passedRows = [];
+      rows.forEach((s) => {
+        const tf = tfStocks[s.ticker];
+        if (!tf || !tf.available) scopeUnavail++;
+        else if (tf.passed) passedRows.push({ s, tf });
+        else scopeFailed++;
+      });
+
+      const tfSortKeys = ["ticker", "tfClose", "tfVolRatio", "tfDistHigh55", "tfTrailingStop"];
+      const sk = tfSortKeys.includes(state.sortKey) ? state.sortKey : "tfVolRatio";
+      const dir = state.sortDir === "asc" ? 1 : -1;
+      const tfValOf = (item, k) => {
+        if (k === "ticker") return item.s.ticker;
+        if (k === "tfClose") return item.tf.close;
+        if (k === "tfVolRatio") return item.tf.volRatio;
+        if (k === "tfDistHigh55") return item.tf.distHigh55Pct;
+        if (k === "tfTrailingStop") return item.tf.trailingStop3Atr;
+        return item.tf.volRatio;
+      };
+      passedRows.sort((a, b) => {
+        const va = tfValOf(a, sk), vb = tfValOf(b, sk);
+        if (va == null && vb == null) return 0;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * dir;
+      });
+
+      document.getElementById("screener-count").textContent = `${passedRows.length}`;
+      const tfCols = [
+        ["ticker", isAr() ? "السهم" : "Stock", false],
+        ["tfClose", isAr() ? "آخر إغلاق" : "Last Close", true],
+        ["tfVolRatio", isAr() ? "نسبة الحجم للمتوسط" : "Vol / 20d Avg", true],
+        ["tfDistHigh55", isAr() ? "البعد عن أعلى 55 جلسة" : "Dist vs 55d High", true],
+        ["tfTrailingStop", isAr() ? "وقف متحرك مقترح (أعلى إغلاق − 3×ATR)" : "Suggested Trailing Stop (MaxClose − 3×ATR)", true],
+        ["", isAr() ? "الحالة" : "Status", false],
+      ];
+      document.getElementById("screener-thead").innerHTML = `<tr>${tfCols.map(([k, l, num]) => `<th class="${num ? "num" : ""}" ${k ? `style="cursor:pointer" data-sort="${k}"` : ""}>${l}${sk === k ? (state.sortDir === "asc" ? " ↑" : " ↓") : ""}</th>`).join("")}</tr>`;
+
+      if (passedRows.length === 0) {
+        let emptyReason = "";
+        if (!hasTfData) {
+          emptyReason = isAr()
+            ? `بيانات تريند فولوينج غير متاحة حالياً (تتطلب ≥ ${minBars} جلسة معدّلة).`
+            : `Trend Following data is not available yet (requires ≥ ${minBars} adjusted sessions).`;
+        } else if (idx && idx.available && !idx.aboveEma100) {
+          emptyReason = isAr()
+            ? `المؤشر حالياً تحت EMA100 (${fmt(idx.close, 2)} مقابل ${fmt(idx.ema100, 2)})، لذلك لم يستوفِ أي سهم شرط اتجاه المؤشر.`
+            : `Index is currently below EMA100 (${fmt(idx.close, 2)} vs ${fmt(idx.ema100, 2)}), so no stock passes the index filter.`;
+        } else if (idx && !idx.available) {
+          emptyReason = isAr()
+            ? `بيانات المؤشر غير متاحة حالياً (< ${minBars} جلسة).`
+            : `Index history is unavailable (< ${minBars} bars).`;
+        } else if (totalPassedAll > 0 && rows.length < lastResult.all.length) {
+          emptyReason = isAr()
+            ? `يوجد ${totalPassedAll} سهم مستوفٍ لشروط تريند فولوينج إجمالاً، لكن الفلاتر النشطة حالياً (البحث / القطاع / الفلتر الجاهز) أخفتها.`
+            : `${totalPassedAll} stock(s) pass Trend Following overall, but active screener filters hid them.`;
+        } else {
+          emptyReason = isAr()
+            ? `ضمن النطاق الحالي (${rows.length} سهم): غير مستوفي ${scopeFailed} سهم • غير متاح (< ${minBars} جلسة): ${scopeUnavail} سهم.`
+            : `In current scope (${rows.length} stocks): ${scopeFailed} failed rules • ${scopeUnavail} unavailable (< ${minBars} bars).`;
+        }
+        document.getElementById("screener-tbody").innerHTML = `<tr><td colspan="6" class="tf-empty-cell">
+          <div class="tf-empty-title">${isAr() ? "لا توجد أسهم مستوفية" : "No qualifying stocks"}</div>
+          <div class="tf-empty-sub">${escHtml(emptyReason)}</div>
+        </td></tr>`;
+      } else {
+        document.getElementById("screener-tbody").innerHTML = passedRows.map(({ s, tf }) => {
+          const [abg, afg] = avColors(s.ticker);
+          const volTxt = tf.volRatio != null && Number.isFinite(Number(tf.volRatio)) ? `${Number(tf.volRatio).toFixed(2)}x` : "—";
+          const distPct = tf.distHigh55Pct;
+          const distCls = (distPct || 0) >= 0 ? "up-txt" : "dn-txt";
+          const stopTitle = `HighestClose55: ${fmtPx(tf.highestClose55)} | ATR14: ${fmtPx(tf.atr14)}`;
+          const highTitle = `High55: ${fmtPx(tf.high55)}`;
+          return `<tr>
+            <td><button style="display:flex;align-items:center;gap:8px;text-align:start" data-act="detail" data-ticker="${s.ticker}">
+              <span class="av" style="background:${abg};color:${afg}">${s.ticker.slice(0, 2)}</span>
+              <span><strong class="font-mono">${s.ticker}</strong>${s.shariah ? " ☪" : ""}<div style="font-size:11px;color:var(--muted)">${stockName(s)}</div></span>
+            </button></td>
+            <td class="num font-mono ltr"><strong>${fmtPx(tf.close)}</strong></td>
+            <td class="num font-mono ltr up-txt"><strong>${volTxt}</strong></td>
+            <td class="num font-mono ltr ${distCls}" title="${escHtml(highTitle)}"><strong>${fmtSignedPct(distPct, 2)}</strong></td>
+            <td class="num font-mono ltr" title="${escHtml(stopTitle)}"><strong>${fmtPx(tf.trailingStop3Atr)}</strong></td>
+            <td><span class="pill pill-indigo" style="font-size:10.5px;white-space:nowrap">${isAr() ? "مستوفي الفرز (غير مثبت)" : "Screen Pass (Unproven)"}</span></td>
+          </tr>`;
+        }).join("");
+      }
+
+      if (unavailEl) {
+        if (hasTfData) {
+          const seenTk = new Set();
+          const unavailList = [];
+          const pushUnavail = (tk, stockObj, tf) => {
+            if (seenTk.has(tk)) return;
+            seenTk.add(tk);
+            if (q) {
+              const hay = stockObj
+                ? `${tk} ${stockObj.nameAr} ${stockObj.nameEn} ${sectorLabel(stockObj.sectorKey)}`
+                : tk;
+              if (!C.normAr(hay).includes(q)) return;
+            }
+            unavailList.push({
+              ticker: tk,
+              name: stockObj ? stockName(stockObj) : tk,
+              barsCount: tf && tf.barsCount != null ? tf.barsCount : 0,
+              reason: (tf && tf.reasonAr) ? tf.reasonAr : (isAr() ? `غير متاح (أقل من ${minBars} جلسة)` : `Unavailable (< ${minBars} bars)`),
+            });
+          };
+          lastResult.all.forEach((s) => {
+            const tf = tfStocks[s.ticker];
+            if (!tf || !tf.available) pushUnavail(s.ticker, s, tf);
+          });
+          allTfEntries.forEach(([tk, tf]) => {
+            if (!tf || !tf.available) pushUnavail(tk, lastResult.allMap[tk], tf);
+          });
+          unavailList.sort((a, b) => a.ticker.localeCompare(b.ticker));
+
+          if (unavailList.length > 0) {
+            unavailEl.classList.remove("hidden");
+            const autoOpen = Boolean(q && passedRows.length === 0);
+            unavailEl.innerHTML = `<details class="card journal-sec"${autoOpen ? " open" : ""}>
+              <summary>
+                <span class="journal-sec-title">⏳ ${isAr() ? `أسهم غير متاح (< ${minBars} جلسة)` : `Unavailable stocks (< ${minBars} bars)`}</span>
+                <span class="journal-sec-meta">
+                  <span class="pill pill-slate font-mono">${unavailList.length}</span>
+                  <span class="journal-sec-chev">▾</span>
+                </span>
+              </summary>
+              <div class="journal-sec-body">
+                <p style="margin:0 0 10px;font-size:12px;color:var(--muted)">${isAr() ? `الأسهم التالية لها أقل من ${minBars} جلسة تاريخية معدّلة، لذا تظهر «غير متاح» بدون أي تعويض بمتوسطات أو مؤشرات بديلة.` : `The following stocks have fewer than ${minBars} adjusted daily sessions and show "Unavailable" with no substituted indicators.`}</p>
+                <div class="tf-unavail-grid">${unavailList.map((u) => `<div class="tf-unavail-item" title="${escHtml(u.reason)}">
+                  <div style="min-width:0">
+                    <div><strong class="font-mono">${escHtml(u.ticker)}</strong> <span class="font-mono muted" style="font-size:10.5px">(${u.barsCount}/${minBars})</span></div>
+                    <div class="tf-unavail-name">${escHtml(u.name)}</div>
+                  </div>
+                  <span class="pill pill-slate" style="font-size:10.5px;flex-shrink:0">${isAr() ? "غير متاح" : "Unavailable"}</span>
+                </div>`).join("")}</div>
+              </div>
+            </details>`;
+          } else {
+            unavailEl.classList.add("hidden");
+            unavailEl.innerHTML = "";
+          }
+        } else {
+          unavailEl.classList.add("hidden");
+          unavailEl.innerHTML = "";
+        }
+      }
+      return;
+    }
+
+    if (bannerEl) { bannerEl.classList.add("hidden"); bannerEl.innerHTML = ""; }
+    if (unavailEl) { unavailEl.classList.add("hidden"); unavailEl.innerHTML = ""; }
+
     let rows = (state.showOnlyEligible ? lastResult.eligible : lastResult.all).filter((s) => {
       if (state.scrPreset === "STAGE2" && !(s.sma50 && s.sma200 && s.close > s.sma50 && s.close > s.sma200)) return false;
       if (state.scrPreset === "SHARIAH" && !s.shariah) return false;
@@ -5188,7 +5756,8 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
       return true;
     });
 
-    const sk = state.sortKey, dir = state.sortDir === "asc" ? 1 : -1;
+    const sk = String(state.sortKey || "").startsWith("tf") ? "totalScore" : state.sortKey;
+    const dir = state.sortDir === "asc" ? 1 : -1;
     rows.sort((a, b) => {
       const va = a[sk], vb = b[sk];
       if (va == null && vb == null) return 0;
@@ -6755,15 +7324,17 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
     const repP = base ? fetch(`${base}data/latest_report.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
     const trkP = base ? fetch(`${base}data/track_record.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
     const nwsP = base ? fetch(`${base}data/news.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
+    const tfP = fetchJsonRel("data/trend_following.json").then(d => (d && d.stocks ? C.sanitize(d) : null)).catch(() => null);
 
     let done = false;
     if (manual) {
       try {
-        const [live, rep, trk, nws] = await Promise.all([fetchLiveMarket(), repP, trkP, nwsP]);
+        const [live, rep, trk, nws, tf] = await Promise.all([fetchLiveMarket(), repP, trkP, nwsP, tfP]);
         snapshot = live; save(LS.customSnap, snapshot);
         if (rep && rep.top5) { dailyReport = rep; save(LS.report, rep); }
         if (trk && trk.sessionsRecorded) { trackRecord = trk; save(LS.track, trk); }
         if (nws && Array.isArray(nws.items) && nws.items.length) { newsData = nws; save(LS.news, nws); }
+        if (tf && tf.stocks) trendData = tf;
         renderAll();
         const egx = snapshot.benchmark ? `EGX30: ${fmt(snapshot.benchmark.close, 1)}` : "";
         if (statusEl) statusEl.textContent = `✅ ${snapshot.generatedAt} • ${egx}`;
@@ -6778,7 +7349,7 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
     }
     if (!done && base) {
       try {
-        const [sr, rep, trk, nws] = await Promise.all([fetch(`${base}data/latest.json${bust}`, { cache: "no-store" }), repP, trkP, nwsP]);
+        const [sr, rep, trk, nws, tf] = await Promise.all([fetch(`${base}data/latest.json${bust}`, { cache: "no-store" }), repP, trkP, nwsP, tfP]);
         if (sr && sr.ok) {
           const fresh = C.sanitize(await sr.json());
           if (fresh && Array.isArray(fresh.stocks) && fresh.stocks.length > 0 && (manual || snapTimeMs(fresh) > snapTimeMs(snapshot))) {
@@ -6788,12 +7359,19 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
         if (rep && rep.top5) { dailyReport = rep; save(LS.report, rep); }
         if (trk && trk.sessionsRecorded) { trackRecord = trk; save(LS.track, trk); }
         if (nws && Array.isArray(nws.items) && nws.items.length) { newsData = nws; save(LS.news, nws); }
+        if (tf && tf.stocks) trendData = tf;
         renderAll();
         if (statusEl) statusEl.textContent = `✅ ${snapshot.generatedAt}`;
         const pAlerts = checkPortfolioPriceAlerts();
         if (pAlerts.length) showToast(`${pAlerts[0]}${pAlerts.length > 1 ? ` (+${pAlerts.length - 1})` : ""}`);
       } catch {
         if (statusEl) statusEl.textContent = isAr() ? "وضع عدم الاتصال (النسخة المحفوظة)" : "Offline mode";
+      }
+    } else if (!done) {
+      const tf = await tfP;
+      if (tf && tf.stocks) {
+        trendData = tf;
+        if (state.tab === "screener") renderScreener();
       }
     }
     if (!manual && !done && shouldAutoFetchLive(snapshot)) {
@@ -6998,6 +7576,15 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
   document.getElementById("inp-search").oninput = (e) => { state.search = e.target.value; renderScreener(); };
   document.getElementById("chk-show-filtered").onchange = (e) => { state.showOnlyEligible = e.target.checked; renderScreener(); };
   document.querySelectorAll("#scr-presets [data-preset]").forEach((b) => { b.onclick = () => { state.scrPreset = b.dataset.preset; document.querySelectorAll("#scr-presets [data-preset]").forEach(x=>x.classList.toggle("active",x===b)); renderScreener(); }; });
+  const btnTrendToggle = document.getElementById("btn-trend-toggle");
+  if (btnTrendToggle) {
+    btnTrendToggle.onclick = () => {
+      state.trendFollowingMode = !state.trendFollowingMode;
+      save(LS.state, state);
+      syncTrendToggleUI();
+      renderScreener();
+    };
+  }
 
   // Chart workspace controls
   document.getElementById("chart-sym-select").onchange = (e) => { state.chartSym = e.target.value; renderChartsWorkspace(); };

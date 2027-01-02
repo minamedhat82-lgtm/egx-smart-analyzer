@@ -70,6 +70,9 @@ jobs:
       - name: Append latest daily candle & EGX30 proxy point
         run: python3 scripts/update_recent_ohlc.py || true
 
+      - name: Recompute Trend Following daily metrics (>= 300 sessions)
+        run: python3 scripts/update_trend_data.py || true
+
       - name: Rebuild self-contained index.html with fresh snapshot, report, track record & news
         run: python3 scripts/build_app.py
 

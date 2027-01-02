@@ -343,6 +343,7 @@
             </div>
           </div>
           <div class="chip-row">
+            <button id="btn-trend-toggle" class="btn-soft btn-sm" type="button" aria-pressed="false">📈 تريند فولوينج: متوقف</button>
             <label style="font-size:12px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer">
               <input id="chk-show-filtered" type="checkbox" checked style="width:auto" />
               <span data-i18n="showOnlyEligible">المؤهلة فقط</span>
@@ -352,6 +353,8 @@
         </div>
       </div>
 
+      <div id="screener-trend-banner" class="hidden" style="margin-bottom:12px"></div>
+
       <div class="tbl-card">
         <div class="tbl-wrap">
           <table class="egx-tbl">
@@ -360,6 +363,8 @@
           </table>
         </div>
       </div>
+
+      <div id="screener-trend-unavail" class="hidden" style="margin-top:12px"></div>
     </section>
 
     <!-- ================= 5. LIVE CHARTS WORKSPACE (PHOENIX /charts) ================= -->
@@ -588,7 +593,7 @@
       </div>
       <div class="foot-bot">
         <span>إخلاء مسؤولية: أداة تحليلية وتعليمية للمساعدة في إدارة المخاطر وليست توصية مالية مرخصة أو دعوة للشراء أو البيع.</span>
-        <span class="font-mono ltr">EGX Phoenix v14 • Local-first Portfolio</span>
+        <span class="font-mono ltr">EGX Phoenix v15 • Local-first Portfolio</span>
       </div>
     </div>
   </footer>
@@ -720,6 +725,7 @@
   <script id="egx-news-data" type="application/json">{}</script>
   <script id="egx-backtest-data" type="application/json">{}</script>
   <script id="egx-holidays-data" type="application/json">{}</script>
+  <script id="egx-trend-data" type="application/json">{}</script>
   <script>/*__INLINE_CORE__*/</script>
   <script>/*__INLINE_APP__*/</script>
 </body>

@@ -903,6 +903,215 @@ test("parseThndrOrderText parses Arabic, English, minimal, Arabic-Indic digits, 
   assert.strictEqual(EGXCore.parseThndrOrderText("شراء 50.5 سهم COMI بسعر 100", known).ok, false);
 });
 
+test("calcEMAArray & calcATR14Array compute exact EMA20/50/100 and Wilder ATR14", () => {
+  // Constant series -> EMA equals constant from period-1 onward
+  const const120 = Array.from({ length: 120 }, () => 50);
+  for (const p of [20, 50, 100]) {
+    const ema = EGXCore.calcEMAArray(const120, p);
+    assert.strictEqual(ema.length, 120);
+    for (let i = 0; i < p - 1; i++) assert.strictEqual(ema[i], null, `EMA${p}[${i}] must be null`);
+    approx(ema[p - 1], 50, 1e-9, `EMA${p} seed`);
+    approx(ema[119], 50, 1e-9, `EMA${p} tail`);
+  }
+
+  // Exact recursive EMA20, EMA50, EMA100 against manual reference calculation
+  const seq = Array.from({ length: 140 }, (_, i) => 10 + i * 0.75 + (i % 5) * 0.4);
+  const manualEma = (vals, p) => {
+    const out = new Array(vals.length).fill(null);
+    let sum = 0;
+    for (let i = 0; i < p; i++) sum += vals[i];
+    out[p - 1] = sum / p;
+    const k = 2 / (p + 1);
+    for (let i = p; i < vals.length; i++) out[i] = vals[i] * k + out[i - 1] * (1 - k);
+    return out;
+  };
+  for (const p of [20, 50, 100]) {
+    const got = EGXCore.calcEMAArray(seq, p);
+    const exp = manualEma(seq, p);
+    for (let i = 0; i < seq.length; i++) {
+      if (exp[i] === null) assert.strictEqual(got[i], null);
+      else approx(got[i], exp[i], 1e-9, `EMA${p}[${i}]`);
+    }
+  }
+  // Too short -> all null
+  assert.deepStrictEqual(EGXCore.calcEMAArray([1, 2, 3], 20), [null, null, null]);
+
+  // Exact Wilder ATR14 with gaps (tests H-L, |H-prevC|, and |L-prevC|)
+  const atrBars = [];
+  for (let i = 0; i < 20; i++) {
+    const d = `2026-01-${String(i + 1).padStart(2, "0")}`;
+    // First 14 bars: constant H-L = 4, close = 100 (no gap) -> TR = 4, ATR[13] = 4
+    if (i < 14) {
+      atrBars.push([d, 100, 102, 98, 100, 100000]);
+    } else if (i === 14) {
+      // Gap UP: prevC=100, H=110, L=106, C=108 -> max(4, 10, 6) = 10 -> ATR[14] = (4*13 + 10)/14
+      atrBars.push([d, 107, 110, 106, 108, 100000]);
+    } else if (i === 15) {
+      // Gap DOWN: prevC=108, H=101, L=96, C=98 -> max(5, 7, 12) = 12 -> ATR[15] = (ATR[14]*13 + 12)/14
+      atrBars.push([d, 100, 101, 96, 98, 100000]);
+    } else {
+      atrBars.push([d, 98, 100, 96, 98, 100000]);
+    }
+  }
+  const atr = EGXCore.calcATR14Array(atrBars);
+  assert.strictEqual(atr.length, 20);
+  for (let i = 0; i < 13; i++) assert.strictEqual(atr[i], null, `ATR[${i}] must be null`);
+  approx(atr[13], 4, 1e-9, "ATR[13] SMA seed");
+  const exp14 = (4 * 13 + 10) / 14;
+  approx(atr[14], exp14, 1e-9, "ATR[14] gap-up Wilder smoothing");
+  const exp15 = (exp14 * 13 + 12) / 14;
+  approx(atr[15], exp15, 1e-9, "ATR[15] gap-down Wilder smoothing");
+});
+
+test("evaluateTrendFollowing enforces >= 300 bars strictly and validates all 7 conditions independently", () => {
+  const mkDate = (idx) => {
+    const dt = new Date(Date.UTC(2025, 0, 1 + idx));
+    return dt.toISOString().slice(0, 10);
+  };
+  // Build clean uptrend of 310 bars: steady linear rise + final breakout bar with 2x volume
+  const buildUptrendBars = (n = 310) => {
+    const bars = [];
+    for (let i = 0; i < n; i++) {
+      const c = 100 + i * 0.2;
+      const isLast = i === n - 1;
+      const close = isLast ? c + 4 : c;
+      const high = isLast ? close + 1 : c + 1;
+      const low = c - 1;
+      const vol = isLast ? 300000 : 150000; // exact 2.0x prior 20-day avg; 160+ * 150k > 24M EGP
+      bars.push([mkDate(i), c, high, low, close, vol]);
+    }
+    return bars;
+  };
+  const buildBullIndexPoints = (n = 310) =>
+    Array.from({ length: n }, (_, i) => ({ date: mkDate(i), value: 25000 + i * 30 }));
+  const buildBullIndexOhlcv = (n = 310) =>
+    Array.from({ length: n }, (_, i) => [mkDate(i), 25000 + i * 30, 25100 + i * 30, 24900 + i * 30, 25000 + i * 30, 1e7]);
+
+  const goodBars = buildUptrendBars(310);
+  const goodIdxPts = buildBullIndexPoints(310);
+  const goodIdxOhlcv = buildBullIndexOhlcv(310);
+
+  // 1. < 300 stock bars -> available: false (never substituted!)
+  const shortStock = EGXCore.evaluateTrendFollowing({ bars: goodBars.slice(-299), indexBars: goodIdxPts });
+  assert.strictEqual(shortStock.available, false);
+  assert.strictEqual(shortStock.passed, false);
+  assert.strictEqual(shortStock.reasonCode, "insufficient_stock_history");
+  assert.strictEqual(shortStock.reasonAr, "غير متاح (أقل من 300 جلسة)");
+  assert.strictEqual(shortStock.reasonEn, "N/A (< 300 sessions)");
+  assert.strictEqual(shortStock.barsCount, 299);
+
+  // 2. < 300 index bars -> available: false (never substituted!)
+  const shortIdx = EGXCore.evaluateTrendFollowing({ bars: goodBars, indexBars: goodIdxPts.slice(-299) });
+  assert.strictEqual(shortIdx.available, false);
+  assert.strictEqual(shortIdx.passed, false);
+  assert.strictEqual(shortIdx.reasonCode, "insufficient_index_history");
+  assert.strictEqual(shortIdx.reasonAr, "بيانات المؤشر غير متاحة (أقل من 300 جلسة)");
+  assert.strictEqual(shortIdx.reasonEn, "Index N/A (< 300 sessions)");
+  assert.strictEqual(shortIdx.indexBarsCount, 299);
+
+  // 3. All 7 conditions passing (with {date, value} index points AND OHLCV index bars)
+  const passRes = EGXCore.evaluateTrendFollowing({ bars: goodBars, indexBars: goodIdxPts });
+  assert.strictEqual(passRes.available, true);
+  assert.strictEqual(passRes.passed, true);
+  assert.deepStrictEqual(passRes.failedRules, []);
+  assert.strictEqual(passRes.barsCount, 310);
+  assert.strictEqual(passRes.indexBarsCount, 310);
+  assert.strictEqual(passRes.lastDate, goodBars[309][0]);
+  approx(passRes.volRatio, 2.0, 1e-9, "volRatio must use strictly prior 20 sessions");
+  const expectedHigh55 = Math.max(...goodBars.slice(309 - 55, 309).map((b) => b[2]));
+  approx(passRes.high55, expectedHigh55, 1e-9, "high55 must exclude breakout session");
+  approx(passRes.distHigh55Pct, ((passRes.close - expectedHigh55) / expectedHigh55) * 100, 1e-9);
+  const expectedAtr14 = EGXCore.calcATR14Array(goodBars)[309];
+  const expectedHighestClose55 = Math.max(...goodBars.slice(309 - 54, 310).map((b) => b[4]));
+  approx(passRes.atr14, expectedAtr14, 1e-9);
+  approx(passRes.highestClose55, expectedHighestClose55, 1e-9);
+  approx(passRes.trailingStop3Atr, expectedHighestClose55 - 3 * expectedAtr14, 1e-9);
+
+  const passOhlcvIdx = EGXCore.evaluateTrendFollowing({ bars: goodBars, indexBars: goodIdxOhlcv });
+  assert.strictEqual(passOhlcvIdx.passed, true);
+  approx(passOhlcvIdx.indexEma100, passRes.indexEma100, 1e-9);
+
+  // 4. Independent failure of EACH of the 7 conditions:
+  // (a) EMA stack broken (ema20 <= ema50) while ema100Rising, breakout55, volExpansion, liquidity10M, indexAboveEma100, noCorpAction all pass
+  const brokenStackBars = [];
+  for (let i = 0; i < 310; i++) {
+    let c;
+    if (i < 285) c = 50 + i * 0.5; // strong uptrend 50 -> 192
+    else if (i < 309) c = 192 - (i - 284) * 1.1; // short sharp pullback drops EMA20 below EMA50 while EMA100 stays rising vs 20d ago
+    else c = 196; // breakout above prior 55-bar high (~193)
+    const high = i === 309 ? 197 : c + 1;
+    const low = c - 1;
+    const vol = i === 309 ? 300000 : 150000;
+    brokenStackBars.push([mkDate(i), c, high, low, c, vol]);
+  }
+  const failStack = EGXCore.evaluateTrendFollowing({ bars: brokenStackBars, indexBars: goodIdxPts });
+  assert.strictEqual(failStack.available, true);
+  assert.strictEqual(failStack.passed, false);
+  assert.strictEqual(failStack.conditions.emaStack, false);
+  assert.deepStrictEqual(failStack.failedRules, ["emaStack"]);
+
+  // (b) EMA100 falling vs 20 sessions ago while all other 6 conditions pass
+  const fallingEma100Bars = [];
+  for (let i = 0; i < 310; i++) {
+    let c;
+    if (i < 250) c = 98;
+    else if (i < 290) c = 110; // lifts EMA50 & EMA100 (~104.6 at i=289)
+    else if (i < 302) c = 86;  // 12-bar dip pulls EMA100 down below ema100Prev20
+    else if (i < 309) c = 109; // rebound restores close > EMA20 > EMA50 > EMA100 while EMA100 stays < ema100Prev20
+    else c = 115;              // breakout > high55 (110.5)
+    const high = c + 0.5;
+    const low = c - 0.5;
+    const vol = i === 309 ? 300000 : 150000;
+    fallingEma100Bars.push([mkDate(i), c, high, low, c, vol]);
+  }
+  const failEma100Rising = EGXCore.evaluateTrendFollowing({ bars: fallingEma100Bars, indexBars: goodIdxPts });
+  assert.strictEqual(failEma100Rising.available, true);
+  assert.strictEqual(failEma100Rising.passed, false);
+  assert.strictEqual(failEma100Rising.conditions.ema100Rising, false);
+  assert.deepStrictEqual(failEma100Rising.failedRules, ["ema100Rising"]);
+
+  // (c) Close <= High55 (breakout55 fails independently)
+  const noBreakoutBars = buildUptrendBars(310);
+  noBreakoutBars[309 - 10][2] = noBreakoutBars[309][4]; // prior bar high equals last close -> close <= high55
+  const failBreakout = EGXCore.evaluateTrendFollowing({ bars: noBreakoutBars, indexBars: goodIdxPts });
+  assert.strictEqual(failBreakout.passed, false);
+  assert.strictEqual(failBreakout.conditions.breakout55, false);
+  assert.deepStrictEqual(failBreakout.failedRules, ["breakout55"]);
+
+  // (d) Volume < 1.5x prior 20-day average (volExpansion fails independently)
+  const lowVolBars = buildUptrendBars(310);
+  lowVolBars[309][5] = 223500; // 223500 / 150000 = 1.49x < 1.5x
+  const failVol = EGXCore.evaluateTrendFollowing({ bars: lowVolBars, indexBars: goodIdxPts });
+  assert.strictEqual(failVol.passed, false);
+  assert.strictEqual(failVol.conditions.volExpansion, false);
+  approx(failVol.volRatio, 1.49, 1e-9);
+  assert.deepStrictEqual(failVol.failedRules, ["volExpansion"]);
+
+  // (e) Liquidity < 10M EGP (and non-EGP currency) -> liquidity10M fails independently
+  const failLiq = EGXCore.evaluateTrendFollowing({ bars: goodBars, indexBars: goodIdxPts, avgVal30: 9.9e6 });
+  assert.strictEqual(failLiq.passed, false);
+  assert.strictEqual(failLiq.conditions.liquidity10M, false);
+  assert.deepStrictEqual(failLiq.failedRules, ["liquidity10M"]);
+
+  const failCurrency = EGXCore.evaluateTrendFollowing({ bars: goodBars, indexBars: goodIdxPts, avgVal30: 25e6, currency: "USD" });
+  assert.strictEqual(failCurrency.passed, false);
+  assert.strictEqual(failCurrency.conditions.liquidity10M, false);
+  assert.deepStrictEqual(failCurrency.failedRules, ["liquidity10M"]);
+
+  // (f) Index <= indexEMA100 -> indexAboveEma100 fails independently
+  const bearIdxPts = Array.from({ length: 310 }, (_, i) => ({ date: mkDate(i), value: 35000 - i * 25 }));
+  const failIdx = EGXCore.evaluateTrendFollowing({ bars: goodBars, indexBars: bearIdxPts });
+  assert.strictEqual(failIdx.passed, false);
+  assert.strictEqual(failIdx.conditions.indexAboveEma100, false);
+  assert.deepStrictEqual(failIdx.failedRules, ["indexAboveEma100"]);
+
+  // (g) corpActionFlag = true -> noCorpAction fails independently
+  const failCorp = EGXCore.evaluateTrendFollowing({ bars: goodBars, indexBars: goodIdxPts, corpActionFlag: true });
+  assert.strictEqual(failCorp.passed, false);
+  assert.strictEqual(failCorp.conditions.noCorpAction, false);
+  assert.deepStrictEqual(failCorp.failedRules, ["noCorpAction"]);
+});
+
 if (!process.exitCode) {
   console.log(`\nALL ${passed} EGXCore unit tests passed.`);
 }

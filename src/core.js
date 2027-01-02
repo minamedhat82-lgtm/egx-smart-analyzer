@@ -2059,6 +2059,214 @@
     return { ok: true, ticker, shares, price, side };
   }
 
+  // Trend Following Engine: pure EMA, Wilder ATR(14), and strict 7-rule breakout filter (>= 300 daily bars)
+  function calcEMAArray(values, period) {
+    if (!Array.isArray(values) || values.length === 0) return [];
+    const p = Math.floor(Number(period));
+    const out = new Array(values.length).fill(null);
+    if (!Number.isFinite(p) || p <= 0 || values.length < p) return out;
+
+    let sum = 0;
+    for (let i = 0; i < p; i++) {
+      const v = Number(values[i]);
+      if (!Number.isFinite(v)) return out;
+      sum += v;
+    }
+    let prev = sum / p;
+    out[p - 1] = prev;
+    const k = 2 / (p + 1);
+    for (let i = p; i < values.length; i++) {
+      const v = Number(values[i]);
+      if (!Number.isFinite(v)) {
+        out[i] = null;
+        continue;
+      }
+      prev = v * k + prev * (1 - k);
+      out[i] = prev;
+    }
+    return out;
+  }
+
+  function calcATR14Array(bars) {
+    if (!Array.isArray(bars) || bars.length === 0) return [];
+    const out = new Array(bars.length).fill(null);
+    const trs = new Array(bars.length).fill(null);
+
+    for (let i = 0; i < bars.length; i++) {
+      const b = bars[i];
+      if (!Array.isArray(b) || b.length < 5) continue;
+      const h = Number(b[2]);
+      const l = Number(b[3]);
+      const c = Number(b[4]);
+      if (!Number.isFinite(h) || !Number.isFinite(l) || !Number.isFinite(c)) continue;
+      if (i === 0) {
+        trs[i] = h - l;
+      } else {
+        const prevBar = bars[i - 1];
+        const prevC = Array.isArray(prevBar) ? Number(prevBar[4]) : NaN;
+        trs[i] = Number.isFinite(prevC)
+          ? Math.max(h - l, Math.abs(h - prevC), Math.abs(l - prevC))
+          : (h - l);
+      }
+    }
+
+    if (bars.length < 14) return out;
+    let sum = 0;
+    for (let i = 0; i < 14; i++) {
+      if (trs[i] === null || !Number.isFinite(trs[i])) return out;
+      sum += trs[i];
+    }
+    let prev = sum / 14;
+    out[13] = prev;
+    for (let i = 14; i < bars.length; i++) {
+      const tr = trs[i];
+      if (tr === null || !Number.isFinite(tr)) {
+        out[i] = null;
+        continue;
+      }
+      prev = (prev * 13 + tr) / 14;
+      out[i] = prev;
+    }
+    return out;
+  }
+
+  function evaluateTrendFollowing({ bars, indexBars, avgVal30 = null, currency = "EGP", corpActionFlag = false } = {}) {
+    const validBars = (Array.isArray(bars) ? bars : []).filter((b) => {
+      if (!Array.isArray(b) || b.length < 5) return false;
+      const h = Number(b[2]);
+      const l = Number(b[3]);
+      const c = Number(b[4]);
+      return Number.isFinite(h) && Number.isFinite(l) && Number.isFinite(c) && h > 0 && l > 0 && c > 0;
+    });
+
+    const validIdxCloses = (Array.isArray(indexBars) ? indexBars : [])
+      .map((b) => {
+        if (b === null || b === undefined) return NaN;
+        if (Array.isArray(b)) return Number(b[4]);
+        if (typeof b === "object") return Number(b.value ?? b.close);
+        return Number(b);
+      })
+      .filter((v) => Number.isFinite(v) && v > 0);
+
+    if (validBars.length < 300) {
+      return {
+        available: false,
+        passed: false,
+        reasonCode: "insufficient_stock_history",
+        reasonAr: "غير متاح (أقل من 300 جلسة)",
+        reasonEn: "N/A (< 300 sessions)",
+        barsCount: validBars.length,
+        indexBarsCount: validIdxCloses.length,
+      };
+    }
+
+    if (validIdxCloses.length < 300) {
+      return {
+        available: false,
+        passed: false,
+        reasonCode: "insufficient_index_history",
+        reasonAr: "بيانات المؤشر غير متاحة (أقل من 300 جلسة)",
+        reasonEn: "Index N/A (< 300 sessions)",
+        barsCount: validBars.length,
+        indexBarsCount: validIdxCloses.length,
+      };
+    }
+
+    const last = validBars.length - 1;
+    const closes = validBars.map((b) => Number(b[4]));
+    const highs = validBars.map((b) => Number(b[2]));
+    const vols = validBars.map((b) => {
+      const v = Number(b[5] || 0);
+      return Number.isFinite(v) && v >= 0 ? v : 0;
+    });
+
+    const close = closes[last];
+    const ema20 = calcEMAArray(closes, 20)[last];
+    const ema50 = calcEMAArray(closes, 50)[last];
+    const ema100Arr = calcEMAArray(closes, 100);
+    const ema100 = ema100Arr[last];
+    const ema100Prev20 = ema100Arr[last - 20];
+
+    const high55 = Math.max(...highs.slice(last - 55, last));
+    const priorVols20 = vols.slice(last - 20, last);
+    const avgVol20Before = priorVols20.reduce((sum, v) => sum + v, 0) / priorVols20.length;
+    const lastVol = vols[last];
+    const volRatio = avgVol20Before > 0 ? lastVol / avgVol20Before : null;
+    const distHigh55Pct = high55 > 0 ? ((close - high55) / high55) * 100 : null;
+
+    const atr14 = calcATR14Array(validBars)[last];
+    const highestClose55 = Math.max(...closes.slice(last - 54, last + 1));
+    const trailingStop3Atr = (atr14 !== null && atr14 > 0 && highestClose55 > 0)
+      ? (highestClose55 - 3 * atr14)
+      : null;
+
+    const providedAvgVal = (avgVal30 !== null && avgVal30 !== undefined && avgVal30 !== "")
+      ? Number(avgVal30)
+      : NaN;
+    let avgValEgp;
+    if (Number.isFinite(providedAvgVal) && providedAvgVal > 0) {
+      avgValEgp = providedAvgVal;
+    } else {
+      const slice30 = validBars.slice(last - 29, last + 1);
+      avgValEgp = slice30.reduce((sum, b) => {
+        const c = Number(b[4]);
+        const v = Number(b[5] || 0);
+        return sum + (Number.isFinite(c) && Number.isFinite(v) && v >= 0 ? c * v : 0);
+      }, 0) / slice30.length;
+    }
+
+    const idxLast = validIdxCloses.length - 1;
+    const indexClose = validIdxCloses[idxLast];
+    const indexEma100 = calcEMAArray(validIdxCloses, 100)[idxLast];
+    const indexAboveEma100 = indexEma100 !== null && indexClose > indexEma100;
+
+    const emaStack = ema20 !== null && ema50 !== null && ema100 !== null && close > ema20 && ema20 > ema50 && ema50 > ema100;
+    const ema100Rising = ema100 !== null && ema100Prev20 !== null && ema100 > ema100Prev20;
+    const breakout55 = close > high55;
+    const volExpansion = volRatio !== null && volRatio >= 1.5;
+    const liquidity10M = currency === "EGP" && avgValEgp >= 10e6;
+    const noCorpAction = !corpActionFlag;
+
+    const conditions = {
+      emaStack,
+      ema100Rising,
+      breakout55,
+      volExpansion,
+      liquidity10M,
+      indexAboveEma100,
+      noCorpAction,
+    };
+    const failedRules = Object.keys(conditions).filter((k) => !conditions[k]);
+    const passed = failedRules.length === 0;
+
+    return {
+      available: true,
+      passed,
+      conditions,
+      failedRules,
+      close,
+      ema20,
+      ema50,
+      ema100,
+      ema100Prev20,
+      high55,
+      distHigh55Pct,
+      lastVol,
+      avgVol20Before,
+      volRatio,
+      avgValEgp,
+      atr14,
+      highestClose55,
+      trailingStop3Atr,
+      indexClose,
+      indexEma100,
+      indexAboveEma100,
+      barsCount: validBars.length,
+      indexBarsCount: validIdxCloses.length,
+      lastDate: validBars[last][0],
+    };
+  }
+
   return {
     sanitize, DEFAULT_FEES, DEFAULT_TBILL_PCT, DEFAULT_BUY_GATE, FUND_KEYS, SECTOR_OVERRIDES, SECTOR_LABELS, FX_LABELS, EGX_HOLIDAYS,
     setHolidayCalendar, getHolidayName, getHolidayCalendarStatus,
@@ -2069,5 +2277,6 @@
     computeBenchmarkComparison, computeCompletedBreakoutHigh, evaluateCustomAlert, getPortfolioEventsAndMorningSummary,
     computeMarketMood, computeMoneyFlow, computeSessionStats,
     calcPositionSize, computeCashLedger, parseThndrOrderText,
+    calcEMAArray, calcATR14Array, evaluateTrendFollowing,
   };
 });

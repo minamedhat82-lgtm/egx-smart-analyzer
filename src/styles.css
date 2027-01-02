@@ -1033,6 +1033,104 @@ table.exec-hist-tbl th.num, table.exec-hist-tbl td.num { text-align: end; }
 table.exec-hist-tbl td { padding: 6px 6px; border-bottom: 1px solid var(--line2); vertical-align: middle; white-space: nowrap; }
 table.exec-hist-tbl tr:last-child td { border-bottom: none; }
 
+/* ================= TREND FOLLOWING SCREENER MODE ================= */
+.tf-banner {
+  background: var(--surface);
+  border: 1px solid #cfe0fb;
+  border-inline-start: 4px solid var(--blue);
+  border-radius: var(--r-lg);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tf-disclaimer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.tf-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.tf-source-note {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tf-rules-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tf-rule-chip {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink2);
+  background: var(--surface-soft);
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  padding: 4px 9px;
+  max-width: 100%;
+}
+.tf-empty-cell {
+  text-align: center !important;
+  padding: 28px 16px !important;
+}
+.tf-empty-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--navy);
+  margin-bottom: 5px;
+}
+.tf-empty-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+  max-width: 560px;
+  margin: 0 auto;
+  line-height: 1.55;
+}
+.tf-unavail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+}
+.tf-unavail-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line2);
+  min-width: 0;
+}
+.tf-unavail-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+
 @media (max-width: 640px) {
   .topbar { height: 58px; }
   .topbar-in { padding: 0 12px; gap: 6px; }
@@ -1059,6 +1157,9 @@ table.exec-hist-tbl tr:last-child td { border-bottom: none; }
   .pf-item { border-inline-end: none; }
   .dark-cta { padding: 20px 18px; }
   .chart-frame { height: 420px; }
+  .tf-banner { padding: 12px; }
+  .tf-banner .pill { white-space: normal; }
+  .tf-unavail-grid { grid-template-columns: 1fr; }
 }
 
 @media print {

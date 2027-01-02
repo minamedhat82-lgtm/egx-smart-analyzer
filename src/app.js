@@ -55,6 +55,7 @@
     pauseInBear: true,
     onePerSector: false,
     showOnlyEligible: true,
+    trendFollowingMode: false,
     search: "",
     sortKey: "totalScore",
     sortDir: "desc",
@@ -238,6 +239,8 @@
   fetchJsonRel("data/egx_holidays.json").then((cal) => {
     if (cal && cal.holidays && C.setHolidayCalendar(cal) && state.tab === "journal") renderPortfolio();
   });
+  let trendData = readEmbedded("egx-trend-data", null);
+  if (!trendData || !trendData.stocks || typeof trendData.stocks !== "object") trendData = null;
 
   // Auto-sync state for Private Cloudflare Worker (Option A — Fix #1)
   let workerSyncMeta = loadRaw(LS.workerSyncMeta, { lastSyncedAt: null, lastSyncedHash: null, lastError: null, pendingSince: null });
@@ -606,6 +609,19 @@
     const effPct = state.riskPct * (state.applyRegime ? reg.riskMult : 1);
     document.getElementById("filter-stats").textContent = `${isAr() ? "المؤهل:" : "Eligible:"} ${lastResult.eligible.length}/${lastResult.all.length}`;
     document.getElementById("effective-risk-note").textContent = `${isAr() ? "المخاطرة الفعلية:" : "Eff Risk:"} ${effPct.toFixed(2)}% (${fmtInt(state.capital * effPct / 100)} ${isAr() ? "ج.م" : "EGP"})`;
+    syncTrendToggleUI();
+  }
+
+  function syncTrendToggleUI() {
+    const btn = document.getElementById("btn-trend-toggle");
+    if (!btn) return;
+    const on = Boolean(state.trendFollowingMode);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.classList.toggle("btn-blue", on);
+    btn.classList.toggle("btn-soft", !on);
+    btn.textContent = on
+      ? (isAr() ? "📈 تريند فولوينج: مفعّل" : "📈 Trend Following: ON")
+      : (isAr() ? "📈 تريند فولوينج: متوقف" : "📈 Trend Following: OFF");
   }
 
   // ================= 1. HOME / PHOENIX EDITORIAL PULSE =================
@@ -1312,8 +1328,244 @@
   }
 
   // ================= 4. SCREENER TABLE =================
+  function escHtml(v) {
+    return String(v ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
+  }
+
   function renderScreener() {
+    syncTrendToggleUI();
+    const bannerEl = document.getElementById("screener-trend-banner");
+    const unavailEl = document.getElementById("screener-trend-unavail");
     const q = C.normAr(state.search);
+
+    if (state.trendFollowingMode) {
+      const rows = lastResult.all.filter((s) => {
+        if (state.egpOnly && s.currency !== "EGP") return false;
+        if (state.universe !== "ALL" && !(s.indices || []).includes(state.universe)) return false;
+        if (state.sector !== "ALL" && s.sectorKey !== state.sector) return false;
+        if (state.fx !== "ALL" && s.fxExposure !== state.fx) return false;
+        if (state.shariahOnly && !s.shariah) return false;
+        if (state.scrPreset === "SHARIAH" && !s.shariah) return false;
+        if (state.scrPreset === "DIV" && !(s.divYield && s.divYield >= 4 && s.divYield <= 15)) return false;
+        if (state.scrPreset === "USD" && !(s.fxExposure === "usd_exporter" || s.fxExposure === "commodity")) return false;
+        if (state.scrPreset === "VALUE" && !(s.pe && s.pe > 0 && s.pe <= 10)) return false;
+        if (q && !C.normAr(`${s.ticker} ${s.nameAr} ${s.nameEn} ${sectorLabel(s.sectorKey)}`).includes(q)) return false;
+        return true;
+      });
+      const hasTfData = Boolean(trendData && trendData.stocks && typeof trendData.stocks === "object" && Object.keys(trendData.stocks).length > 0);
+      const tfStocks = hasTfData ? trendData.stocks : {};
+      const minBars = Number(trendData?.minBarsRequired) || 300;
+      const idx = trendData?.index || null;
+      const allTfEntries = Object.entries(tfStocks);
+      const availCount = trendData?.summary?.availableCount ?? allTfEntries.filter(([, v]) => v && v.available).length;
+      const unavailCount = trendData?.summary?.unavailableCount ?? allTfEntries.filter(([, v]) => !v || !v.available).length;
+      const totalPassedAll = trendData?.summary?.passedCount ?? allTfEntries.filter(([, v]) => v && v.available && v.passed).length;
+
+      const idxPill = idx && idx.available && idx.close != null && idx.ema100 != null
+        ? (idx.aboveEma100
+          ? `<span class="pill pill-up">${isAr() ? "المؤشر" : "Index"}: <span class="font-mono ltr">${fmt(idx.close, 2)} &gt; EMA100 (${fmt(idx.ema100, 2)})</span> ✅</span>`
+          : `<span class="pill pill-dn">${isAr() ? "المؤشر" : "Index"}: <span class="font-mono ltr">${fmt(idx.close, 2)} &lt; EMA100 (${fmt(idx.ema100, 2)})</span> ❌ ${isAr() ? "تحت EMA100" : "Below EMA100"}</span>`)
+        : `<span class="pill pill-slate">${isAr() ? "المؤشر: غير متاح" : "Index: Unavailable"}</span>`;
+
+      const covNote = hasTfData
+        ? (isAr()
+          ? `متاح ≥ ${minBars} جلسة: ${availCount} سهم • غير متاح (< ${minBars} جلسة): ${unavailCount} سهم${trendData.lastDate ? ` • آخر جلسة: ${escHtml(trendData.lastDate)}` : ""}`
+          : `Available ≥ ${minBars} bars: ${availCount} • Unavailable (< ${minBars} bars): ${unavailCount}${trendData.lastDate ? ` • Last date: ${escHtml(trendData.lastDate)}` : ""}`)
+        : (isAr()
+          ? `بيانات تريند فولوينج غير متاحة حالياً (تتطلب ≥ ${minBars} جلسة معدّلة).`
+          : `Trend Following data currently unavailable (requires ≥ ${minBars} adjusted sessions).`);
+
+      const rules = isAr()
+        ? [
+          "1) Close > EMA20 > EMA50 > EMA100",
+          "2) صعود EMA100 عن 20 جلسة",
+          "3) اختراق أعلى High لـ 55 جلسة سابقة",
+          "4) حجم التداول ≥ 1.5× متوسط 20 جلسة قبلها",
+          "5) السيولة ≥ 10M ج.م",
+          "6) المؤشر فوق EMA100",
+          "7) بدون إجراء رأسمالي",
+        ]
+        : [
+          "1) Close > EMA20 > EMA50 > EMA100",
+          "2) EMA100 rising vs 20 bars ago",
+          "3) Breakout above prior 55-bar High",
+          "4) Volume ≥ 1.5× prior 20-bar avg",
+          "5) Liquidity ≥ 10M EGP",
+          "6) Index above EMA100",
+          "7) No corporate action",
+        ];
+
+      if (bannerEl) {
+        bannerEl.classList.remove("hidden");
+        bannerEl.innerHTML = `<div class="tf-banner">
+          <div class="tf-disclaimer">
+            <span>⚠️ ${isAr() ? "فرز فقط، ربحيته لم تثبت — لا توجد إشارة شراء" : "Screen only, profitability unproven — NO buy signal"}</span>
+            <span class="pill pill-slate" style="font-size:11px">${isAr() ? "متوسطات EMA فقط • ≥ 300 جلسة" : "EMA only • ≥ 300 bars"}</span>
+          </div>
+          <div class="tf-status-row">
+            ${idxPill}
+            <span class="pill pill-blue font-mono">${escHtml(covNote)}</span>
+          </div>
+          ${idx && idx.labelAr ? `<div class="tf-source-note">${escHtml(idx.labelAr)}${idx.lastDate ? ` (${escHtml(idx.lastDate)})` : ""}</div>` : ""}
+          <ul class="tf-rules-list">${rules.map((r) => `<li class="tf-rule-chip">${escHtml(r)}</li>`).join("")}</ul>
+        </div>`;
+      }
+
+      let scopeUnavail = 0;
+      let scopeFailed = 0;
+      const passedRows = [];
+      rows.forEach((s) => {
+        const tf = tfStocks[s.ticker];
+        if (!tf || !tf.available) scopeUnavail++;
+        else if (tf.passed) passedRows.push({ s, tf });
+        else scopeFailed++;
+      });
+
+      const tfSortKeys = ["ticker", "tfClose", "tfVolRatio", "tfDistHigh55", "tfTrailingStop"];
+      const sk = tfSortKeys.includes(state.sortKey) ? state.sortKey : "tfVolRatio";
+      const dir = state.sortDir === "asc" ? 1 : -1;
+      const tfValOf = (item, k) => {
+        if (k === "ticker") return item.s.ticker;
+        if (k === "tfClose") return item.tf.close;
+        if (k === "tfVolRatio") return item.tf.volRatio;
+        if (k === "tfDistHigh55") return item.tf.distHigh55Pct;
+        if (k === "tfTrailingStop") return item.tf.trailingStop3Atr;
+        return item.tf.volRatio;
+      };
+      passedRows.sort((a, b) => {
+        const va = tfValOf(a, sk), vb = tfValOf(b, sk);
+        if (va == null && vb == null) return 0;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * dir;
+      });
+
+      document.getElementById("screener-count").textContent = `${passedRows.length}`;
+      const tfCols = [
+        ["ticker", isAr() ? "السهم" : "Stock", false],
+        ["tfClose", isAr() ? "آخر إغلاق" : "Last Close", true],
+        ["tfVolRatio", isAr() ? "نسبة الحجم للمتوسط" : "Vol / 20d Avg", true],
+        ["tfDistHigh55", isAr() ? "البعد عن أعلى 55 جلسة" : "Dist vs 55d High", true],
+        ["tfTrailingStop", isAr() ? "وقف متحرك مقترح (أعلى إغلاق − 3×ATR)" : "Suggested Trailing Stop (MaxClose − 3×ATR)", true],
+        ["", isAr() ? "الحالة" : "Status", false],
+      ];
+      document.getElementById("screener-thead").innerHTML = `<tr>${tfCols.map(([k, l, num]) => `<th class="${num ? "num" : ""}" ${k ? `style="cursor:pointer" data-sort="${k}"` : ""}>${l}${sk === k ? (state.sortDir === "asc" ? " ↑" : " ↓") : ""}</th>`).join("")}</tr>`;
+
+      if (passedRows.length === 0) {
+        let emptyReason = "";
+        if (!hasTfData) {
+          emptyReason = isAr()
+            ? `بيانات تريند فولوينج غير متاحة حالياً (تتطلب ≥ ${minBars} جلسة معدّلة).`
+            : `Trend Following data is not available yet (requires ≥ ${minBars} adjusted sessions).`;
+        } else if (idx && idx.available && !idx.aboveEma100) {
+          emptyReason = isAr()
+            ? `المؤشر حالياً تحت EMA100 (${fmt(idx.close, 2)} مقابل ${fmt(idx.ema100, 2)})، لذلك لم يستوفِ أي سهم شرط اتجاه المؤشر.`
+            : `Index is currently below EMA100 (${fmt(idx.close, 2)} vs ${fmt(idx.ema100, 2)}), so no stock passes the index filter.`;
+        } else if (idx && !idx.available) {
+          emptyReason = isAr()
+            ? `بيانات المؤشر غير متاحة حالياً (< ${minBars} جلسة).`
+            : `Index history is unavailable (< ${minBars} bars).`;
+        } else if (totalPassedAll > 0 && rows.length < lastResult.all.length) {
+          emptyReason = isAr()
+            ? `يوجد ${totalPassedAll} سهم مستوفٍ لشروط تريند فولوينج إجمالاً، لكن الفلاتر النشطة حالياً (البحث / القطاع / الفلتر الجاهز) أخفتها.`
+            : `${totalPassedAll} stock(s) pass Trend Following overall, but active screener filters hid them.`;
+        } else {
+          emptyReason = isAr()
+            ? `ضمن النطاق الحالي (${rows.length} سهم): غير مستوفي ${scopeFailed} سهم • غير متاح (< ${minBars} جلسة): ${scopeUnavail} سهم.`
+            : `In current scope (${rows.length} stocks): ${scopeFailed} failed rules • ${scopeUnavail} unavailable (< ${minBars} bars).`;
+        }
+        document.getElementById("screener-tbody").innerHTML = `<tr><td colspan="6" class="tf-empty-cell">
+          <div class="tf-empty-title">${isAr() ? "لا توجد أسهم مستوفية" : "No qualifying stocks"}</div>
+          <div class="tf-empty-sub">${escHtml(emptyReason)}</div>
+        </td></tr>`;
+      } else {
+        document.getElementById("screener-tbody").innerHTML = passedRows.map(({ s, tf }) => {
+          const [abg, afg] = avColors(s.ticker);
+          const volTxt = tf.volRatio != null && Number.isFinite(Number(tf.volRatio)) ? `${Number(tf.volRatio).toFixed(2)}x` : "—";
+          const distPct = tf.distHigh55Pct;
+          const distCls = (distPct || 0) >= 0 ? "up-txt" : "dn-txt";
+          const stopTitle = `HighestClose55: ${fmtPx(tf.highestClose55)} | ATR14: ${fmtPx(tf.atr14)}`;
+          const highTitle = `High55: ${fmtPx(tf.high55)}`;
+          return `<tr>
+            <td><button style="display:flex;align-items:center;gap:8px;text-align:start" data-act="detail" data-ticker="${s.ticker}">
+              <span class="av" style="background:${abg};color:${afg}">${s.ticker.slice(0, 2)}</span>
+              <span><strong class="font-mono">${s.ticker}</strong>${s.shariah ? " ☪" : ""}<div style="font-size:11px;color:var(--muted)">${stockName(s)}</div></span>
+            </button></td>
+            <td class="num font-mono ltr"><strong>${fmtPx(tf.close)}</strong></td>
+            <td class="num font-mono ltr up-txt"><strong>${volTxt}</strong></td>
+            <td class="num font-mono ltr ${distCls}" title="${escHtml(highTitle)}"><strong>${fmtSignedPct(distPct, 2)}</strong></td>
+            <td class="num font-mono ltr" title="${escHtml(stopTitle)}"><strong>${fmtPx(tf.trailingStop3Atr)}</strong></td>
+            <td><span class="pill pill-indigo" style="font-size:10.5px;white-space:nowrap">${isAr() ? "مستوفي الفرز (غير مثبت)" : "Screen Pass (Unproven)"}</span></td>
+          </tr>`;
+        }).join("");
+      }
+
+      if (unavailEl) {
+        if (hasTfData) {
+          const seenTk = new Set();
+          const unavailList = [];
+          const pushUnavail = (tk, stockObj, tf) => {
+            if (seenTk.has(tk)) return;
+            seenTk.add(tk);
+            if (q) {
+              const hay = stockObj
+                ? `${tk} ${stockObj.nameAr} ${stockObj.nameEn} ${sectorLabel(stockObj.sectorKey)}`
+                : tk;
+              if (!C.normAr(hay).includes(q)) return;
+            }
+            unavailList.push({
+              ticker: tk,
+              name: stockObj ? stockName(stockObj) : tk,
+              barsCount: tf && tf.barsCount != null ? tf.barsCount : 0,
+              reason: (tf && tf.reasonAr) ? tf.reasonAr : (isAr() ? `غير متاح (أقل من ${minBars} جلسة)` : `Unavailable (< ${minBars} bars)`),
+            });
+          };
+          lastResult.all.forEach((s) => {
+            const tf = tfStocks[s.ticker];
+            if (!tf || !tf.available) pushUnavail(s.ticker, s, tf);
+          });
+          allTfEntries.forEach(([tk, tf]) => {
+            if (!tf || !tf.available) pushUnavail(tk, lastResult.allMap[tk], tf);
+          });
+          unavailList.sort((a, b) => a.ticker.localeCompare(b.ticker));
+
+          if (unavailList.length > 0) {
+            unavailEl.classList.remove("hidden");
+            const autoOpen = Boolean(q && passedRows.length === 0);
+            unavailEl.innerHTML = `<details class="card journal-sec"${autoOpen ? " open" : ""}>
+              <summary>
+                <span class="journal-sec-title">⏳ ${isAr() ? `أسهم غير متاح (< ${minBars} جلسة)` : `Unavailable stocks (< ${minBars} bars)`}</span>
+                <span class="journal-sec-meta">
+                  <span class="pill pill-slate font-mono">${unavailList.length}</span>
+                  <span class="journal-sec-chev">▾</span>
+                </span>
+              </summary>
+              <div class="journal-sec-body">
+                <p style="margin:0 0 10px;font-size:12px;color:var(--muted)">${isAr() ? `الأسهم التالية لها أقل من ${minBars} جلسة تاريخية معدّلة، لذا تظهر «غير متاح» بدون أي تعويض بمتوسطات أو مؤشرات بديلة.` : `The following stocks have fewer than ${minBars} adjusted daily sessions and show "Unavailable" with no substituted indicators.`}</p>
+                <div class="tf-unavail-grid">${unavailList.map((u) => `<div class="tf-unavail-item" title="${escHtml(u.reason)}">
+                  <div style="min-width:0">
+                    <div><strong class="font-mono">${escHtml(u.ticker)}</strong> <span class="font-mono muted" style="font-size:10.5px">(${u.barsCount}/${minBars})</span></div>
+                    <div class="tf-unavail-name">${escHtml(u.name)}</div>
+                  </div>
+                  <span class="pill pill-slate" style="font-size:10.5px;flex-shrink:0">${isAr() ? "غير متاح" : "Unavailable"}</span>
+                </div>`).join("")}</div>
+              </div>
+            </details>`;
+          } else {
+            unavailEl.classList.add("hidden");
+            unavailEl.innerHTML = "";
+          }
+        } else {
+          unavailEl.classList.add("hidden");
+          unavailEl.innerHTML = "";
+        }
+      }
+      return;
+    }
+
+    if (bannerEl) { bannerEl.classList.add("hidden"); bannerEl.innerHTML = ""; }
+    if (unavailEl) { unavailEl.classList.add("hidden"); unavailEl.innerHTML = ""; }
+
     let rows = (state.showOnlyEligible ? lastResult.eligible : lastResult.all).filter((s) => {
       if (state.scrPreset === "STAGE2" && !(s.sma50 && s.sma200 && s.close > s.sma50 && s.close > s.sma200)) return false;
       if (state.scrPreset === "SHARIAH" && !s.shariah) return false;
@@ -1324,7 +1576,8 @@
       return true;
     });
 
-    const sk = state.sortKey, dir = state.sortDir === "asc" ? 1 : -1;
+    const sk = String(state.sortKey || "").startsWith("tf") ? "totalScore" : state.sortKey;
+    const dir = state.sortDir === "asc" ? 1 : -1;
     rows.sort((a, b) => {
       const va = a[sk], vb = b[sk];
       if (va == null && vb == null) return 0;
@@ -2891,15 +3144,17 @@
     const repP = base ? fetch(`${base}data/latest_report.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
     const trkP = base ? fetch(`${base}data/track_record.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
     const nwsP = base ? fetch(`${base}data/news.json${bust}`, { cache: "no-store" }).then(r => r.ok ? r.json().then(C.sanitize) : null).catch(() => null) : Promise.resolve(null);
+    const tfP = fetchJsonRel("data/trend_following.json").then(d => (d && d.stocks ? C.sanitize(d) : null)).catch(() => null);
 
     let done = false;
     if (manual) {
       try {
-        const [live, rep, trk, nws] = await Promise.all([fetchLiveMarket(), repP, trkP, nwsP]);
+        const [live, rep, trk, nws, tf] = await Promise.all([fetchLiveMarket(), repP, trkP, nwsP, tfP]);
         snapshot = live; save(LS.customSnap, snapshot);
         if (rep && rep.top5) { dailyReport = rep; save(LS.report, rep); }
         if (trk && trk.sessionsRecorded) { trackRecord = trk; save(LS.track, trk); }
         if (nws && Array.isArray(nws.items) && nws.items.length) { newsData = nws; save(LS.news, nws); }
+        if (tf && tf.stocks) trendData = tf;
         renderAll();
         const egx = snapshot.benchmark ? `EGX30: ${fmt(snapshot.benchmark.close, 1)}` : "";
         if (statusEl) statusEl.textContent = `✅ ${snapshot.generatedAt} • ${egx}`;
@@ -2914,7 +3169,7 @@
     }
     if (!done && base) {
       try {
-        const [sr, rep, trk, nws] = await Promise.all([fetch(`${base}data/latest.json${bust}`, { cache: "no-store" }), repP, trkP, nwsP]);
+        const [sr, rep, trk, nws, tf] = await Promise.all([fetch(`${base}data/latest.json${bust}`, { cache: "no-store" }), repP, trkP, nwsP, tfP]);
         if (sr && sr.ok) {
           const fresh = C.sanitize(await sr.json());
           if (fresh && Array.isArray(fresh.stocks) && fresh.stocks.length > 0 && (manual || snapTimeMs(fresh) > snapTimeMs(snapshot))) {
@@ -2924,12 +3179,19 @@
         if (rep && rep.top5) { dailyReport = rep; save(LS.report, rep); }
         if (trk && trk.sessionsRecorded) { trackRecord = trk; save(LS.track, trk); }
         if (nws && Array.isArray(nws.items) && nws.items.length) { newsData = nws; save(LS.news, nws); }
+        if (tf && tf.stocks) trendData = tf;
         renderAll();
         if (statusEl) statusEl.textContent = `✅ ${snapshot.generatedAt}`;
         const pAlerts = checkPortfolioPriceAlerts();
         if (pAlerts.length) showToast(`${pAlerts[0]}${pAlerts.length > 1 ? ` (+${pAlerts.length - 1})` : ""}`);
       } catch {
         if (statusEl) statusEl.textContent = isAr() ? "وضع عدم الاتصال (النسخة المحفوظة)" : "Offline mode";
+      }
+    } else if (!done) {
+      const tf = await tfP;
+      if (tf && tf.stocks) {
+        trendData = tf;
+        if (state.tab === "screener") renderScreener();
       }
     }
     if (!manual && !done && shouldAutoFetchLive(snapshot)) {
@@ -3134,6 +3396,15 @@
   document.getElementById("inp-search").oninput = (e) => { state.search = e.target.value; renderScreener(); };
   document.getElementById("chk-show-filtered").onchange = (e) => { state.showOnlyEligible = e.target.checked; renderScreener(); };
   document.querySelectorAll("#scr-presets [data-preset]").forEach((b) => { b.onclick = () => { state.scrPreset = b.dataset.preset; document.querySelectorAll("#scr-presets [data-preset]").forEach(x=>x.classList.toggle("active",x===b)); renderScreener(); }; });
+  const btnTrendToggle = document.getElementById("btn-trend-toggle");
+  if (btnTrendToggle) {
+    btnTrendToggle.onclick = () => {
+      state.trendFollowingMode = !state.trendFollowingMode;
+      save(LS.state, state);
+      syncTrendToggleUI();
+      renderScreener();
+    };
+  }
 
   // Chart workspace controls
   document.getElementById("chart-sym-select").onchange = (e) => { state.chartSym = e.target.value; renderChartsWorkspace(); };

@@ -1,0 +1,877 @@
+{
+  "generatedAt": "2027-01-01T21:16:56.354Z",
+  "dataset": {
+    "source": "Yahoo Finance .CA adjusted daily OHLCV (/tmp/egx_max_ohlcv.json)",
+    "cleanStart": "2012-01-01",
+    "minBarsWarmup": 300,
+    "tickersInDataset": 90,
+    "universeTotal": 101,
+    "missingTickersCount": 11,
+    "survivorshipDisclosure": "Dataset covers 90 currently listed EGX30/EGX70 EGP tickers with >=300 sessions on Yahoo .CA (delisted historical stocks are unavailable on free Yahoo feeds; 11 newer/unlisted tickers lack >=300 sessions).",
+    "dataExposureDisclosure": "2024-11-10 -> 2026-12-30 was previously inspected during earlier v7/v8 backtests (same disclosure as research/REPORT_AR.md)."
+  },
+  "rules": {
+    "entry": [
+      "barsCount >= 300 (strict warmup, NO SMA200)",
+      "Close > EMA20 > EMA50 > EMA100",
+      "EMA100 > EMA100(20 sessions ago)",
+      "Close > High55 (prior 55 sessions excluding signal bar)",
+      "Volume >= 1.5x avgVol20Before (prior 20 sessions excluding signal bar)",
+      "avgVal30 >= 10,000,000 EGP (rawClose * volume)",
+      "EGX30 Weighted Proxy Close > Index EMA100 (>= 300 index sessions)",
+      "No corporate action quarantine (60 trading days after >22% jump)"
+    ],
+    "exit": "Close <= highestCloseSinceEntry - 3 * ATR14 (Wilder), executed next-day open",
+    "execution": {
+      "initialCashEgp": 100000,
+      "maxPositions": 5,
+      "participationCapPct": 5,
+      "settlement": "T+2",
+      "limitLocks": "EGX +/-20% lock-up/lock-down skipped",
+      "fees": "Official Thndr buy & sell fees (EGXCore.calcThndrFee)",
+      "slippageBasePct": 0.25,
+      "slippageStress2xPct": 0.5,
+      "caExit": "Neutralized at prevClose"
+    }
+  },
+  "periods": {
+    "full": {
+      "label": "Full Period (2014-01-01 -> 2026-12-31, post-300-bar warmup)",
+      "startDate": "2014-01-01",
+      "endDate": "2026-12-31",
+      "egx30Proxy": {
+        "id": "EGX30_PROXY_BH",
+        "label": "EGX30 Weighted Proxy (Buy & Hold)",
+        "netRetPct": 2028.25,
+        "cagrPct": 26.26,
+        "maxDdPct": -47.58,
+        "days": 3213,
+        "yearly": {
+          "2014": {
+            "returnPct": 42.35,
+            "maxDdPct": -12.26
+          },
+          "2015": {
+            "returnPct": -17.84,
+            "maxDdPct": -32.05
+          },
+          "2016": {
+            "returnPct": 71.5,
+            "maxDdPct": -18.12
+          },
+          "2017": {
+            "returnPct": 42.4,
+            "maxDdPct": -8.08
+          },
+          "2018": {
+            "returnPct": -1.38,
+            "maxDdPct": -27.66
+          },
+          "2019": {
+            "returnPct": 5.52,
+            "maxDdPct": -14.39
+          },
+          "2020": {
+            "returnPct": -4.08,
+            "maxDdPct": -39.08
+          },
+          "2021": {
+            "returnPct": 22.49,
+            "maxDdPct": -14.01
+          },
+          "2022": {
+            "returnPct": 31.88,
+            "maxDdPct": -25.84
+          },
+          "2023": {
+            "returnPct": 77.47,
+            "maxDdPct": -17.66
+          },
+          "2024": {
+            "returnPct": 32.19,
+            "maxDdPct": -25.08
+          },
+          "2025": {
+            "returnPct": 49.99,
+            "maxDdPct": -7.01
+          },
+          "2026": {
+            "returnPct": 31.34,
+            "maxDdPct": -13.48
+          }
+        }
+      },
+      "trendFollowing1x": {
+        "id": "TREND_FOLLOWING_1X",
+        "label": "Trend Following (EMA20/50/100 + High55 + Vol>=1.5x + Trail 3xATR) — 1x Slippage (0.25%)",
+        "slippagePct": 0.25,
+        "netRetPct": 553.45,
+        "cagrPct": 15.39,
+        "maxDdPct": -54.53,
+        "profitFactor": 1.94,
+        "winRatePct": 38.6,
+        "avgWinPct": 29.93,
+        "avgLossPct": -9.7,
+        "trades": 259,
+        "openAtEnd": 2,
+        "caExits": 5,
+        "limitSkips": 513,
+        "cashPct": 23.4,
+        "avgHoldDays": 35,
+        "yearly": {
+          "2014": {
+            "returnPct": 34.92,
+            "maxDdPct": -27.68,
+            "trades": 16,
+            "winRatePct": 56.3,
+            "profitFactor": 4.79,
+            "avgWinPct": 25.79,
+            "avgLossPct": -6.92
+          },
+          "2015": {
+            "returnPct": -0.91,
+            "maxDdPct": -7.16,
+            "trades": 4,
+            "winRatePct": 75,
+            "profitFactor": 0.65,
+            "avgWinPct": 2.42,
+            "avgLossPct": -11.23
+          },
+          "2016": {
+            "returnPct": 10.87,
+            "maxDdPct": -17.47,
+            "trades": 15,
+            "winRatePct": 20,
+            "profitFactor": 0.15,
+            "avgWinPct": 4.71,
+            "avgLossPct": -7.77
+          },
+          "2017": {
+            "returnPct": 14.04,
+            "maxDdPct": -19.15,
+            "trades": 23,
+            "winRatePct": 47.8,
+            "profitFactor": 2.19,
+            "avgWinPct": 19.74,
+            "avgLossPct": -8.25
+          },
+          "2018": {
+            "returnPct": -1.91,
+            "maxDdPct": -14.22,
+            "trades": 17,
+            "winRatePct": 41.2,
+            "profitFactor": 1.54,
+            "avgWinPct": 21.19,
+            "avgLossPct": -9.62
+          },
+          "2019": {
+            "returnPct": -15.53,
+            "maxDdPct": -15.94,
+            "trades": 16,
+            "winRatePct": 18.8,
+            "profitFactor": 0.06,
+            "avgWinPct": 1.86,
+            "avgLossPct": -7.12
+          },
+          "2020": {
+            "returnPct": -12.88,
+            "maxDdPct": -24.13,
+            "trades": 16,
+            "winRatePct": 18.8,
+            "profitFactor": 0.32,
+            "avgWinPct": 12.26,
+            "avgLossPct": -8.97
+          },
+          "2021": {
+            "returnPct": 37.38,
+            "maxDdPct": -30.64,
+            "trades": 21,
+            "winRatePct": 38.1,
+            "profitFactor": 2.32,
+            "avgWinPct": 40.83,
+            "avgLossPct": -10.82
+          },
+          "2022": {
+            "returnPct": -12.26,
+            "maxDdPct": -38.47,
+            "trades": 22,
+            "winRatePct": 13.6,
+            "profitFactor": 0.18,
+            "avgWinPct": 13.65,
+            "avgLossPct": -12.26
+          },
+          "2023": {
+            "returnPct": 32.2,
+            "maxDdPct": -21.55,
+            "trades": 26,
+            "winRatePct": 46.2,
+            "profitFactor": 2.64,
+            "avgWinPct": 34.45,
+            "avgLossPct": -11.17
+          },
+          "2024": {
+            "returnPct": 42.04,
+            "maxDdPct": -29.52,
+            "trades": 29,
+            "winRatePct": 37.9,
+            "profitFactor": 3.49,
+            "avgWinPct": 62.18,
+            "avgLossPct": -10.88
+          },
+          "2025": {
+            "returnPct": 49.46,
+            "maxDdPct": -13.31,
+            "trades": 30,
+            "winRatePct": 50,
+            "profitFactor": 2.72,
+            "avgWinPct": 25.98,
+            "avgLossPct": -9.55
+          },
+          "2026": {
+            "returnPct": 58.32,
+            "maxDdPct": -14.5,
+            "trades": 24,
+            "winRatePct": 50,
+            "profitFactor": 4.09,
+            "avgWinPct": 39.76,
+            "avgLossPct": -9.73
+          }
+        }
+      },
+      "trendFollowing2x": {
+        "id": "TREND_FOLLOWING_2X",
+        "label": "Trend Following (EMA20/50/100 + High55 + Vol>=1.5x + Trail 3xATR) — 2x Slippage (0.50%)",
+        "slippagePct": 0.5,
+        "netRetPct": 420.63,
+        "cagrPct": 13.41,
+        "maxDdPct": -55.84,
+        "profitFactor": 1.77,
+        "winRatePct": 37.8,
+        "avgWinPct": 29.86,
+        "avgLossPct": -10.25,
+        "trades": 259,
+        "openAtEnd": 2,
+        "caExits": 5,
+        "limitSkips": 513,
+        "cashPct": 23.4,
+        "avgHoldDays": 35,
+        "yearly": {
+          "2014": {
+            "returnPct": 32.86,
+            "maxDdPct": -28.03,
+            "trades": 16,
+            "winRatePct": 56.3,
+            "profitFactor": 4.38,
+            "avgWinPct": 25.17,
+            "avgLossPct": -7.39
+          },
+          "2015": {
+            "returnPct": -1.31,
+            "maxDdPct": -7.39,
+            "trades": 4,
+            "winRatePct": 75,
+            "profitFactor": 0.49,
+            "avgWinPct": 1.91,
+            "avgLossPct": -11.67
+          },
+          "2016": {
+            "returnPct": 9.14,
+            "maxDdPct": -18.36,
+            "trades": 15,
+            "winRatePct": 13.3,
+            "profitFactor": 0.13,
+            "avgWinPct": 6.32,
+            "avgLossPct": -7.65
+          },
+          "2017": {
+            "returnPct": 11.74,
+            "maxDdPct": -20.03,
+            "trades": 23,
+            "winRatePct": 47.8,
+            "profitFactor": 2.01,
+            "avgWinPct": 19.14,
+            "avgLossPct": -8.75
+          },
+          "2018": {
+            "returnPct": -3.1,
+            "maxDdPct": -14.62,
+            "trades": 17,
+            "winRatePct": 41.2,
+            "profitFactor": 1.43,
+            "avgWinPct": 20.58,
+            "avgLossPct": -10.08
+          },
+          "2019": {
+            "returnPct": -16.77,
+            "maxDdPct": -17.08,
+            "trades": 16,
+            "winRatePct": 12.5,
+            "profitFactor": 0.04,
+            "avgWinPct": 2.11,
+            "avgLossPct": -7.05
+          },
+          "2020": {
+            "returnPct": -14.29,
+            "maxDdPct": -24.95,
+            "trades": 16,
+            "winRatePct": 18.8,
+            "profitFactor": 0.29,
+            "avgWinPct": 11.7,
+            "avgLossPct": -9.38
+          },
+          "2021": {
+            "returnPct": 34.69,
+            "maxDdPct": -31.23,
+            "trades": 21,
+            "winRatePct": 38.1,
+            "profitFactor": 2.19,
+            "avgWinPct": 40.06,
+            "avgLossPct": -11.27
+          },
+          "2022": {
+            "returnPct": -14.03,
+            "maxDdPct": -39.38,
+            "trades": 22,
+            "winRatePct": 13.6,
+            "profitFactor": 0.16,
+            "avgWinPct": 13.08,
+            "avgLossPct": -12.7
+          },
+          "2023": {
+            "returnPct": 28.98,
+            "maxDdPct": -22.55,
+            "trades": 26,
+            "winRatePct": 46.2,
+            "profitFactor": 2.48,
+            "avgWinPct": 33.77,
+            "avgLossPct": -11.68
+          },
+          "2024": {
+            "returnPct": 38.9,
+            "maxDdPct": -30.57,
+            "trades": 29,
+            "winRatePct": 37.9,
+            "profitFactor": 3.31,
+            "avgWinPct": 61.37,
+            "avgLossPct": -11.33
+          },
+          "2025": {
+            "returnPct": 45.9,
+            "maxDdPct": -13.52,
+            "trades": 30,
+            "winRatePct": 50,
+            "profitFactor": 2.07,
+            "avgWinPct": 25.3,
+            "avgLossPct": -12.23
+          },
+          "2026": {
+            "returnPct": 55.62,
+            "maxDdPct": -14.95,
+            "trades": 24,
+            "winRatePct": 50,
+            "profitFactor": 3.81,
+            "avgWinPct": 39,
+            "avgLossPct": -10.24
+          }
+        }
+      },
+      "baselineCore1x": {
+        "id": "BASELINE_CORE_JS_1X",
+        "label": "Base Methodology (BASELINE_CORE_JS) — 1x Slippage (0.25%)",
+        "slippagePct": 0.25,
+        "netRetPct": 2.26,
+        "cagrPct": 0.17,
+        "maxDdPct": -60.78,
+        "profitFactor": 0.96,
+        "winRatePct": 41.8,
+        "avgWinPct": 12.16,
+        "avgLossPct": -9.07,
+        "trades": 620,
+        "caExits": 3,
+        "limitSkips": 0,
+        "cashPct": 15.7,
+        "yearly": {
+          "2014": {
+            "returnPct": -6.34,
+            "maxDdPct": -18.69,
+            "trades": 46,
+            "winRatePct": 37,
+            "profitFactor": 0.8,
+            "avgWinPct": 12.39,
+            "avgLossPct": -9.11
+          },
+          "2015": {
+            "returnPct": -6.55,
+            "maxDdPct": -8.22,
+            "trades": 10,
+            "winRatePct": 30,
+            "profitFactor": 0.58,
+            "avgWinPct": 9.2,
+            "avgLossPct": -6.83
+          },
+          "2016": {
+            "returnPct": 43.84,
+            "maxDdPct": -5.61,
+            "trades": 36,
+            "winRatePct": 66.7,
+            "profitFactor": 3.47,
+            "avgWinPct": 11.77,
+            "avgLossPct": -6.78
+          },
+          "2017": {
+            "returnPct": 24.36,
+            "maxDdPct": -10.73,
+            "trades": 43,
+            "winRatePct": 65.1,
+            "profitFactor": 2.42,
+            "avgWinPct": 10.06,
+            "avgLossPct": -7.75
+          },
+          "2018": {
+            "returnPct": -11.07,
+            "maxDdPct": -19.53,
+            "trades": 37,
+            "winRatePct": 32.4,
+            "profitFactor": 0.53,
+            "avgWinPct": 9.28,
+            "avgLossPct": -8.37
+          },
+          "2019": {
+            "returnPct": -4.47,
+            "maxDdPct": -9.04,
+            "trades": 32,
+            "winRatePct": 40.6,
+            "profitFactor": 0.76,
+            "avgWinPct": 7.78,
+            "avgLossPct": -7.03
+          },
+          "2020": {
+            "returnPct": -6.17,
+            "maxDdPct": -15.83,
+            "trades": 39,
+            "winRatePct": 35.9,
+            "profitFactor": 0.67,
+            "avgWinPct": 11.02,
+            "avgLossPct": -9.15
+          },
+          "2021": {
+            "returnPct": -19.46,
+            "maxDdPct": -22.27,
+            "trades": 64,
+            "winRatePct": 34.4,
+            "profitFactor": 0.69,
+            "avgWinPct": 15.88,
+            "avgLossPct": -12.07
+          },
+          "2022": {
+            "returnPct": -23.38,
+            "maxDdPct": -33.91,
+            "trades": 57,
+            "winRatePct": 28.1,
+            "profitFactor": 0.52,
+            "avgWinPct": 11.33,
+            "avgLossPct": -8.57
+          },
+          "2023": {
+            "returnPct": 28.32,
+            "maxDdPct": -16.92,
+            "trades": 61,
+            "winRatePct": 50.8,
+            "profitFactor": 1.81,
+            "avgWinPct": 14.02,
+            "avgLossPct": -8
+          },
+          "2024": {
+            "returnPct": 5.08,
+            "maxDdPct": -31.59,
+            "trades": 69,
+            "winRatePct": 44.9,
+            "profitFactor": 0.95,
+            "avgWinPct": 12.36,
+            "avgLossPct": -10.6
+          },
+          "2025": {
+            "returnPct": 23.41,
+            "maxDdPct": -10.71,
+            "trades": 68,
+            "winRatePct": 45.6,
+            "profitFactor": 1.31,
+            "avgWinPct": 13.33,
+            "avgLossPct": -8.53
+          },
+          "2026": {
+            "returnPct": -20.19,
+            "maxDdPct": -30.59,
+            "trades": 58,
+            "winRatePct": 29.3,
+            "profitFactor": 0.58,
+            "avgWinPct": 12.83,
+            "avgLossPct": -9.19
+          }
+        }
+      },
+      "baselineCore2x": {
+        "id": "BASELINE_CORE_JS_2X",
+        "label": "Base Methodology (BASELINE_CORE_JS) — 2x Slippage (0.50%)",
+        "slippagePct": 0.5,
+        "netRetPct": -21.82,
+        "cagrPct": -1.86,
+        "maxDdPct": -63.77,
+        "profitFactor": 0.89,
+        "winRatePct": 41.5,
+        "avgWinPct": 11.79,
+        "avgLossPct": -9.43,
+        "trades": 619,
+        "caExits": 3,
+        "limitSkips": 0,
+        "cashPct": 15.7,
+        "yearly": {
+          "2014": {
+            "returnPct": -11.33,
+            "maxDdPct": -22,
+            "trades": 46,
+            "winRatePct": 34.8,
+            "profitFactor": 0.7,
+            "avgWinPct": 12.33,
+            "avgLossPct": -9.34
+          },
+          "2015": {
+            "returnPct": -6.92,
+            "maxDdPct": -8.46,
+            "trades": 10,
+            "winRatePct": 30,
+            "profitFactor": 0.54,
+            "avgWinPct": 8.92,
+            "avgLossPct": -7.1
+          },
+          "2016": {
+            "returnPct": 29.57,
+            "maxDdPct": -5.88,
+            "trades": 36,
+            "winRatePct": 58.3,
+            "profitFactor": 2.35,
+            "avgWinPct": 11.69,
+            "avgLossPct": -6.96
+          },
+          "2017": {
+            "returnPct": 25.64,
+            "maxDdPct": -12.51,
+            "trades": 45,
+            "winRatePct": 62.2,
+            "profitFactor": 2.27,
+            "avgWinPct": 10.27,
+            "avgLossPct": -7.45
+          },
+          "2018": {
+            "returnPct": -12.72,
+            "maxDdPct": -20.28,
+            "trades": 37,
+            "winRatePct": 32.4,
+            "profitFactor": 0.49,
+            "avgWinPct": 8.89,
+            "avgLossPct": -8.77
+          },
+          "2019": {
+            "returnPct": -6.04,
+            "maxDdPct": -8.97,
+            "trades": 31,
+            "winRatePct": 41.9,
+            "profitFactor": 0.68,
+            "avgWinPct": 6.81,
+            "avgLossPct": -7.2
+          },
+          "2020": {
+            "returnPct": -4.85,
+            "maxDdPct": -12.1,
+            "trades": 38,
+            "winRatePct": 36.8,
+            "profitFactor": 0.65,
+            "avgWinPct": 10.42,
+            "avgLossPct": -9.31
+          },
+          "2021": {
+            "returnPct": -20.65,
+            "maxDdPct": -23.27,
+            "trades": 63,
+            "winRatePct": 34.9,
+            "profitFactor": 0.66,
+            "avgWinPct": 15.53,
+            "avgLossPct": -12.7
+          },
+          "2022": {
+            "returnPct": -26.99,
+            "maxDdPct": -37.26,
+            "trades": 61,
+            "winRatePct": 29.5,
+            "profitFactor": 0.44,
+            "avgWinPct": 10.2,
+            "avgLossPct": -9.74
+          },
+          "2023": {
+            "returnPct": 23.16,
+            "maxDdPct": -16.58,
+            "trades": 61,
+            "winRatePct": 49.2,
+            "profitFactor": 1.51,
+            "avgWinPct": 13.69,
+            "avgLossPct": -8.75
+          },
+          "2024": {
+            "returnPct": 3.99,
+            "maxDdPct": -31.03,
+            "trades": 66,
+            "winRatePct": 45.5,
+            "profitFactor": 0.94,
+            "avgWinPct": 12.21,
+            "avgLossPct": -10.86
+          },
+          "2025": {
+            "returnPct": 17.89,
+            "maxDdPct": -11.06,
+            "trades": 68,
+            "winRatePct": 44.1,
+            "profitFactor": 1.18,
+            "avgWinPct": 13.23,
+            "avgLossPct": -8.84
+          },
+          "2026": {
+            "returnPct": -14.75,
+            "maxDdPct": -25.32,
+            "trades": 57,
+            "winRatePct": 35.1,
+            "profitFactor": 0.67,
+            "avgWinPct": 11.61,
+            "avgLossPct": -9.3
+          }
+        }
+      },
+      "verdict": {
+        "beatEgx30": false,
+        "passPf130": true,
+        "passPf130At2xSlip": true,
+        "passMaxDdUnder25": false,
+        "passTradesGe100": true,
+        "passedAllStrict": false
+      }
+    },
+    "holdout": {
+      "label": "Final Holdout (2024-02-07 -> 2026-12-31, matching REPORT_AR.md)",
+      "startDate": "2024-02-07",
+      "endDate": "2026-12-31",
+      "egx30Proxy": {
+        "id": "EGX30_PROXY_BH",
+        "label": "EGX30 Weighted Proxy (Buy & Hold)",
+        "netRetPct": 124.55,
+        "cagrPct": 32.67,
+        "maxDdPct": -25.08,
+        "days": 701,
+        "yearly": {
+          "2024": {
+            "returnPct": 13.99,
+            "maxDdPct": -25.08
+          },
+          "2025": {
+            "returnPct": 49.99,
+            "maxDdPct": -7.01
+          },
+          "2026": {
+            "returnPct": 31.34,
+            "maxDdPct": -13.48
+          }
+        }
+      },
+      "trendFollowing1x": {
+        "id": "TREND_FOLLOWING_1X",
+        "label": "Trend Following (EMA20/50/100 + High55 + Vol>=1.5x + Trail 3xATR) — 1x Slippage (0.25%)",
+        "slippagePct": 0.25,
+        "netRetPct": 125.66,
+        "cagrPct": 32.9,
+        "maxDdPct": -28.14,
+        "profitFactor": 1.89,
+        "winRatePct": 43.2,
+        "avgWinPct": 27.47,
+        "avgLossPct": -11.07,
+        "trades": 81,
+        "openAtEnd": 2,
+        "caExits": 3,
+        "limitSkips": 63,
+        "cashPct": 0.1,
+        "avgHoldDays": 36.1,
+        "yearly": {
+          "2024": {
+            "returnPct": -17.08,
+            "maxDdPct": -26.76,
+            "trades": 27,
+            "winRatePct": 29.6,
+            "profitFactor": 0.39,
+            "avgWinPct": 10.49,
+            "avgLossPct": -11.18
+          },
+          "2025": {
+            "returnPct": 75.18,
+            "maxDdPct": -11.04,
+            "trades": 30,
+            "winRatePct": 50,
+            "profitFactor": 2.81,
+            "avgWinPct": 27.28,
+            "avgLossPct": -9.69
+          },
+          "2026": {
+            "returnPct": 55.35,
+            "maxDdPct": -12.23,
+            "trades": 24,
+            "winRatePct": 50,
+            "profitFactor": 3.09,
+            "avgWinPct": 39.04,
+            "avgLossPct": -12.62
+          }
+        }
+      },
+      "trendFollowing2x": {
+        "id": "TREND_FOLLOWING_2X",
+        "label": "Trend Following (EMA20/50/100 + High55 + Vol>=1.5x + Trail 3xATR) — 2x Slippage (0.50%)",
+        "slippagePct": 0.5,
+        "netRetPct": 111.42,
+        "cagrPct": 29.91,
+        "maxDdPct": -30.09,
+        "profitFactor": 1.78,
+        "winRatePct": 43.2,
+        "avgWinPct": 26.84,
+        "avgLossPct": -11.48,
+        "trades": 81,
+        "openAtEnd": 2,
+        "caExits": 3,
+        "limitSkips": 63,
+        "cashPct": 0.1,
+        "avgHoldDays": 36.1,
+        "yearly": {
+          "2024": {
+            "returnPct": -19.06,
+            "maxDdPct": -27.77,
+            "trades": 27,
+            "winRatePct": 29.6,
+            "profitFactor": 0.36,
+            "avgWinPct": 9.94,
+            "avgLossPct": -11.56
+          },
+          "2025": {
+            "returnPct": 70.94,
+            "maxDdPct": -11.26,
+            "trades": 30,
+            "winRatePct": 50,
+            "profitFactor": 2.64,
+            "avgWinPct": 26.65,
+            "avgLossPct": -10.08
+          },
+          "2026": {
+            "returnPct": 52.8,
+            "maxDdPct": -12.49,
+            "trades": 24,
+            "winRatePct": 50,
+            "profitFactor": 2.93,
+            "avgWinPct": 38.35,
+            "avgLossPct": -13.11
+          }
+        }
+      },
+      "baselineCore1x": {
+        "id": "BASELINE_CORE_JS_1X",
+        "label": "Base Methodology (BASELINE_CORE_JS) — 1x Slippage (0.25%)",
+        "slippagePct": 0.25,
+        "netRetPct": 0.58,
+        "cagrPct": 0.2,
+        "maxDdPct": -30.6,
+        "profitFactor": 0.93,
+        "winRatePct": 40,
+        "avgWinPct": 13.19,
+        "avgLossPct": -9.43,
+        "trades": 180,
+        "caExits": 1,
+        "limitSkips": 0,
+        "cashPct": 2,
+        "yearly": {
+          "2024": {
+            "returnPct": 2.1,
+            "maxDdPct": -29.11,
+            "trades": 54,
+            "winRatePct": 44.4,
+            "profitFactor": 0.98,
+            "avgWinPct": 13.25,
+            "avgLossPct": -10.87
+          },
+          "2025": {
+            "returnPct": 23.42,
+            "maxDdPct": -10.71,
+            "trades": 68,
+            "winRatePct": 45.6,
+            "profitFactor": 1.31,
+            "avgWinPct": 13.33,
+            "avgLossPct": -8.55
+          },
+          "2026": {
+            "returnPct": -20.18,
+            "maxDdPct": -30.6,
+            "trades": 58,
+            "winRatePct": 29.3,
+            "profitFactor": 0.58,
+            "avgWinPct": 12.82,
+            "avgLossPct": -9.19
+          }
+        }
+      },
+      "baselineCore2x": {
+        "id": "BASELINE_CORE_JS_2X",
+        "label": "Base Methodology (BASELINE_CORE_JS) — 2x Slippage (0.50%)",
+        "slippagePct": 0.5,
+        "netRetPct": 0.15,
+        "cagrPct": 0.05,
+        "maxDdPct": -29.64,
+        "profitFactor": 0.93,
+        "winRatePct": 41.3,
+        "avgWinPct": 12.72,
+        "avgLossPct": -9.6,
+        "trades": 179,
+        "caExits": 1,
+        "limitSkips": 0,
+        "cashPct": 2.1,
+        "yearly": {
+          "2024": {
+            "returnPct": -0.59,
+            "maxDdPct": -29.64,
+            "trades": 54,
+            "winRatePct": 44.4,
+            "profitFactor": 0.93,
+            "avgWinPct": 12.88,
+            "avgLossPct": -11.12
+          },
+          "2025": {
+            "returnPct": 18.06,
+            "maxDdPct": -11.04,
+            "trades": 68,
+            "winRatePct": 44.1,
+            "profitFactor": 1.2,
+            "avgWinPct": 13.27,
+            "avgLossPct": -8.76
+          },
+          "2026": {
+            "returnPct": -14.67,
+            "maxDdPct": -25.31,
+            "trades": 57,
+            "winRatePct": 35.1,
+            "profitFactor": 0.68,
+            "avgWinPct": 11.69,
+            "avgLossPct": -9.23
+          }
+        }
+      },
+      "verdict": {
+        "beatEgx30": true,
+        "passPf130": true,
+        "passPf130At2xSlip": true,
+        "passMaxDdUnder25": false,
+        "passTradesGe100": false,
+        "passedAllStrict": false
+      }
+    }
+  }
+}

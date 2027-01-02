@@ -291,5 +291,124 @@ class TestOhlcSpliceAndNewsMatching(unittest.TestCase):
         self.assertGreaterEqual(matched, 20, f"Expected >=20 matched news items, got {matched}")
 
 
+class TestTrendFollowingData(unittest.TestCase):
+    def _make_bars(self, n, base_vol=1_000_000):
+        import datetime
+        start = datetime.date(2024, 1, 1)
+        bars = []
+        for i in range(n):
+            dt = (start + datetime.timedelta(days=i)).isoformat()
+            c = round(10.0 + 0.1 * i, 4)
+            o = round(c - 0.1, 4)
+            h = round(c + 0.5, 4)
+            l = round(c - 0.5, 4)
+            bars.append([dt, o, h, l, c, base_vol, c])
+        return bars
+
+    def test_under_300_bars_marked_unavailable(self):
+        import update_trend_data as utd
+        bars_299 = self._make_bars(299)
+        res = utd.evaluate_ticker_trend(bars_299, index_above_ema100=True, avg_val_egp=25e6, corp_action=False)
+        self.assertFalse(res["available"])
+        self.assertFalse(res["passed"])
+        self.assertEqual(res["barsCount"], 299)
+        self.assertIn("غير متاح", res["reasonAr"])
+        self.assertNotIn("ema20", res)
+        self.assertNotIn("ema100", res)
+        self.assertNotIn("high55", res)
+
+        pts_299 = [{"date": b[0], "value": b[4]} for b in bars_299]
+        idx = utd.evaluate_index_trend(pts_299, source="test", label_ar="test")
+        self.assertFalse(idx["available"])
+        self.assertFalse(idx["aboveEma100"])
+
+    def test_exact_ema_high55_volratio_atr_and_gates(self):
+        import update_trend_data as utd
+        bars = self._make_bars(320, base_vol=1_000_000)
+        # Override last bar (index 319) with a clean breakout & 2.0x volume expansion
+        bars[-1][1] = 43.0   # open
+        bars[-1][2] = 52.0   # high (must NOT contaminate prior-55 high55!)
+        bars[-1][3] = 42.5   # low
+        bars[-1][4] = 50.0   # close
+        bars[-1][5] = 2_000_000  # volume (must NOT contaminate prior-20 avgVol20Before!)
+        bars[-1][6] = 50.0
+
+        res = utd.evaluate_ticker_trend(bars, index_above_ema100=True, avg_val_egp=25e6, corp_action=False)
+        self.assertTrue(res["available"])
+        self.assertTrue(res["passed"])
+        self.assertEqual(res["failedRules"], [])
+        self.assertEqual(res["barsCount"], 320)
+
+        # Verify High55 strictly excludes last bar: max high of indices 264..318 -> bar 318 close=41.8, high=42.3
+        expected_high55 = max(b[2] for b in bars[-56:-1])
+        self.assertAlmostEqual(expected_high55, 42.3, places=3)
+        self.assertAlmostEqual(res["high55"], expected_high55, places=3)
+        expected_dist = ((50.0 - expected_high55) / expected_high55) * 100.0
+        self.assertAlmostEqual(res["distHigh55Pct"], round(expected_dist, 2), places=2)
+
+        # Verify avgVol20Before strictly excludes last bar
+        self.assertAlmostEqual(res["avgVol20Before"], 1_000_000.0, places=1)
+        self.assertAlmostEqual(res["volRatio"], 2.0, places=2)
+
+        # Independently verify SMA-seeded EMA20/50/100 and Wilder ATR14
+        closes = [b[4] for b in bars]
+        for period, key in [(20, "ema20"), (50, "ema50"), (100, "ema100")]:
+            k = 2.0 / (period + 1.0)
+            ema = sum(closes[:period]) / period
+            for c in closes[period:]:
+                ema = c * k + ema * (1.0 - k)
+            self.assertAlmostEqual(res[key], round(ema, 3), places=3)
+
+        # Independent Wilder ATR14 check: for i=1..318, TR = max(1.0, |c+0.5-(c-0.1)|=0.6, |c-0.5-(c-0.1)|=0.4) = 1.0
+        # On final bar i=319: prevC=41.8, h=52.0, l=42.5 -> TR = max(9.5, 10.2, 0.7) = 10.2
+        expected_atr14 = (1.0 * 13.0 + 10.2) / 14.0
+        self.assertAlmostEqual(res["atr14"], round(expected_atr14, 3), places=3)
+        self.assertAlmostEqual(res["highestClose55"], 50.0, places=3)
+        self.assertAlmostEqual(res["trailingStop3Atr"], round(50.0 - 3.0 * expected_atr14, 3), places=3)
+
+        # Verify gates reject corporate action, low liquidity, bearish index, and low volume
+        res_ca = utd.evaluate_ticker_trend(bars, index_above_ema100=True, avg_val_egp=25e6, corp_action=True)
+        self.assertFalse(res_ca["passed"])
+        self.assertIn("noCorpAction", res_ca["failedRules"])
+
+        res_liq = utd.evaluate_ticker_trend(bars, index_above_ema100=True, avg_val_egp=9_500_000, corp_action=False)
+        self.assertFalse(res_liq["passed"])
+        self.assertIn("liquidity10M", res_liq["failedRules"])
+
+        res_idx = utd.evaluate_ticker_trend(bars, index_above_ema100=False, avg_val_egp=25e6, corp_action=False)
+        self.assertFalse(res_idx["passed"])
+        self.assertIn("indexAboveEma100", res_idx["failedRules"])
+
+        bars[-1][5] = 1_490_000
+        res_vol = utd.evaluate_ticker_trend(bars, index_above_ema100=True, avg_val_egp=25e6, corp_action=False)
+        self.assertFalse(res_vol["passed"])
+        self.assertIn("volExpansion", res_vol["failedRules"])
+
+    def test_generated_trend_following_json_and_build_injection(self):
+        import build_app
+        tf_path = os.path.join(ROOT, "data", "trend_following.json")
+        self.assertTrue(os.path.exists(tf_path))
+        raw_txt = open(tf_path, encoding="utf-8").read()
+        self.assertNotIn("sma200", raw_txt.lower(), "Trend Following JSON must NEVER contain SMA200")
+        tf = json.loads(raw_txt)
+        self.assertEqual(tf["minBarsRequired"], 300)
+        self.assertEqual(tf["summary"]["total"], 101)
+        self.assertEqual(tf["summary"]["availableCount"] + tf["summary"]["unavailableCount"], 101)
+        self.assertTrue(tf["index"]["available"])
+        self.assertGreaterEqual(tf["index"]["barsCount"], 300)
+        # ELEC corporate action must fail noCorpAction
+        self.assertFalse(tf["stocks"]["ELEC"]["conditions"]["noCorpAction"])
+        self.assertFalse(tf["stocks"]["ELEC"]["passed"])
+        # ACTF (<300 sessions) must be explicitly unavailable
+        self.assertFalse(tf["stocks"]["ACTF"]["available"])
+        self.assertIn("غير متاح", tf["stocks"]["ACTF"]["reasonAr"])
+        # Verify build_app injects egx-trend-data cleanly into a temp file
+        with tempfile.TemporaryDirectory() as tmp:
+            out_html = os.path.join(tmp, "test_index.html")
+            build_app.build(out_html)
+            html_txt = open(out_html, encoding="utf-8").read()
+            self.assertIn('<script id="egx-trend-data" type="application/json">{"generatedAt":', html_txt)
+
+
 if __name__ == "__main__":
     unittest.main()
